@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>环带结构 · 竖屏参考验证</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #eceff4; overflow: hidden;
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
+  #stage { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+  /* 竖屏舞台：逻辑 360x780，等比缩放居中 */
+  #frame { position: relative; overflow: hidden; background: #08090b; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+  /* 参照墨刀「画布-演示.html」：状态栏、卡片、温度、地点 */
+  .status { position: absolute; left: 0; top: 0; width: 100%; height: 6.2%;
+    background: rgba(248,248,248,1); color: #101010; font-size: 13px;
+    display: flex; align-items: center; justify-content: space-between; padding: 0 5%; }
+  .status .time { font-weight: 600; }
+  .status .sys { font-size: 11px; letter-spacing: 1px; }
+  .homebar { position: absolute; left: 33%; top: 96.2%; width: 34%; height: 0.6%;
+    background: #000; border-radius: 3px; }
+
+  /* 初始中心（百分比）；carousel 启动后由后端按位姿覆盖 left/top */
+  .card, .card2, .card3, .card4, .card5 { position: absolute; transform: translate(-50%, -50%);
+    width: 49.8%; height: 11.4%; background: #fff; border-radius: 8px;
+    box-shadow: 0 2px 6px rgba(0,0,0,.4); }
+  .card2, .card3, .card5 { border: 1px solid #bbb; }
+  .card  { left: 37.3%; top: 31.9%; }   /* card_01 */
+  .card2 { left: 62.2%; top: 46.5%; }   /* card_02 */
+  .card3 { left: 62.2%; top: 63.9%; }   /* card_03 */
+  .card4 { left: 37.3%; top: 79.8%; }   /* card_04 */
+  .card5 { left: 20.0%; top: 55.8%; }   /* card_05 副本 */
+  .temp { position: absolute; left: 68%; top: 13%; color: #101010; font-size: 13px; white-space: nowrap; }
+  .temp b { font-size: 26px; font-weight: 400; }
+  .loc { position: absolute; left: 57%; top: 89.5%; color: #101010; font-size: 12px; line-height: 17px; white-space: nowrap; }
+  .loc .pin { display: inline-block; width: 16px; height: 16px; border-radius: 3px;
+    background: #ff4a56; color: #fff; text-align: center; line-height: 16px; margin-right: 4px; }
+  .hint { position: absolute; left: 4%; top: 7.6%; color: #101010; font-size: 11px; pointer-events: none; }
+</style>
+</head>
+<body>
+<div id="stage"><div id="frame">
+  <canvas id="c"></canvas>
+  <div class="status"><span class="time">12:00</span><span class="sys">▮▮▮ ▰ ◔</span></div>
+  <div class="hint">环带结构 · 竖屏 · 圆心偏左 · 默认草原背景</div>
+  <div class="card"></div><div class="card2"></div><div class="card3"></div><div class="card4"></div><div class="card5"></div>
+  <div class="temp"><b>17℃</b> 小雨</div>
+  <div class="loc"><span class="pin">⌖</span>某某市某某区<br>气温偏低，宜室内活动</div>
+  <div class="homebar"></div>
+</div></div>
+<script type="module">
+  import { createRingStructure, deriveGeometry, LOGICAL_W, LOGICAL_H } from './ring-structure.js';
+  import { createCarouselBackend } from './carousel-backend.js';
+
+  const frame = document.getElementById('frame');
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const ring = createRingStructure({ bandFill: '#161b23' });
+  const bg = new Image();
+
+  function resize() {
+    const scale = Math.min(window.innerWidth / LOGICAL_W, window.innerHeight / LOGICAL_H);
+    frame.style.width = (LOGICAL_W * scale) + 'px';
+    frame.style.height = (LOGICAL_H * scale) + 'px';
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    canvas.width = Math.round(LOGICAL_W * dpr);
+    canvas.height = Math.round(LOGICAL_H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    draw();
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, LOGICAL_W, LOGICAL_H);
+    if (bg.complete && bg.naturalWidth) ctx.drawImage(bg, 0, 0, LOGICAL_W, LOGICAL_H);
+    else { ctx.fillStyle = '#5a9a54'; ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H); }
+    // 仅绘制环带（无等分槽/旋转/线条/光效）
+    const g = deriveGeometry(LOGICAL_W, LOGICAL_H);
+    ring.build(g.R, g.RO);
+    ring.draw(ctx, { cx: g.cx, cy: g.cy });
+    // 环带最右端的小箭头（墨刀纸飞机指针，像转盘）
+    ring.drawPointer(ctx, { cx: g.cx, cy: g.cy, R: g.mid, size: 22 });
+  }
+
+  // ---- 摩天轮式卡片旋转：后端纯计算，前端只按位姿摆放 ----
+  const cardEls = [...document.querySelectorAll('.card,.card2,.card3,.card4,.card5')];
+  let carousel = null;
+  let last = 0;
+
+  function initCarousel() {
+    // 以环带圆心为圆心；用卡片初始中心反推统一半径与各自初始角
+    const g = deriveGeometry(LOGICAL_W, LOGICAL_H);
+    const centers = cardEls.map((el) => {
+      const r = el.getBoundingClientRect(), f = frame.getBoundingClientRect();
+      return {
+        x: (r.left + r.width / 2 - f.left) / f.width * LOGICAL_W,
+        y: (r.top + r.height / 2 - f.top) / f.height * LOGICAL_H
+      };
+    });
+    const angles = centers.map((p) => Math.atan2(p.y - g.cy, p.x - g.cx));
+    const radius = centers.reduce((s, p) => s + Math.hypot(p.x - g.cx, p.y - g.cy), 0) / centers.length;
+    carousel = createCarouselBackend({
+      cx: g.cx, cy: g.cy, angles, radius,
+      viewport: { w: LOGICAL_W, h: LOGICAL_H }
+    });
+    window.__carousel = carousel;   // 便于在控制台观察后端状态
+  }
+
+  function placeCards() {
+    if (!carousel) return;
+    cardEls.forEach((el, i) => {
+      const p = carousel.getPose(i);
+      // transform 仅平移（translate 在 CSS 里），不含 rotate → 卡片方向恒定
+      el.style.left = (p.x / LOGICAL_W * 100) + '%';
+      el.style.top = (p.y / LOGICAL_H * 100) + '%';
+    });
+  }
+
+  function tick(now) {
+    if (last) carousel.update(Math.min(0.05, (now - last) / 1000));
+    last = now;
+    placeCards();
+    requestAnimationFrame(tick);
+  }
+
+  bg.onload = draw;
+  bg.src = './grassland.png';
+  window.addEventListener('resize', resize);
+  resize();
+  initCarousel();
+  placeCards();
+  requestAnimationFrame(tick);
+</script>
+</body>
+</html>

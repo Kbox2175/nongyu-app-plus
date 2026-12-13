@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>轮盘菜单 · 原项目尺寸验证</title>
+<style>
+  html, body { margin:0; height:100%; background:#eceff4; overflow:hidden;
+    font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif; touch-action:none; }
+  #stage { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; }
+  /* 原项目尺寸：360x780 竖屏逻辑舞台，等比缩放居中 */
+  #frame { position:relative; overflow:hidden; background:#08090b; }
+  canvas { position:absolute; inset:0; width:100%; height:100%; }
+
+  /* 原项目遮挡关系：状态栏 / 卡片 / 温度 / 位置 / homebar */
+  .status { position:absolute; left:0; top:0; width:100%; height:6.2%;
+    background:rgba(248,248,248,1); color:#101010; font-size:13px;
+    display:flex; align-items:center; justify-content:space-between; padding:0 5%; }
+  .status .time { font-weight:600; }
+  .status .sys { font-size:11px; letter-spacing:1px; }
+  .homebar { position:absolute; left:33%; top:96.2%; width:34%; height:0.6%;
+    background:#000; border-radius:3px; }
+  .hint { position:absolute; left:4%; top:7.6%; color:#101010; font-size:11px; pointer-events:none; }
+  .temp { position:absolute; left:68%; top:13%; color:#101010; font-size:13px; white-space:nowrap; }
+  .temp b { font-size:26px; font-weight:400; }
+  .loc { position:absolute; left:57%; top:89.5%; color:#101010; font-size:12px; line-height:17px; white-space:nowrap; }
+  .loc .pin { display:inline-block; width:16px; height:16px; border-radius:3px;
+    background:#ff4a56; color:#fff; text-align:center; line-height:16px; margin-right:4px; }
+
+  /* 5 张卡片：尺寸与原项目一致，位置由 wheel-core 位姿设置（只平移，不旋转） */
+  .card, .card2, .card3, .card4, .card5 { position:absolute; transform:translate(-50%,-50%);
+    box-sizing:border-box; width:49.8%; height:11.4%; background:#fff; border-radius:8px;
+    box-shadow:0 2px 6px rgba(0,0,0,.4); pointer-events:none; }
+  /* 经过箭头（被选中）的卡片：红框高亮 + 长宽等比放大 20%，轮流切换 */
+  .card.sel, .card2.sel, .card3.sel, .card4.sel, .card5.sel {
+    transform:translate(-50%,-50%) scale(1.2);
+    box-shadow:0 2px 10px rgba(229,62,62,.8); border:2px solid #e53e3e; }
+  #hud { position:absolute; right:2%; top:9%; color:#101010; font:11px/1.5 ui-monospace,Consolas,monospace;
+    text-align:right; pointer-events:none; }
+  /* 用户头像小圆：圆心与环带圆心同水平线(y=56%)，左边界距屏幕左 4px。
+     宽/高用不同百分比，保证 frame 缩放时仍是正圆（frame 为 360x780）。 */
+  .avatar { position:absolute; left:11.111%; top:56%; transform:translate(-50%,-50%);
+    box-sizing:border-box; width:20%; height:9.231%; border-radius:50%; z-index:5; pointer-events:none;
+    background:linear-gradient(145deg,#4a5568,#2d3748); border:2px solid #fff;
+    box-shadow:0 2px 10px rgba(0,0,0,.5); overflow:hidden;
+    display:flex; align-items:center; justify-content:center; }
+  .avatar svg { width:70%; height:70%; fill:#cbd5e0; }
+</style>
+</head>
+<body>
+<div id="stage"><div id="frame">
+  <canvas id="c"></canvas>
+  <div class="status"><span class="time">12:00</span><span class="sys">▮▮▮ ▰ ◔</span></div>
+  <div class="hint">轮盘菜单 · 拖动旋转 · 松手吸附到箭头</div>
+  <div class="avatar" title="用户头像"><svg viewBox="0 0 24 24"><path d="M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v2.4h19.2v-2.4c0-3.2-6.4-4.8-9.6-4.8z"/></svg></div>
+  <div class="card"></div><div class="card2"></div><div class="card3"></div><div class="card4"></div><div class="card5"></div>
+  <div class="temp"><b>17℃</b> 小雨</div>
+  <div class="loc"><span class="pin">⌖</span>某某市某某区<br>气温偏低，宜室内活动</div>
+  <div class="homebar"></div>
+  <div id="hud">角度 0.0°<br>选中 0</div>
+</div></div>
+<script type="module">
+  import { createWheelCore } from './wheel-core.js';
+  import { createRingStructure, deriveGeometry, LOGICAL_W, LOGICAL_H } from './ring-structure.js';
+
+  const frame = document.getElementById('frame');
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const hud = document.getElementById('hud');
+  const ring = createRingStructure({ bandFill: '#161b23' });
+  const bg = new Image();
+
+  const geo = deriveGeometry(LOGICAL_W, LOGICAL_H);
+  const N = 5;                                  // 卡片数量
+  // 轮盘圆心 = 环带圆心；半径取卡片初始中心到圆心的平均距离（由下方初始位置反推）
+  const core = createWheelCore({
+    cx: geo.cx, cy: geo.cy, radius: 181, count: N, snapMs: 400
+  });
+  window.__wheel = core;
+
+  function resize() {
+    const scale = Math.min(window.innerWidth / LOGICAL_W, window.innerHeight / LOGICAL_H);
+    frame.style.width = (LOGICAL_W * scale) + 'px';
+    frame.style.height = (LOGICAL_H * scale) + 'px';
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    canvas.width = Math.round(LOGICAL_W * dpr);
+    canvas.height = Math.round(LOGICAL_H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    draw();
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, LOGICAL_W, LOGICAL_H);
+    if (bg.complete && bg.naturalWidth) ctx.drawImage(bg, 0, 0, LOGICAL_W, LOGICAL_H);
+    else { ctx.fillStyle = '#5a9a54'; ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H); }
+    ring.build(geo.R, geo.RO);
+    ring.draw(ctx, { cx: geo.cx, cy: geo.cy });
+    // 环带最右端小箭头 = 帖子里的指示器（吸附目标 0° 正对它）
+    ring.drawPointer(ctx, { cx: geo.cx, cy: geo.cy, R: geo.mid, size: 22 });
+  }
+
+  // ---- 卡片：按 wheel-core 位姿摆放，方向恒定（摩天轮小舱）----
+  const cardEls = [...document.querySelectorAll('.card,.card2,.card3,.card4,.card5')];
+  // 初始角：5 张卡片均分圆周（snap=72°，吸附把最近项转到 0° 即箭头处）
+  const initAngles = Array.from({ length: N }, (_, i) => i * (360 / N));
+
+  function placeCards() {
+    // wheel-core 的 getPose(i) 基于 i*snap + angle；用它摆放卡片
+    for (let i = 0; i < N; i++) {
+      const p = core.getPose(i);
+      const el = cardEls[i];
+      el.style.left = (p.x / LOGICAL_W * 100) + '%';
+      el.style.top = (p.y / LOGICAL_H * 100) + '%';
+      el.classList.toggle('sel', i === core.selectedIndex());
+    }
+    const s = core.getState();
+    hud.innerHTML = `角度 ${s.angle.toFixed(1)}°<br>选中 ${s.selected}` +
+      (s.animating ? '<br>吸附中' : '') + (s.dragging ? '<br>拖动中' : '');
+  }
+
+  // ---- 拖动：触点换算到逻辑坐标后交给 core（atan2 + 边界处理）----
+  let active = false;
+  function toLogic(e) {
+    const f = frame.getBoundingClientRect();
+    return {
+      x: (e.clientX - f.left) / f.width * LOGICAL_W,
+      y: (e.clientY - f.top) / f.height * LOGICAL_H
+    };
+  }
+  frame.addEventListener('pointerdown', (e) => {
+    active = true;
+    frame.setPointerCapture(e.pointerId);
+    const p = toLogic(e);
+    core.press(p.x, p.y);
+  });
+  frame.addEventListener('pointermove', (e) => {
+    if (!active) return;
+    const p = toLogic(e);
+    core.drag(p.x, p.y);
+  });
+  function end() { if (!active) return; active = false; core.release(performance.now()); }
+  frame.addEventListener('pointerup', end);
+  frame.addEventListener('pointercancel', end);
+
+  function tick(now) { core.update(now); placeCards(); requestAnimationFrame(tick); }
+
+  bg.onload = draw;
+  bg.src = './grassland.png';
+  window.addEventListener('resize', resize);
+  resize();
+  placeCards();
+  requestAnimationFrame(tick);
+</script>
+</body>
+</html>

@@ -1,0 +1,883 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>个人页 · 原型演示 / 渲染步骤标注</title>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #171b22; --panel2: #1d222b;
+    --line: #2b323e; --txt: #e6e9ef; --muted: #9aa4b4;
+    --accent: #7ed957; --accent2: #ffb454; --red: #e53e3e;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--txt);
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
+  #app { display: flex; height: 100%; min-height: 0; }
+
+  /* ── 左：演示区 ── */
+  #left { flex: 1 1 auto; display: flex; flex-direction: column; min-width: 320px; }
+  #bar { display: flex; align-items: center; gap: 12px; padding: 14px 18px;
+    border-bottom: 1px solid var(--line); background: #12151b; flex-wrap: wrap; }
+  #bar h1 { font-size: 15px; margin: 0 8px 0 0; font-weight: 600; }
+  button { font: inherit; cursor: pointer; border: 1px solid var(--line);
+    background: var(--panel2); color: var(--txt); padding: 8px 14px; border-radius: 8px; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); color: #10140d; border-color: var(--accent); font-weight: 700; }
+  #btnWeather { border-color: #7aa9c4; color: #bfe0f2; }
+  button.primary:hover { filter: brightness(1.08); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  #hint { font-size: 12px; color: var(--muted); }
+  kbd { background: #0b0d11; border: 1px solid var(--line); border-bottom-width: 2px;
+    border-radius: 4px; padding: 1px 5px; font-size: 11px; }
+
+  #stageWrap { flex: 1 1 auto; position: relative; overflow: hidden;
+    display: flex; align-items: center; justify-content: center; padding: 18px; }
+  #frame { position: relative; overflow: hidden; background: #08090b;
+    box-shadow: 0 10px 40px rgba(0,0,0,.55); border-radius: 10px; }
+  /* canvas 渲染层：由 frame-on 控制淡入
+     #c 画草地（毛玻璃下）；#ringC 画细环带+指针（毛玻璃上，保持清晰） */
+  #frame canvas { position: absolute; inset: 0; width: 100%; height: 100%;
+    opacity: 0; transition: opacity 1.1s ease; }
+  #c { z-index: 0; }
+  #wxCanvas { z-index: 1; pointer-events: none; }
+  #ringC { z-index: 4; pointer-events: none; }
+  #frame.frame-on canvas { opacity: 1; }
+  .status { position: absolute; left: 0; top: 0; width: 100%; height: 6.2%;
+    background: #f8f8f8; color: #101010; font-size: 13px;
+    display: flex; align-items: center; justify-content: space-between; padding: 0 5%; }
+  .status .time { font-weight: 600; }
+  .status .sys { font-size: 11px; letter-spacing: 1px; }
+  .homebar { position: absolute; left: 33%; top: 96.2%; width: 34%; height: .6%;
+    background: #000; border-radius: 3px; }
+  /* 温度/地点改为右对齐留边距，字号按 240px 舞台收敛，避免溢出遮挡 */
+  .temp { position: absolute; right: 5%; top: 12%; color: #101010; font-size: 11px; white-space: nowrap; }
+  .temp b { font-size: 20px; font-weight: 400; }
+  .wx-source { position: absolute; right: 5%; top: 18.5%; color: #4a5a50; font-size: 8px;
+    white-space: nowrap; opacity: 0; transition: opacity .6s ease; }
+  .frame-on .wx-source.show { opacity: .9; }
+  .loc { position: absolute; right: 5%; top: 88%; color: #101010; font-size: 10px; line-height: 14px;
+    white-space: nowrap; text-align: right; }
+  .loc .pin { display: inline-block; width: 12px; height: 12px; border-radius: 2px;
+    background: #ff4a56; color: #fff; text-align: center; line-height: 12px; margin-right: 3px; font-size: 9px; }
+
+  /* 头像：可点击，触发行为标注 */
+  .avatar { position: absolute; left: 11.111%; top: 56%; transform: translate(-50%,-50%);
+    box-sizing: border-box; width: 20%; height: 9.231%; border-radius: 50%; z-index: 6;
+    background: linear-gradient(145deg,#4a5568,#2d3748); border: 2px solid #fff;
+    box-shadow: 0 2px 10px rgba(0,0,0,.5); overflow: hidden; cursor: pointer;
+    opacity: 0; transition: opacity .45s ease; }
+  .frame-on .avatar.show { opacity: 1; }
+  .avatar svg { width: 70%; height: 70%; fill: #cbd5e0; margin: 15%; }
+
+  /* 5 张卡片：从透明+略缩进入，统一淡入（同一过渡、同时出现） */
+  .card { position: absolute; z-index: 6; transform: translate(-50%,-50%) scale(.86); opacity: 0;
+    box-sizing: border-box; width: 49.8%; height: 11.4%; border-radius: 10px;
+    background: rgba(235, 248, 240, 0.55);
+    backdrop-filter: blur(10px) saturate(1.15);
+    -webkit-backdrop-filter: blur(10px) saturate(1.15);
+    border: 1px solid rgba(190, 203, 196, 0.75);
+    box-shadow: 0 3px 12px rgba(10,60,35,.18), inset 0 1px 0 rgba(255,255,255,.45);
+    pointer-events: none;
+    display: flex; align-items: center; justify-content: center;
+    color: #0c4a31; font-size: 12px; font-weight: 600; letter-spacing: .5px;
+    transition: opacity .7s ease, transform .7s cubic-bezier(.22,1,.36,1); }
+  .frame-on .card.show { opacity: 1; transform: translate(-50%,-50%) scale(1); }
+  .card.sel, .frame-on .card.sel.show { transform: translate(-50%,-50%) scale(1.2);
+    background: rgba(224, 246, 232, 0.78);
+    box-shadow: 0 3px 14px rgba(229,62,62,.35), 0 0 0 1px rgba(229,62,62,.55), inset 0 1px 0 rgba(255,255,255,.8);
+    border: 1px solid rgba(229,62,62,.75); }
+
+  /* 轮盘区域：圆形毛玻璃滤镜（浅白半透明 ~25%，柔化背景与环带） */
+  .wheel-glass { position: absolute; z-index: 2; transform: translate(-50%,-50%);
+    border-radius: 50%; pointer-events: none; opacity: 0;
+    background: rgba(255,255,255,0.25);
+    backdrop-filter: blur(10px) saturate(1.08);
+    -webkit-backdrop-filter: blur(10px) saturate(1.08);
+    box-shadow: inset 0 0 42px rgba(255,255,255,.22), 0 0 0 1px rgba(255,255,255,.32);
+    transition: opacity 1s ease; }
+  .frame-on .wheel-glass.show { opacity: 1; }
+
+  /* 分层元素：默认隐藏，进入时按步骤 show；z-index 高于天气云层，文字永被云遮 */
+  .layer { position: absolute; z-index: 7; opacity: 0; transform: translateY(8px);
+    transition: opacity .8s ease, transform .8s cubic-bezier(.22,1,.36,1); }
+  .frame-on .layer.show { opacity: 1; transform: translateY(0); }
+
+  #stageNote { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%);
+    font-size: 12px; color: var(--muted); white-space: nowrap; }
+
+  /* ── 主页（未进入个人页时显示）── */
+  .home-page { position: absolute; inset: 0; z-index: 8; background: #f7faf8;
+    transition: opacity .35s ease; }
+  .frame-on .home-page { opacity: 0; pointer-events: none; }
+  .hp-status { position: absolute; left: 0; top: 0; width: 100%; height: 6.2%;
+    background: #f8f8f8; color: #101010; font-size: 13px;
+    display: flex; align-items: center; justify-content: space-between; padding: 0 5%; }
+  .hp-status b { font-weight: 600; }
+  .hp-body { position: absolute; left: 0; right: 0; top: 6.2%; bottom: 15%;
+    padding: 18px 18px 0; color: #0f1a14; }
+  .hp-body h3 { margin: 10px 0 4px; font-size: 18px; }
+  .hp-body p { margin: 0 0 18px; font-size: 12px; color: #4a564f; line-height: 1.7; }
+  .hp-tip { margin-top: 26px; padding: 14px; border: 1px dashed #a8cbb9; border-radius: 12px;
+    background: #eef7f1; font-size: 12px; color: #0a7c59; line-height: 1.6; }
+  .hp-tip b { color: #065e43; }
+  .hp-nav { position: absolute; left: 3%; right: 3%; bottom: 2%; height: 11%;
+    background: #fff; border: 1px solid #cfe3da; border-radius: 16px;
+    display: flex; align-items: stretch; padding: 4px; box-shadow: 0 4px 14px rgba(15,26,20,.08); }
+  .hp-tab { position: relative; flex: 1; border: 0; background: none; color: #4a564f;
+    font-size: 11px; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; gap: 3px; border-radius: 12px; cursor: pointer; padding: 0; }
+  .hp-tab i { width: 18px; height: 18px; border: 2px solid currentColor; border-radius: 6px; opacity: .8; }
+  .hp-tab[data-tab="课表"] i { border-radius: 50%; }
+  .hp-tab[data-tab="个人"] i { border-radius: 4px 4px 10px 10px; }
+  .hp-tab:hover { background: #f0f7f3; color: #0a7c59; }
+  .hp-tab.demo { color: #0a7c59; font-weight: 700; background: #e8f5ed; }
+  .hp-tab.demo::after { content: "演示入口"; position: absolute; top: -8px; right: 8px;
+    font-size: 9px; font-weight: 600; color: #fff; background: #e53e3e;
+    padding: 1px 6px; border-radius: 999px; }
+
+  /* 主页内容向「个人」Tab 收缩 */
+  .home-page.collapsing { transform: scale(.02); opacity: 0;
+    transition: transform .5s cubic-bezier(.5,0,.8,.4), opacity .45s ease; }
+
+  /* ── 转场特效：淡绿球 + 入水同心水波 ── */
+  #fx { position: absolute; inset: 0; z-index: 30; pointer-events: none; display: none; }
+  .orb { position: absolute; width: 14%; aspect-ratio: 1; border-radius: 50%;
+    transform: translate(-50%,-50%) scale(0); opacity: 0;
+    background: radial-gradient(circle at 34% 28%, #eaf7ee 0%, #a9ddc2 46%, #6fbf95 100%);
+    box-shadow: 0 0 20px rgba(127,191,149,.75), inset 0 -6px 14px rgba(10,124,89,.22); }
+  .orb.grow { animation: orbGrow .5s cubic-bezier(.2,1.25,.4,1) forwards; }
+  @keyframes orbGrow {
+    0%   { transform: translate(-50%,-50%) scale(0);   opacity: 0; }
+    60%  { opacity: 1; }
+    100% { transform: translate(-50%,-50%) scale(1);   opacity: 1; }
+  }
+  /* 球触水后缓缓沉入 */
+  .orb.sink { animation: orbSink .55s cubic-bezier(.4,0,.7,.4) forwards; }
+  @keyframes orbSink {
+    0%   { transform: translate(-50%,-50%) scale(1);   opacity: 1; }
+    100% { transform: translate(-50%,-50%) scale(.35); opacity: 0; }
+  }
+  /* 入水 splash：中心一闪的亮斑 */
+  .splash { position: absolute; width: 9%; aspect-ratio: 1; border-radius: 50%;
+    transform: translate(-50%,-50%) scale(0); opacity: 0;
+    background: radial-gradient(circle, rgba(255,255,255,.95) 0%, rgba(180,230,205,.7) 40%, rgba(127,191,149,0) 72%); }
+  /* 同心水波：柔边环带，向外扩散并渐隐 */
+  .wave { position: absolute; width: 10%; aspect-ratio: 1; border-radius: 50%;
+    transform: translate(-50%,-50%) scale(0); opacity: 0;
+    background: radial-gradient(circle,
+      rgba(255,255,255,0) 54%,
+      rgba(224,246,234,.0) 60%,
+      rgba(255,255,255,.72) 65%,
+      rgba(127,191,149,.42) 69%,
+      rgba(127,191,149,.12) 74%,
+      rgba(127,191,149,0) 80%);
+    box-shadow: 0 0 12px rgba(127,191,149,.25); }
+
+  /* ── 右：步骤标注面板 ── */
+  #side { width: 400px; flex: 0 0 400px; border-left: 1px solid var(--line);
+    background: var(--panel); display: flex; flex-direction: column; min-height: 0; }
+  #sideHead { padding: 14px 16px; border-bottom: 1px solid var(--line); }
+  #sideHead h2 { margin: 0 0 4px; font-size: 14px; }
+  #sideHead p { margin: 0; font-size: 11px; color: var(--muted); line-height: 1.5; }
+  #steps { overflow-y: auto; padding: 12px; flex: 1 1 auto; }
+  #steps::-webkit-scrollbar { width: 8px; }
+  #steps::-webkit-scrollbar-thumb { background: #333c4a; border-radius: 4px; }
+  .step { position: relative; border: 1px solid var(--line); border-radius: 10px;
+    background: var(--panel2); padding: 10px 12px 10px 38px; margin-bottom: 10px;
+    transition: border-color .2s, background .2s, opacity .2s; }
+  .step .idx { position: absolute; left: 10px; top: 12px; width: 20px; height: 20px;
+    border-radius: 50%; background: #313947; color: #cfd6e0; font-size: 11px;
+    display: flex; align-items: center; justify-content: center; font-weight: 700; }
+  .step .title { font-size: 13px; font-weight: 600; cursor: text; }
+  .step .desc { font-size: 11px; color: var(--muted); margin-top: 4px; line-height: 1.5; cursor: text; }
+  .step .meta { font-size: 10px; color: #6f7a8a; margin-top: 6px;
+    display: flex; gap: 10px; align-items: center; }
+  .step .badge { font-size: 10px; padding: 1px 7px; border-radius: 999px;
+    border: 1px solid var(--line); color: var(--muted); }
+  .step.wait { opacity: .55; }
+  .step.active { border-color: var(--accent); background: #1a251c; }
+  .step.active .idx { background: var(--accent); color: #10140d; }
+  .step.active .badge { color: var(--accent); border-color: var(--accent); }
+  .step.done { border-color: #334d3a; }
+  .step.done .idx { background: #2f6b40; color: #cff5d6; }
+  .step.done .badge { color: #7ed957; border-color: #2f6b40; }
+  .step .title:focus, .step .desc:focus { outline: 1px solid var(--accent2); border-radius: 3px; }
+  #sideFoot { padding: 10px 16px; border-top: 1px solid var(--line); font-size: 11px;
+    color: var(--muted); display: flex; gap: 8px; align-items: center; }
+  #sideFoot button { padding: 5px 10px; font-size: 11px; }
+  @media (max-width: 860px) {
+    #app { flex-direction: column; }
+    #side { width: 100%; flex: 0 0 45%; border-left: none; border-top: 1px solid var(--line); }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="left">
+    <div id="bar">
+      <h1>个人页 · 原型演示</h1>
+      <button id="btnDemo" class="primary">▶ 演示：呼出个人页</button>
+      <button id="btnClose">收起</button>
+      <button id="btnReplay">↻ 重播</button>
+      <button id="btnTheme" title="切换环带/角标/背景设计">🎨 设计：原版</button>
+      <button id="btnWeather" title="临时：切换天气图层，仅开发演示用">☁ 天气：小雨 ▾</button>
+      <span id="hint">主页底部「个人」Tab 即演示入口 · 快捷键 <kbd>空格</kbd> 呼出/收起 · 点头像、拖环带松手都会记录为行为步骤</span>
+    </div>
+    <div id="stageWrap">
+      <div id="frame">
+        <canvas id="c"></canvas>
+        <!-- 天气图层：覆盖上部留白天空，绘制与当前天气对应的粒子/元素 -->
+        <canvas id="wxCanvas"></canvas>
+        <!-- 轮盘圆形毛玻璃滤镜：由脚本按环带几何定位 -->
+        <div class="wheel-glass" id="wheelGlass"></div>
+        <!-- 细环带 + 指针：独立 canvas 叠在毛玻璃之上，保持清晰 -->
+        <canvas id="ringC"></canvas>
+
+        <!-- 转场特效层：收缩→淡绿球→入水同心水波 -->
+        <div id="fx"><div class="orb" id="fxOrb"></div></div>
+
+        <!-- 主页：含底部导航，「个人」Tab 为呼出个人页的演示入口 -->
+        <div class="home-page" id="homePage">
+          <div class="hp-status"><span class="time">12:00</span><span>▮▮▮ ▰ ◔</span></div>
+          <div class="hp-body">
+            <h3>农小屿 · 主页</h3>
+            <p>白绿主色 · 四页留空<br>点底部「个人」进入个人页演示 ↓</p>
+            <div class="hp-tip">演示入口在底部导航的 <b>「个人」</b>：<br>点它 → 激活态切换 → 个人页舞台淡入 → 分层错峰渲染。</div>
+          </div>
+          <div class="hp-nav">
+            <button class="hp-tab" data-tab="全部"><i></i>全部</button>
+            <button class="hp-tab" data-tab="课表"><i></i>课表</button>
+            <button class="hp-tab" data-tab="探索"><i></i>探索</button>
+            <button class="hp-tab demo" data-tab="个人" id="navSelf"><i></i>个人</button>
+          </div>
+        </div>
+
+        <div class="status layer" id="lyStatus"><span class="time">12:00</span><span class="sys">▮▮▮ ▰ ◔</span></div>
+        <div class="avatar" id="avatar" title="用户头像（可点击）">
+          <svg viewBox="0 0 24 24"><path d="M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v2.4h19.2v-2.4c0-3.2-6.4-4.8-9.6-4.8z"/></svg>
+        </div>
+        <div class="card">个人</div><div class="card">二课</div><div class="card">设置</div>
+        <div class="card">关于</div><div class="card">收件箱</div>
+        <div class="temp layer" id="lyTemp"><b id="wxTemp">--℃</b> <span id="wxWeather">--</span></div>
+        <div class="wx-source" id="wxSource">样例数据（方案4）</div>
+        <div class="loc layer" id="lyLoc"><span class="pin">⌖</span><span id="wxCity">--</span><br><span id="wxAdvice">--</span></div>
+        <div class="homebar layer" id="lyHome"></div>
+      </div>
+      <div id="stageNote">等待演示 · 点「演示：呼出个人页」开始</div>
+    </div>
+  </div>
+
+  <aside id="side">
+    <div id="sideHead">
+      <h2>渲染步骤标注 <span style="font-weight:400;color:#6f7a8a">（实时）</span></h2>
+      <p>左侧演示进行到哪一步，这里就高亮哪一步；耗时随行为实时统计。标注文字可直接点击编辑，自动保存，便于改动流程。</p>
+    </div>
+    <div id="steps"></div>
+    <div id="sideFoot">
+      <button id="btnResetLabels">恢复默认标注</button>
+      <span>标注保存于本机浏览器</span>
+    </div>
+  </aside>
+</div>
+
+<script type="module">
+import { createWheelCore } from './wheel-core.js';
+import { createRingStructure, deriveGeometry, LOGICAL_W, LOGICAL_H } from './ring-structure.js';
+
+/* ───────────────────────── 天气：真实接口 DTO 接入 ─────────────────────────
+   后端契约（nongyu-backend-plus / internal/extras/weather）：
+     GET {BASE_URL}weather?campus=yaan
+     返回 Weather DTO：
+       { campus, campusLabel:"雅安", city:"雅安", temperature:"11.2",
+         weather:"多云", weatherCode:"d01", windDir, windSpeed, humidity,
+         aqi, observedAt:"09:50", date, fetchedAt }
+   本演示页按上面的真实结构读字段；接口需要 NY1 签名 + Bearer 令牌，
+   没有钥匙时按「方案4」用一份真实结构的样例数据兜底，并在页面上标注数据来源。
+   等后端放开演示端点或拿到令牌，只需把 USE_LIVE_WEATHER 置 true 并填 CONFIG。 */
+const WEATHER_CONFIG = {
+  BASE_URL: 'http://103.236.88.53:57979/',  // 与 NetConfig.RELEASE_BASE_URL 一致
+  CAMPUS: 'yaan',
+  TOKEN: '',        // 拿到 Bearer token 后填这里
+  USE_LIVE_WEATHER: false  // true = 打真接口；false = 用下方样例（方案4）
+};
+// 真实结构的样例数据（字段与后端 Weather DTO 一一对应；方案4 的临时数据源）
+const WEATHER_SAMPLE = {
+  campus: 'yaan', campusLabel: '雅安', city: '雅安',
+  temperature: '17', weather: '小雨', weatherCode: 'd07',
+  windDir: '东北风', windSpeed: '1级', humidity: '86%', aqi: '优',
+  observedAt: '12:00', date: '12月13日(星期日)', fetchedAt: new Date().toISOString()
+};
+
+/** 按后端 Weather DTO 生成界面文案（温度 / 天气 / 地点 / 建议）。 */
+function renderWeather(w) {
+  const temp = (w.temperature ?? '').replace(/\.0$/, '');
+  document.getElementById('wxTemp').textContent = (temp || '--') + '℃';
+  document.getElementById('wxWeather').textContent = w.weather || '--';
+  // 地点：优先 city（如「雅安」/「温江」），缺失用校区名；仅对已知地级市加「市」后缀
+  const rawCity = w.city || w.campusLabel || w.campus || '--';
+  const cityText = /市$|区$|县$/.test(rawCity) ? rawCity
+    : (/雅安|成都|都江堰/.test(rawCity) ? rawCity + '市' : rawCity);
+  document.getElementById('wxCity').textContent = cityText;
+  // 建议：按天气现象给一句话（演示页口径，接口本身不返回建议字段）
+  const advice = adviceFor(w.weather, Number(w.temperature));
+  document.getElementById('wxAdvice').textContent = advice;
+  const src = document.getElementById('wxSource');
+  if (src) src.textContent = WEATHER_CONFIG.USE_LIVE_WEATHER ? '真实接口' : '样例数据（方案4）';
+  initWeatherLayer(w);
+}
+function adviceFor(weather, temp) {
+  // 与原原型口径一致：低温优先给「气温偏低，宜室内活动」
+  if (Number.isFinite(temp) && temp < 18) return '气温偏低，宜室内活动';
+  if (Number.isFinite(temp) && temp > 30) return '气温较高，注意防暑补水';
+  if (/雨|雪|雷|storm/i.test(weather || '')) return '降水天气，宜室内活动';
+  return '天气适宜，适合户外活动';
+}
+async function loadWeather() {
+  if (!WEATHER_CONFIG.USE_LIVE_WEATHER) { renderWeather(WEATHER_SAMPLE); return; }
+  try {
+    const url = WEATHER_CONFIG.BASE_URL.replace(/\/$/, '') + '/weather?campus=' + encodeURIComponent(WEATHER_CONFIG.CAMPUS);
+    const headers = { 'Accept': 'application/json' };
+    if (WEATHER_CONFIG.TOKEN) headers['Authorization'] = 'Bearer ' + WEATHER_CONFIG.TOKEN;
+    // 注：真接口还需 NY1 请求签名（X-Nongyu-KeyId / Timestamp / Nonce / X-Nongyu-Signature），
+    // 演示页拿到钥匙后在 signRequest() 里补齐；当前方案4 不触发该分支。
+    const res = await fetch(url, { headers });
+    if (!res.ok) throw new Error('weather HTTP ' + res.status);
+    renderWeather(await res.json());
+  } catch (e) {
+    console.warn('天气接口不可用，回落到样例：', e.message);
+    renderWeather(WEATHER_SAMPLE);
+  }
+}
+
+/* ───────────────────────── 步骤定义（可改） ─────────────────────────
+   每一步的 title/desc 都可以直接在右侧面板点击编辑，保存到 localStorage。 */
+const DEFAULT_STEPS = [
+  { id:'open',   title:'点击「个人」Tab · 收缩转场', desc:'全屏内容向「个人」Tab 位置淡出收缩 → 凝成淡绿色球 → 球落入水面，从落点荡开层层同心圆水波。' },
+  { id:'bg',     title:'草原背景 + 环带 + 毛玻璃', desc:'绘制草原底图与偏左圆心的环带，轮盘区域覆一层浅白半透明毛玻璃滤镜（~25%）；小箭头为吸附指针。' },
+  { id:'chrome', title:'状态栏 / 温度 / 位置 / 头像', desc:'四类静态信息分层错峰浮现；头像可点击触发行为步骤。' },
+  { id:'cards',  title:'五张卡片入场',      desc:'五张卡片统一渲染、同时淡入；只公转不自转（摩天轮小舱）。' },
+  { id:'ready',  title:'就绪',             desc:'个人页渲染完成，等待用户交互。' },
+  { id:'drag',   title:'拖动环带（行为）',  desc:'用户按下并拖动：atan2 方向角累加，实时转动卡片。' },
+  { id:'snap',   title:'松手吸附（行为）',  desc:'松手后 ease_out 吸附到最近卡位，箭头选中项放大高亮。' },
+  { id:'avatar', title:'点击头像（行为）',  desc:'点击头像记录一次个人信息入口行为。' },
+  { id:'close',  title:'收起个人页（行为）',desc:'点击收起 → 舞台淡出、步骤结束。' },
+];
+const KEY = 'demo-step-labels-v1';
+const savedLabels = (() => { try { return JSON.parse(localStorage.getItem(KEY)||'[]'); } catch { return []; } })();
+const savedMap = savedLabels.reduce((m,s)=>(m[s.id]=s,m),{});
+const stepDefs = DEFAULT_STEPS.map(s=>({...s, ...(savedMap[s.id]||{}) }));
+
+/* ───────────────────────── 舞台 / 渲染 ───────────────────────── */
+const frame = document.getElementById('frame');
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+const ringC = document.getElementById('ringC');
+const rctx = ringC.getContext('2d');
+const wxCanvas = document.getElementById('wxCanvas');
+const wxctx = wxCanvas.getContext('2d');
+const note = document.getElementById('stageNote');
+const ring = createRingStructure({ bandFill:'#161b23' });
+let theme = 'old'; // 'old' | 'new'
+const bgNew = new Image();
+const geo = deriveGeometry(LOGICAL_W, LOGICAL_H);
+const core = createWheelCore({ cx:geo.cx, cy:geo.cy, radius:181, count:5, snapMs:400 });
+const bg = new Image();
+const cardEls = [...document.querySelectorAll('.card')];
+const layers = {
+  status: document.getElementById('lyStatus'),
+  temp: document.getElementById('lyTemp'), loc: document.getElementById('lyLoc'),
+  home: document.getElementById('lyHome'), source: document.getElementById('wxSource')
+};
+
+function resize() {
+  const wrap = document.getElementById('stageWrap');
+  const scale = Math.min((wrap.clientWidth-36)/LOGICAL_W, (wrap.clientHeight-36)/LOGICAL_H, 1.1);
+  frame.style.width = (LOGICAL_W*scale)+'px';
+  frame.style.height = (LOGICAL_H*scale)+'px';
+  // 圆形毛玻璃：与轮盘大圆同心、半径一致 —— 完整覆盖轮盘（圆心在画面外，大部圆盘也超出左侧）
+  const g = deriveGeometry(LOGICAL_W, LOGICAL_H);
+  const wg = document.getElementById('wheelGlass');
+  wg.style.left = (g.cx/LOGICAL_W*100)+'%';
+  wg.style.top  = (g.cy/LOGICAL_H*100)+'%';
+  const d = g.R*2; // 直径取环带内缘：边缘刚好藏进细环带之下，不外露
+  wg.style.width  = (d/LOGICAL_W*100)+'%';
+  wg.style.height = (d/LOGICAL_H*100)+'%';
+  const dpr = Math.min(2, window.devicePixelRatio||1);
+  for (const [c,cx] of [[canvas,ctx],[ringC,rctx],[wxCanvas,wxctx]]) {
+    c.width = Math.round(LOGICAL_W*dpr);
+    c.height = Math.round(LOGICAL_H*dpr);
+    cx.setTransform(dpr,0,0,dpr,0,0);
+  }
+  draw(); placeCards();
+}
+/* ───────────────────── 天气图层 · 移植自 breezy-weather ─────────────────────
+   ui-weather-view 的 materialWeatherView：背景渐变取 res/drawable/weather_background_*.xml，
+   粒子实现移植自 RainImplementor / SnowImplementor / CloudImplementor / SunImplementor。
+   全部为库内原有图层参数（颜色 / 数量 / 速度 / 形状），不再使用自绘云球或图标徽标。 */
+let wxKind = 'rain';
+let wxParticles = [];
+let wxLast = 0;
+
+// 与 weather_background_*.xml 一致（angle=270：top->bottom start/center/end）
+const WX_BG = {
+  rain:  ['#97B6D1','#A6BBCE','#97A8D7'],
+  snow:  ['#93A2AD','#E3E7EB','#EDF2F6'],
+  cloud: ['#AFBCC7','#D2D6DB','#EBEFF8'],
+  haze:  ['#FFDDA1','#D1C3AF','#B5E8EF'],
+  sun:   ['#FFBA5E','#FFC67E','#FFF0E2']
+};
+// 与 Implementor 中的 daylight 调色板一致
+const WX_COLORS = {
+  rain:  ['#dfb372','#98afde','#ffffff'],                 // RainImplementor TYPE_RAIN daylight
+  snow:  ['#bee1ff','#d3e9ff','#ffffff'],                 // SnowImplementor daylight
+  cloud: ['#cbd5df','#a0b3bf','#5f686c','#d2f0ff'],       // CloudImplementor 云体色
+  haze:  ['#ffdda1','#d1c3af'],                           // haze 背景色作浮尘
+  sun:   ['#fdbc4c']                                      // SunImplementor themeColor
+};
+
+function classifyWeather(weather, code) {
+  const s = (weather || '') + ' ' + (code || '');
+  if (/雪|snow/i.test(s)) return 'snow';
+  if (/雨|rain|drizzle|shower/i.test(s)) return 'rain';
+  if (/雾|霾|haze|fog|沙尘/i.test(s)) return 'haze';
+  if (/晴|sunny|clear/i.test(s) && !/云/i.test(weather || '')) return 'sun';
+  return 'cloud';
+}
+function initWeatherLayer(w) {
+  wxKind = classifyWeather(w.weather, w.weatherCode);
+  wxParticles = [];
+  const H = Math.round(LOGICAL_H * 0.55);
+  const colors = WX_COLORS[wxKind];
+  // 数量取自实现：RAIN_COUNT=75 / SNOW_COUNT=50 / HAIL_COUNT=51 类比云团
+  const n = { rain:75, snow:50, cloud:18, haze:40, sun:1 }[wxKind];
+  const scales = [0.6, 0.8, 1];
+  for (let i=0;i<n;i++) {
+    const scale = scales[i*3/n | 0];
+    const c = colors[i*3/n | 0] || colors[0];
+    wxParticles.push({
+      x: Math.random()*LOGICAL_W,
+      y: Math.random()*H,
+      r: wxKind==='snow' ? (LOGICAL_W*0.005 + Math.random()*LOGICAL_W*0.007)*scale
+        : wxKind==='rain' ? (LOGICAL_W*0.002 + Math.random()*LOGICAL_W*0.001)*scale
+        : wxKind==='cloud' ? 28+Math.random()*46*scale
+        : wxKind==='haze' ? 1.5+Math.random()*3 : 0,
+      len: wxKind==='rain' ? (6+Math.random()*10)*scale : 0,
+      // 速度口径同实现：canvasSize/(1000*(...))*velocity
+      vy: wxKind==='snow' ? (20+Math.random()*22)*scale
+        : wxKind==='rain' ? (150+Math.random()*130)*scale
+        : wxKind==='haze' ? 3+Math.random()*6
+        : wxKind==='cloud' ? 2+Math.random()*4 : 0,
+      vx: wxKind==='rain' ? -18*scale
+        : wxKind==='snow' ? (Math.random()-0.5)*14
+        : wxKind==='cloud' ? (Math.random()-0.5)*6
+        : (Math.random()-0.5)*2,
+      color: c, scale
+    });
+  }
+  drawWeather(0);
+}
+/* CloudImplementor · TYPE_CLOUDY daylight：圆云参数逐条照搬库内 init()，
+   仅把 viewWidth 换成 LOGICAL_W；含 scaleRatio 呼吸与移动系数。 */
+const WX_CLOUD_DEFS = [
+  [1.0699, 1.1900*0.2286+0.11, 0.4694*0.9, 1.1, 1.3, 9000],
+  [0.4866, 0.4866*0.6064+0.085, 0.3946*0.9, 1.1, 1.5, 10500],
+  [0.0351, 0.1701*1.4327+0.11, 0.4627*0.9, 1.1, 1.4, 9000],
+  [0.8831, 1.0270*0.1671+0.07, 0.3238*0.9, 1.15, 1.6, 7000],
+  [0.4663, 0.4663*0.3520+0.050, 0.2906*0.9, 1.15, 1.7, 8500],
+  [0.1229, 0.0234*5.7648+0.07, 0.2972*0.9, 1.15, 1.8, 7000],
+  [0.1529, 0.1529*0.5568+0.050, 0.2649, 1.20, 1.5, 7000],
+  [0.4793, 0.4793*0.2185+0.050, 0.2426, 1.20, 1.6, 8500],
+  [0.8531, 0.8531*0.1286+0.050, 0.2970, 1.20, 1.7, 7050]
+];
+function cloudRadius(initR, scaleRatio, duration, progress) {
+  const t = (progress % duration) / duration;
+  return t < 0.5 ? initR*(1+(scaleRatio-1)*t/0.5) : initR*(scaleRatio-(scaleRatio-1)*(t-0.5)/0.5);
+}
+function drawClouds(t) {
+  wxctx.save();
+  // 云只出现在地平线以上的天空（与库一致）；文字由 .layer 的 z-index 保证在最上层
+  const skyLimit = LOGICAL_H * 0.55;
+  wxctx.beginPath(); wxctx.rect(0, 0, LOGICAL_W, skyLimit); wxctx.clip();
+  // TYPE_CLOUDY daylight, !darkMode -> Color.rgb(160,179,191)，alpha 0.3（库内原值）
+  wxctx.fillStyle = 'rgb(160,179,191)';
+  for (const [fx,fy,fr,scaleRatio,moveFactor,duration] of WX_CLOUD_DEFS) {
+    const initR = fr*LOGICAL_W;
+    const progress = (t*1000*moveFactor) % duration;
+    const r = cloudRadius(initR, scaleRatio, duration, progress);
+    const x = fx*LOGICAL_W;
+    const y = fy*LOGICAL_W;
+    if (y - r > skyLimit) continue;
+    wxctx.globalAlpha = 0.3;
+    wxctx.beginPath(); wxctx.arc(x, y, r, 0, Math.PI*2); wxctx.fill();
+  }
+  wxctx.restore();
+}
+/* SunImplementor：三层旋转方形光束，alpha = 0.16 / 0.08 / 0.04 */
+function drawSun(wxH) {
+  const cx = LOGICAL_W * 0.5, cy = LOGICAL_W * 0.5;
+  const unit = 0.5*0.47*LOGICAL_W;
+  const alphas = [0.16,0.08,0.04];
+  const mults = [1,1.7794,3.0594];
+  wxctx.save();
+  wxctx.translate(cx,cy);
+  wxctx.fillStyle = '#fdbc4c';
+  for (let i=0;i<3;i++) {
+    wxctx.globalAlpha = alphas[i];
+    wxctx.rotate((wxLast/1000)*90/(3000+1000*i)*Math.PI/180);
+    for (let k=0;k<4;k++) {
+      const u = unit*mults[i];
+      wxctx.fillRect(-u,-u,2*u,2*u);
+      wxctx.rotate(22.5*Math.PI/180);
+    }
+  }
+  wxctx.restore();
+}
+function drawWeather(dt) {
+  wxctx.clearRect(0,0,LOGICAL_W,LOGICAL_H);
+  if (!frame.classList.contains('frame-on')) return;
+  const H = Math.round(LOGICAL_H*0.55);
+  wxctx.save();
+  wxctx.beginPath(); wxctx.rect(0,0,LOGICAL_W,H); wxctx.clip();
+  // 背景渐变：weather_background_*.xml
+  const bg = WX_BG[wxKind] || WX_BG.cloud;
+  const grad = wxctx.createLinearGradient(0,0,0,H);
+  grad.addColorStop(0,bg[0]); grad.addColorStop(0.5,bg[1]); grad.addColorStop(1,bg[2]);
+  wxctx.globalAlpha = 0.42;
+  wxctx.fillStyle = grad; wxctx.fillRect(0,0,LOGICAL_W,H);
+  wxctx.globalAlpha = 1;
+  if (wxKind==='sun') drawSun(H);
+  if (wxKind==='cloud') drawClouds(wxLast/1000);
+  for (const p of wxParticles) {
+    if (dt>0) {
+      p.y += p.vy*dt; p.x += p.vx*dt;
+      if (p.y>H+12) { p.y=-12; p.x=Math.random()*LOGICAL_W; }
+      if (p.x<-20) p.x=LOGICAL_W+12;
+      if (p.x>LOGICAL_W+20) p.x=-12;
+    }
+    wxctx.globalAlpha = 0.9;
+    if (wxKind==='rain') {
+      // RainImplementor：圆头矩形雨丝 drawRoundRect(rect, width/2, width/2)
+      wxctx.strokeStyle = p.color; wxctx.lineWidth = p.r*2; wxctx.lineCap='round';
+      wxctx.beginPath(); wxctx.moveTo(p.x,p.y); wxctx.lineTo(p.x+p.vx*0.04,p.y+p.len); wxctx.stroke();
+    } else if (wxKind==='snow') {
+      // SnowImplementor：drawCircle（圆形雪点，非自绘六棱花）
+      wxctx.fillStyle = p.color;
+      wxctx.beginPath(); wxctx.arc(p.x,p.y,p.r,0,Math.PI*2); wxctx.fill();
+    } else if (wxKind==='cloud') {
+      // 云朵由 drawClouds() 按 CloudImplementor 参数统一绘制
+    } else if (wxKind==='haze') {
+      wxctx.fillStyle = p.color; wxctx.globalAlpha = 0.5;
+      wxctx.beginPath(); wxctx.arc(p.x,p.y,p.r,0,Math.PI*2); wxctx.fill();
+    }
+  }
+  wxctx.restore();
+  wxctx.globalAlpha = 1;
+}
+
+/* ── 新版设计：渐变环带 + 双细线 + 圆形柔光角标 ── */
+function drawNewRing() {
+  const { cx, cy, R, RO, mid } = geo;
+  rctx.save();
+  // 主环带：淡青绿渐变，低透明叠在毛玻璃上
+  const grad = rctx.createLinearGradient(cx - mid, cy - mid, cx + mid, cy + mid);
+  grad.addColorStop(0, 'rgba(124,196,158,0.92)');
+  grad.addColorStop(0.5, 'rgba(74,158,120,0.96)');
+  grad.addColorStop(1, 'rgba(46,124,92,0.98)');
+  rctx.beginPath();
+  rctx.arc(cx, cy, RO, 0, Math.PI*2);
+  rctx.arc(cx, cy, R, 0, Math.PI*2, true);
+  rctx.fillStyle = grad; rctx.fill('evenodd');
+  // 内外缘细线：提升精致感
+  rctx.lineWidth = 0.8;
+  rctx.strokeStyle = 'rgba(255,255,255,0.55)';
+  rctx.beginPath(); rctx.arc(cx, cy, RO - 0.4, 0, Math.PI*2); rctx.stroke();
+  rctx.beginPath(); rctx.arc(cx, cy, R + 0.4, 0, Math.PI*2); rctx.stroke();
+  // 角标：柔光圆底 + 白色 V 形指针（替代纸飞机）
+  const x = cx + mid, y = cy, s = 11;
+  rctx.shadowColor = 'rgba(10,90,55,0.45)'; rctx.shadowBlur = 10;
+  rctx.beginPath(); rctx.arc(x, y, s, 0, Math.PI*2);
+  rctx.fillStyle = '#2e7c5c'; rctx.fill();
+  rctx.shadowBlur = 0;
+  // 选中卡片中心在角标左侧（x≈137 vs 角标 x≈225），箭头尖端朝左指向卡片
+  rctx.beginPath();
+  rctx.moveTo(x + 4, y - 5); rctx.lineTo(x - 3, y); rctx.lineTo(x + 4, y + 5);
+  rctx.strokeStyle = '#eaf7ee'; rctx.lineWidth = 2.2;
+  rctx.lineCap = 'round'; rctx.lineJoin = 'round'; rctx.stroke();
+  rctx.restore();
+}
+function draw() {
+  ctx.clearRect(0,0,LOGICAL_W,LOGICAL_H);
+  rctx.clearRect(0,0,LOGICAL_W,LOGICAL_H);
+  if (frame.classList.contains('frame-on')) {
+    // 背景层（毛玻璃之下）
+    const bmp = theme === 'new' && bgNew.complete && bgNew.naturalWidth ? bgNew : bg;
+    if (bmp.complete && bmp.naturalWidth) ctx.drawImage(bmp,0,0,LOGICAL_W,LOGICAL_H);
+    else { ctx.fillStyle='#5a9a54'; ctx.fillRect(0,0,LOGICAL_W,LOGICAL_H); }
+    // 细环带 + 指针：画在独立 canvas，叠在毛玻璃之上保持清晰
+    ring.build(geo.R, geo.RO);
+    if (theme === 'new') drawNewRing();
+    else {
+      ring.draw(rctx,{cx:geo.cx,cy:geo.cy});
+      ring.drawPointer(rctx,{cx:geo.cx,cy:geo.cy,R:geo.mid,size:22});
+    }
+  } else {
+    // 主页状态：canvas 留空，由 .home-page 覆盖显示
+    ctx.fillStyle='#f7faf8'; ctx.fillRect(0,0,LOGICAL_W,LOGICAL_H);
+  }
+}
+function placeCards() {
+  if (!frame.classList.contains('frame-on')) return;
+  for (let i=0;i<cardEls.length;i++) {
+    const p = core.getPose(i), el = cardEls[i];
+    el.style.left = (p.x/LOGICAL_W*100)+'%';
+    el.style.top  = (p.y/LOGICAL_H*100)+'%';
+    el.classList.toggle('sel', i===core.selectedIndex());
+  }
+}
+bg.onload = draw; bg.src='./grassland.png';
+bgNew.onload = draw; bgNew.src='./meadow2.png';
+window.addEventListener('resize', resize);
+
+/* ───────────────────────── 步骤状态机 + 侧边标注 ───────────────────────── */
+const stepsEl = document.getElementById('steps');
+const stepEls = {};
+stepDefs.forEach((s,i)=>{
+  const div = document.createElement('div');
+  div.className='step wait'; div.dataset.id=s.id;
+  div.innerHTML = `<span class="idx">${i+1}</span>
+    <div class="title" contenteditable spellcheck="false">${escapeHtml(s.title)}</div>
+    <div class="desc" contenteditable spellcheck="false">${escapeHtml(s.desc)}</div>
+    <div class="meta"><span class="badge">等待</span><span class="time">—</span></div>`;
+  stepsEl.appendChild(div);
+  stepEls[s.id]=div;
+  ['.title','.desc'].forEach(sel=>{
+    const node = div.querySelector(sel);
+    node.addEventListener('input', ()=>saveLabels());
+    node.addEventListener('keydown', e=>{ if(e.key==='Enter'){e.preventDefault();node.blur();} });
+  });
+});
+function escapeHtml(x){return x.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));}
+function saveLabels(){
+  const out = stepDefs.map(s=>({ id:s.id,
+    title:stepEls[s.id].querySelector('.title').textContent.trim(),
+    desc: stepEls[s.id].querySelector('.desc').textContent.trim() }));
+  localStorage.setItem(KEY, JSON.stringify(out));
+}
+document.getElementById('btnResetLabels').onclick = ()=>{
+  localStorage.removeItem(KEY); location.reload();
+};
+
+let t0 = 0, timers = [], seq = 0;
+function clearTimers(){ timers.forEach(clearTimeout); timers=[]; }
+function stamp(id){
+  const el = stepEls[id], t = el.querySelector('.time');
+  t.textContent = t0 ? ((performance.now()-t0)/1000).toFixed(2)+'s' : '—';
+}
+function activate(id, noteText){
+  Object.values(stepEls).forEach(el=>{
+    if(el.classList.contains('active')){
+      el.classList.remove('active'); el.classList.add('done');
+      el.querySelector('.badge').textContent='完成'; stamp(el.dataset.id);
+    }
+  });
+  const el = stepEls[id];
+  el.classList.remove('wait'); el.classList.add('active');
+  el.querySelector('.badge').textContent='进行中';
+  el.querySelector('.time').textContent = t0 ? '0.00s' : '—';
+  if(noteText) note.textContent = noteText;
+  el.scrollIntoView({block:'nearest', behavior:'smooth'});
+}
+function at(ms, fn){ timers.push(setTimeout(fn, ms)); }
+
+/* ── 转场：点击「个人」→ 全屏收缩成淡绿球 → 球入水荡开同心水波 → 个人页淡入 ── */
+const homePage = document.getElementById('homePage');
+const fx = document.getElementById('fx');
+function runTransition(done){
+  clearTimers();
+  const p = tabAnchor(); // 记录 Tab 逻辑坐标（百分比），收缩动画后位置仍可用
+  homePage.classList.add('collapsing');
+  fx.style.display='block'; fx.innerHTML='';
+  const orb=document.createElement('div'); orb.className='orb'; orb.id='fxOrb';
+  orb.style.left=p.x+'%'; orb.style.top=p.y+'%'; fx.appendChild(orb);
+  activate('open','① 全屏内容向「个人」Tab 收缩…');
+
+  // 收缩完成 → 凝成球
+  at(500, ()=>{
+    orb.classList.add('grow');
+    note.textContent='② 聚成淡绿色球';
+  });
+  // 球入水：中心 splash + 多圈同心水波从落点向四周荡开
+  at(980, ()=>{
+    orb.classList.add('sink');
+    const splash=document.createElement('div'); splash.className='splash';
+    splash.style.left=p.x+'%'; splash.style.top=p.y+'%'; fx.appendChild(splash);
+    splash.animate([
+      { transform:'translate(-50%,-50%) scale(0)', opacity:.9 },
+      { transform:'translate(-50%,-50%) scale(2.6)', opacity:0 }
+    ], { duration:480, easing:'ease-out', fill:'forwards' });
+
+    // 5 圈柔边水波，等间隔错峰，层层向外扩散（非定向条带）
+    for (let i=0;i<5;i++){
+      const w=document.createElement('div'); w.className='wave';
+      w.style.left=p.x+'%'; w.style.top=p.y+'%'; fx.appendChild(w);
+      w.animate([
+        { transform:'translate(-50%,-50%) scale(.2)', opacity:0 },
+        { transform:'translate(-50%,-50%) scale(1.6)', opacity:.9, offset:.18 },
+        { transform:'translate(-50%,-50%) scale(26)', opacity:0 }
+      ], { duration:1250, delay:i*150, easing:'cubic-bezier(.2,.6,.35,1)', fill:'forwards' });
+    }
+    note.textContent='③ 球入水 · 同心水波向四周荡漾…';
+  });
+  // 水波铺开 → 个人页内容淡入渲染
+  at(1320, ()=>{ done(); });
+}
+function tabAnchor(){
+  const f=frame.getBoundingClientRect(), t=document.getElementById('navSelf').getBoundingClientRect();
+  return { x:(t.left+t.width/2-f.left)/f.width*100, y:(t.top+t.height/2-f.top)/f.height*100 };
+}
+
+/* 呼出流程：先转场，再按时间推进个人页渲染步骤 */
+function demo(){
+  clearTimers(); resetStage();
+  t0 = performance.now(); seq++;
+  document.getElementById('btnClose').disabled=true;
+  runTransition(()=>{
+    frame.classList.add('frame-on');
+    fx.style.display='none';
+    homePage.classList.remove('collapsing');
+    note.textContent='④ 个人页内容淡入渲染…';
+    draw();
+
+    // 背景/环带：canvas 用 1.1s 淡入，这里先起画再让层慢慢浮现
+    at(80, ()=>{
+      activate('bg','④ 草原背景 + 环带 + 毛玻璃滤镜淡入（约 1.1s）');
+      document.getElementById('wheelGlass').classList.add('show');
+      draw();
+    });
+    // 静态信息：每层各自错峰，整体约 1.6s 才全部到位
+    at(700, ()=>{
+      activate('chrome','⑤ 状态栏 / 温度 / 位置 / 头像逐层浮现');
+      ['status','temp','loc','home','source'].forEach((k,i)=>at(i*220, ()=>layers[k].classList.add('show')));
+      at(560, ()=>document.getElementById('avatar').classList.add('show'));
+    });
+    // 卡片：统一淡入（五张同时出现，用同一个 .7s 过渡）
+    at(1750, ()=>{
+      activate('cards','⑥ 五张卡片沿环带统一渲染入场');
+      placeCards();
+      cardEls.forEach(el=>el.classList.add('show'));
+    });
+    // 全部就位（1.75 + 0.7 ≈ 2.45s 后）
+    at(2600, ()=>{ activate('ready','⑦ 就绪：拖动环带 / 点头像，观察行为步骤'); });
+    document.getElementById('btnClose').disabled=false;
+  });
+}
+function resetStage(){
+  clearTimers();
+  frame.classList.remove('frame-on');
+  fx.style.display='none'; fx.innerHTML='';
+  homePage.classList.remove('collapsing');
+  Object.values(layers).forEach(el=>el.classList.remove('show'));
+  document.getElementById('wheelGlass').classList.remove('show');
+  cardEls.forEach(el=>el.classList.remove('show','sel'));
+  document.getElementById('avatar').classList.remove('show');
+  Object.values(stepEls).forEach(el=>{
+    el.classList.remove('active','done'); el.classList.add('wait');
+    el.querySelector('.badge').textContent='等待';
+    el.querySelector('.time').textContent='—';
+  });
+  core.press(0,0); core.release(performance.now()); // 复位吸附动画
+  t0=0; draw();
+}
+function close(){
+  if(!frame.classList.contains('frame-on')) return;
+  activate('close','收起个人页 · 返回主页');
+  frame.classList.remove('frame-on');
+  note.textContent='已返回主页 · 点底部「个人」Tab 重新呼出';
+  document.getElementById('btnClose').disabled=true;
+  at(200, draw);
+}
+
+/* ───────────────────────── 用户行为 → 行为步骤 ───────────────────────── */
+let active=false;
+function toLogic(e){
+  const r=frame.getBoundingClientRect();
+  return { x:(e.clientX-r.left)/r.width*LOGICAL_W, y:(e.clientY-r.top)/r.height*LOGICAL_H };
+}
+frame.addEventListener('pointerdown',e=>{
+  if(!frame.classList.contains('frame-on') || e.target.closest('#avatar')) return;
+  active=true; frame.setPointerCapture(e.pointerId);
+  const p=toLogic(e); core.press(p.x,p.y);
+  activate('drag','行为：拖动环带中…');
+});
+frame.addEventListener('pointermove',e=>{
+  if(!active) return; const p=toLogic(e); core.drag(p.x,p.y);
+});
+function endDrag(){
+  if(!active) return; active=false;
+  core.release(performance.now());
+  activate('snap','行为：松手 → 吸附到箭头选中项');
+}
+frame.addEventListener('pointerup',endDrag);
+frame.addEventListener('pointercancel',endDrag);
+document.getElementById('avatar').addEventListener('click',e=>{
+  if(!frame.classList.contains('frame-on')) return;
+  e.stopPropagation();
+  activate('avatar','行为：点击头像（个人信息入口）');
+});
+
+/* ───────────────────────── 动画循环 / 按钮 ───────────────────────── */
+function tick(now){
+  core.update(now); placeCards();
+  const dt = wxLast ? Math.min(0.05,(now-wxLast)/1000) : 0;
+  wxLast = now;
+  drawWeather(dt);
+  // 进行中的步骤：实时刷新耗时
+  if (t0) {
+    const cur = stepsEl.querySelector('.step.active');
+    if (cur) cur.querySelector('.time').textContent = ((now - t0)/1000).toFixed(2)+'s';
+  }
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+document.getElementById('btnDemo').onclick=demo;
+document.getElementById('btnClose').onclick=close;
+document.getElementById('btnReplay').onclick=demo;
+document.getElementById('btnTheme').onclick = (e) => {
+  theme = theme === 'old' ? 'new' : 'old';
+  e.currentTarget.textContent = theme === 'old' ? '🎨 设计：原版' : '🎨 设计：新版';
+  draw();
+  note.textContent = theme === 'old' ? '设计：原版（深灰环带 + 纸飞机角标 + 草原背景）'
+                                    : '设计：新版（渐变环带 + 圆形柔光角标 + 薄雾草地背景）';
+};
+// 主页底部「个人」Tab = 演示入口（其它 Tab 仅切换激活态，不呼出）
+document.querySelectorAll('.hp-tab').forEach(tab=>{
+  tab.addEventListener('click',()=>{
+    if(tab.dataset.tab==='个人') demo();
+    note.textContent = tab.dataset.tab==='个人' ? note.textContent
+      : '主页 Tab「'+tab.dataset.tab+'」仅示意 · 演示入口是「个人」';
+  });
+});
+window.addEventListener('keydown',e=>{
+  if(e.code==='Space' && !e.target.isContentEditable){ e.preventDefault();
+    frame.classList.contains('frame-on') ? close() : demo(); }
+});
+// 开发期临时天气切换：按钮循环 + 控制台 window.setDemoWeather('雪'|... ) 均可
+const TEMP_WEATHERS = ['小雨','雪','多云','晴','霾'];
+window.setDemoWeather = function(weather) {
+  const w = { ...WEATHER_SAMPLE, weather };
+  renderWeather(w);
+  const b = document.getElementById('btnWeather');
+  if (b) b.textContent = '☁ 天气：' + weather + ' ▾';
+  note.textContent = '天气图层（开发临时）：' + weather;
+};
+document.getElementById('btnWeather').onclick = () => {
+  const cur = document.getElementById('wxWeather').textContent.trim();
+  const i = TEMP_WEATHERS.indexOf(cur);
+  window.setDemoWeather(TEMP_WEATHERS[(i+1) % TEMP_WEATHERS.length]);
+};
+resize();
+loadWeather();
+</script>
+</body>
+</html>
