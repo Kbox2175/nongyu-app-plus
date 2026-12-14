@@ -16,6 +16,15 @@ const b64 = (p) => 'data:image/png;base64,' + readFileSync(new URL(p, dir)).toSt
 html = html.replace("bg.src='./grassland.png'", `bg.src='${b64('grassland.png')}'`);
 html = html.replace("bgNew.src='./meadow2.png'", `bgNew.src='${b64('meadow2.png')}'`);
 
+// 1b) 三份 SVG 素材 -> data URI（CSS url 用引号包裹，避免 # 等特殊字符）
+const svgUri = (p) => "data:image/svg+xml," + encodeURIComponent(read(p));
+html = html.replace(
+  /url\('\.\/assets\/(final-background\.svg)'\)/,
+  () => `url('${svgUri('assets/final-background.svg')}')`
+);
+html = html.replace('./assets/final-ring.svg', svgUri('assets/final-ring.svg'));
+html = html.replace('./assets/final-pointer.svg', svgUri('assets/final-pointer.svg'));
+
 // 2) 模块源码去壳：删 import 行、把 export 关键字去掉
 const strip = (s) => s
   .split('\n')

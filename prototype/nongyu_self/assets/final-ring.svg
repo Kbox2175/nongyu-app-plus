@@ -1,0 +1,664 @@
+<svg width="640" height="640" viewBox="0 0 640 640" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+        <linearGradient id="metal" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#fff0a0"/>
+            <stop offset="0.5" stop-color="#efb54e"/>
+            <stop offset="1" stop-color="#ac5819"/>
+        </linearGradient>
+    </defs>
+    <g transform="matrix(1 0 0 1 320 320)">
+        <path fill="none" stroke="#b88837" stroke-width="1.5" d="M 313 0 C 313 172.86513 172.86513 313 0 313 C -172.86513 313 -313 172.86513 -313 0 C -313 -172.86513 -172.86513 -313 -0 -313 C 172.86513 -313 313 -172.86513 313 0 Z"/>
+        <path fill="none" stroke="#105449" stroke-width="46" d="M 285 0 C 285 157.40115 157.40115 285 0 285 C -157.40115 285 -285 157.40115 -285 0 C -285 -157.40115 -157.40115 -285 -0 -285 C 157.40115 -285 285 -157.40115 285 0 Z"/>
+        <path fill="none" stroke="#fbd680" stroke-width="2" d="M 306 0 C 306 168.99913 168.99913 306 0 306 C -168.99913 306 -306 168.99913 -306 0 C -306 -168.99913 -168.99913 -306 -0 -306 C 168.99913 -306 306 -168.99913 306 0 Z"/>
+        <path fill="none" stroke="#edbb58" stroke-width="2" d="M 264 0 C 264 145.80318 145.80318 264 0 264 C -145.80318 264 -264 145.80318 -264 0 C -264 -145.80318 -145.80318 -264 -0 -264 C 145.80318 -264 264 -145.80318 264 0 Z"/>
+        <path fill="none" stroke="#b68d46" d="M 256 0 C 256 141.3849 141.3849 256 0 256 C -141.3849 256 -256 141.3849 -256 0 C -256 -141.3849 -141.3849 -256 -0 -256 C 141.3849 -256 256 -141.3849 256 0 Z"/>
+        <g>
+            <path fill="url(#metal)" stroke="none" d="M 0 -301 L 6 -285 L 0 -269 L -6 -285 Z"/>
+            <path fill="#105449" stroke="none" d="M 2 -285 C 2 -283.89542 1.1045696 -283 0 -283 C -1.1045696 -283 -2 -283.89542 -2 -285 C -2 -286.10458 -1.1045696 -287 -0 -287 C 1.1045696 -287 2 -286.10458 2 -285 Z"/>
+        </g>
+        <g transform="matrix(0.9986295 0.05233596 -0.05233596 0.9986295 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(0.9945219 0.10452846 -0.10452846 0.9945219 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(0.9876884 0.15643446 -0.15643446 0.9876884 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(0.9781476 0.20791169 -0.20791169 0.9781476 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(0.9659258 0.25881904 -0.25881904 0.9659258 0 0)">
+            <path fill="none" stroke="#ffda78" stroke-width="3" d="M 0 -298 L 0 -278"/>
+        </g>
+        <g transform="matrix(0.95105654 0.309017 -0.309017 0.95105654 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(0.9335804 0.35836795 -0.35836795 0.9335804 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(0.9135454 0.40673664 -0.40673664 0.9135454 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(0.8910066 0.4539905 -0.4539905 0.8910066 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(0.8660254 0.5 -0.5 0.8660254 0 0)">
+            <path fill="url(#metal)" stroke="none" d="M 0 -301 L 6 -285 L 0 -269 L -6 -285 Z"/>
+            <path fill="#105449" stroke="none" d="M 2 -285 C 2 -283.89542 1.1045696 -283 0 -283 C -1.1045696 -283 -2 -283.89542 -2 -285 C -2 -286.10458 -1.1045696 -287 -0 -287 C 1.1045696 -287 2 -286.10458 2 -285 Z"/>
+        </g>
+        <g transform="matrix(0.83867055 0.54463905 -0.54463905 0.83867055 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(0.80901706 0.58778524 -0.58778524 0.80901706 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(0.777146 0.6293204 -0.6293204 0.777146 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(0.7431448 0.6691306 -0.6691306 0.7431448 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(0.7071068 0.7071068 -0.7071068 0.7071068 0 0)">
+            <path fill="none" stroke="#ffda78" stroke-width="3" d="M 0 -298 L 0 -278"/>
+        </g>
+        <g transform="matrix(0.6691306 0.7431448 -0.7431448 0.6691306 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(0.6293204 0.777146 -0.777146 0.6293204 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(0.58778524 0.80901706 -0.80901706 0.58778524 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(0.54463905 0.83867055 -0.83867055 0.54463905 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(0.5 0.8660254 -0.8660254 0.5 0 0)">
+            <path fill="url(#metal)" stroke="none" d="M 0 -301 L 6 -285 L 0 -269 L -6 -285 Z"/>
+            <path fill="#105449" stroke="none" d="M 2 -285 C 2 -283.89542 1.1045696 -283 0 -283 C -1.1045696 -283 -2 -283.89542 -2 -285 C -2 -286.10458 -1.1045696 -287 -0 -287 C 1.1045696 -287 2 -286.10458 2 -285 Z"/>
+        </g>
+        <g transform="matrix(0.4539905 0.8910066 -0.8910066 0.4539905 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(0.40673664 0.9135454 -0.9135454 0.40673664 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(0.35836795 0.9335804 -0.9335804 0.35836795 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(0.309017 0.95105654 -0.95105654 0.309017 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(0.25881904 0.9659258 -0.9659258 0.25881904 0 0)">
+            <path fill="none" stroke="#ffda78" stroke-width="3" d="M 0 -298 L 0 -278"/>
+        </g>
+        <g transform="matrix(0.20791169 0.9781476 -0.9781476 0.20791169 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(0.15643446 0.9876884 -0.9876884 0.15643446 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(0.10452846 0.9945219 -0.9945219 0.10452846 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(0.05233596 0.9986295 -0.9986295 0.05233596 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(0 1 -1 0 0 0)">
+            <path fill="url(#metal)" stroke="none" d="M 0 -301 L 6 -285 L 0 -269 L -6 -285 Z"/>
+            <path fill="#105449" stroke="none" d="M 2 -285 C 2 -283.89542 1.1045696 -283 0 -283 C -1.1045696 -283 -2 -283.89542 -2 -285 C -2 -286.10458 -1.1045696 -287 -0 -287 C 1.1045696 -287 2 -286.10458 2 -285 Z"/>
+        </g>
+        <g transform="matrix(-0.05233596 0.9986295 -0.9986295 -0.05233596 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(-0.10452846 0.9945219 -0.9945219 -0.10452846 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(-0.15643446 0.9876884 -0.9876884 -0.15643446 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(-0.20791169 0.9781476 -0.9781476 -0.20791169 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(-0.25881904 0.9659258 -0.9659258 -0.25881904 0 0)">
+            <path fill="none" stroke="#ffda78" stroke-width="3" d="M 0 -298 L 0 -278"/>
+        </g>
+        <g transform="matrix(-0.309017 0.95105654 -0.95105654 -0.309017 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(-0.35836795 0.9335804 -0.9335804 -0.35836795 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(-0.40673664 0.9135454 -0.9135454 -0.40673664 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(-0.4539905 0.8910066 -0.8910066 -0.4539905 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(-0.5 0.8660254 -0.8660254 -0.5 0 0)">
+            <path fill="url(#metal)" stroke="none" d="M 0 -301 L 6 -285 L 0 -269 L -6 -285 Z"/>
+            <path fill="#105449" stroke="none" d="M 2 -285 C 2 -283.89542 1.1045696 -283 0 -283 C -1.1045696 -283 -2 -283.89542 -2 -285 C -2 -286.10458 -1.1045696 -287 -0 -287 C 1.1045696 -287 2 -286.10458 2 -285 Z"/>
+        </g>
+        <g transform="matrix(-0.54463905 0.83867055 -0.83867055 -0.54463905 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(-0.58778524 0.80901706 -0.80901706 -0.58778524 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(-0.6293204 0.777146 -0.777146 -0.6293204 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(-0.6691306 0.7431448 -0.7431448 -0.6691306 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(-0.7071068 0.7071068 -0.7071068 -0.7071068 0 0)">
+            <path fill="none" stroke="#ffda78" stroke-width="3" d="M 0 -298 L 0 -278"/>
+        </g>
+        <g transform="matrix(-0.7431448 0.6691306 -0.6691306 -0.7431448 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(-0.777146 0.6293204 -0.6293204 -0.777146 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(-0.80901706 0.58778524 -0.58778524 -0.80901706 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(-0.83867055 0.54463905 -0.54463905 -0.83867055 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(-0.8660254 0.5 -0.5 -0.8660254 0 0)">
+            <path fill="url(#metal)" stroke="none" d="M 0 -301 L 6 -285 L 0 -269 L -6 -285 Z"/>
+            <path fill="#105449" stroke="none" d="M 2 -285 C 2 -283.89542 1.1045696 -283 0 -283 C -1.1045696 -283 -2 -283.89542 -2 -285 C -2 -286.10458 -1.1045696 -287 -0 -287 C 1.1045696 -287 2 -286.10458 2 -285 Z"/>
+        </g>
+        <g transform="matrix(-0.8910066 0.4539905 -0.4539905 -0.8910066 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(-0.9135454 0.40673664 -0.40673664 -0.9135454 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(-0.9335804 0.35836795 -0.35836795 -0.9335804 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(-0.95105654 0.309017 -0.309017 -0.95105654 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(-0.9659258 0.25881904 -0.25881904 -0.9659258 0 0)">
+            <path fill="none" stroke="#ffda78" stroke-width="3" d="M 0 -298 L 0 -278"/>
+        </g>
+        <g transform="matrix(-0.9781476 0.20791169 -0.20791169 -0.9781476 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(-0.9876884 0.15643446 -0.15643446 -0.9876884 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(-0.9945219 0.10452846 -0.10452846 -0.9945219 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(-0.9986295 0.05233596 -0.05233596 -0.9986295 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(-1 0 -0 -1 0 0)">
+            <path fill="url(#metal)" stroke="none" d="M 0 -301 L 6 -285 L 0 -269 L -6 -285 Z"/>
+            <path fill="#105449" stroke="none" d="M 2 -285 C 2 -283.89542 1.1045696 -283 0 -283 C -1.1045696 -283 -2 -283.89542 -2 -285 C -2 -286.10458 -1.1045696 -287 -0 -287 C 1.1045696 -287 2 -286.10458 2 -285 Z"/>
+        </g>
+        <g transform="matrix(-0.9986295 -0.05233596 0.05233596 -0.9986295 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(-0.9945219 -0.10452846 0.10452846 -0.9945219 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(-0.9876884 -0.15643446 0.15643446 -0.9876884 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(-0.9781476 -0.20791169 0.20791169 -0.9781476 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(-0.9659258 -0.25881904 0.25881904 -0.9659258 0 0)">
+            <path fill="none" stroke="#ffda78" stroke-width="3" d="M 0 -298 L 0 -278"/>
+        </g>
+        <g transform="matrix(-0.95105654 -0.309017 0.309017 -0.95105654 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(-0.9335804 -0.35836795 0.35836795 -0.9335804 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(-0.9135454 -0.40673664 0.40673664 -0.9135454 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(-0.8910066 -0.4539905 0.4539905 -0.8910066 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(-0.8660254 -0.5 0.5 -0.8660254 0 0)">
+            <path fill="url(#metal)" stroke="none" d="M 0 -301 L 6 -285 L 0 -269 L -6 -285 Z"/>
+            <path fill="#105449" stroke="none" d="M 2 -285 C 2 -283.89542 1.1045696 -283 0 -283 C -1.1045696 -283 -2 -283.89542 -2 -285 C -2 -286.10458 -1.1045696 -287 -0 -287 C 1.1045696 -287 2 -286.10458 2 -285 Z"/>
+        </g>
+        <g transform="matrix(-0.83867055 -0.54463905 0.54463905 -0.83867055 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(-0.80901706 -0.58778524 0.58778524 -0.80901706 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(-0.777146 -0.6293204 0.6293204 -0.777146 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(-0.7431448 -0.6691306 0.6691306 -0.7431448 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(-0.7071068 -0.7071068 0.7071068 -0.7071068 0 0)">
+            <path fill="none" stroke="#ffda78" stroke-width="3" d="M 0 -298 L 0 -278"/>
+        </g>
+        <g transform="matrix(-0.6691306 -0.7431448 0.7431448 -0.6691306 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(-0.6293204 -0.777146 0.777146 -0.6293204 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(-0.58778524 -0.80901706 0.80901706 -0.58778524 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(-0.54463905 -0.83867055 0.83867055 -0.54463905 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(-0.5 -0.8660254 0.8660254 -0.5 0 0)">
+            <path fill="url(#metal)" stroke="none" d="M 0 -301 L 6 -285 L 0 -269 L -6 -285 Z"/>
+            <path fill="#105449" stroke="none" d="M 2 -285 C 2 -283.89542 1.1045696 -283 0 -283 C -1.1045696 -283 -2 -283.89542 -2 -285 C -2 -286.10458 -1.1045696 -287 -0 -287 C 1.1045696 -287 2 -286.10458 2 -285 Z"/>
+        </g>
+        <g transform="matrix(-0.4539905 -0.8910066 0.8910066 -0.4539905 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(-0.40673664 -0.9135454 0.9135454 -0.40673664 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(-0.35836795 -0.9335804 0.9335804 -0.35836795 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(-0.309017 -0.95105654 0.95105654 -0.309017 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(-0.25881904 -0.9659258 0.9659258 -0.25881904 0 0)">
+            <path fill="none" stroke="#ffda78" stroke-width="3" d="M 0 -298 L 0 -278"/>
+        </g>
+        <g transform="matrix(-0.20791169 -0.9781476 0.9781476 -0.20791169 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(-0.15643446 -0.9876884 0.9876884 -0.15643446 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(-0.10452846 -0.9945219 0.9945219 -0.10452846 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(-0.05233596 -0.9986295 0.9986295 -0.05233596 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(-0 -1 1 -0 0 0)">
+            <path fill="url(#metal)" stroke="none" d="M 0 -301 L 6 -285 L 0 -269 L -6 -285 Z"/>
+            <path fill="#105449" stroke="none" d="M 2 -285 C 2 -283.89542 1.1045696 -283 0 -283 C -1.1045696 -283 -2 -283.89542 -2 -285 C -2 -286.10458 -1.1045696 -287 -0 -287 C 1.1045696 -287 2 -286.10458 2 -285 Z"/>
+        </g>
+        <g transform="matrix(0.05233596 -0.9986295 0.9986295 0.05233596 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(0.10452846 -0.9945219 0.9945219 0.10452846 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(0.15643446 -0.9876884 0.9876884 0.15643446 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(0.20791169 -0.9781476 0.9781476 0.20791169 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(0.25881904 -0.9659258 0.9659258 0.25881904 0 0)">
+            <path fill="none" stroke="#ffda78" stroke-width="3" d="M 0 -298 L 0 -278"/>
+        </g>
+        <g transform="matrix(0.309017 -0.95105654 0.95105654 0.309017 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(0.35836795 -0.9335804 0.9335804 0.35836795 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(0.40673664 -0.9135454 0.9135454 0.40673664 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(0.4539905 -0.8910066 0.8910066 0.4539905 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(0.5 -0.8660254 0.8660254 0.5 0 0)">
+            <path fill="url(#metal)" stroke="none" d="M 0 -301 L 6 -285 L 0 -269 L -6 -285 Z"/>
+            <path fill="#105449" stroke="none" d="M 2 -285 C 2 -283.89542 1.1045696 -283 0 -283 C -1.1045696 -283 -2 -283.89542 -2 -285 C -2 -286.10458 -1.1045696 -287 -0 -287 C 1.1045696 -287 2 -286.10458 2 -285 Z"/>
+        </g>
+        <g transform="matrix(0.54463905 -0.83867055 0.83867055 0.54463905 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(0.58778524 -0.80901706 0.80901706 0.58778524 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(0.6293204 -0.777146 0.777146 0.6293204 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(0.6691306 -0.7431448 0.7431448 0.6691306 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(0.7071068 -0.7071068 0.7071068 0.7071068 0 0)">
+            <path fill="none" stroke="#ffda78" stroke-width="3" d="M 0 -298 L 0 -278"/>
+        </g>
+        <g transform="matrix(0.7431448 -0.6691306 0.6691306 0.7431448 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(0.777146 -0.6293204 0.6293204 0.777146 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(0.80901706 -0.58778524 0.58778524 0.80901706 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(0.83867055 -0.54463905 0.54463905 0.83867055 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(0.8660254 -0.5 0.5 0.8660254 0 0)">
+            <path fill="url(#metal)" stroke="none" d="M 0 -301 L 6 -285 L 0 -269 L -6 -285 Z"/>
+            <path fill="#105449" stroke="none" d="M 2 -285 C 2 -283.89542 1.1045696 -283 0 -283 C -1.1045696 -283 -2 -283.89542 -2 -285 C -2 -286.10458 -1.1045696 -287 -0 -287 C 1.1045696 -287 2 -286.10458 2 -285 Z"/>
+        </g>
+        <g transform="matrix(0.8910066 -0.4539905 0.4539905 0.8910066 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(0.9135454 -0.40673664 0.40673664 0.9135454 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(0.9335804 -0.35836795 0.35836795 0.9335804 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(0.95105654 -0.309017 0.309017 0.95105654 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(0.9659258 -0.25881904 0.25881904 0.9659258 0 0)">
+            <path fill="none" stroke="#ffda78" stroke-width="3" d="M 0 -298 L 0 -278"/>
+        </g>
+        <g transform="matrix(0.9781476 -0.20791169 0.20791169 0.9781476 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(0.9876884 -0.15643446 0.15643446 0.9876884 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(0.9945219 -0.10452846 0.10452846 0.9945219 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(0.9986295 -0.05233596 0.05233596 0.9986295 0 0)">
+            <path fill="none" stroke="#a8c6a6" stroke-width="1.4" d="M 0 -298 L 0 -290"/>
+        </g>
+        <g transform="matrix(-0.3959798 0.3959798 -0.3959798 -0.3959798 177.4838 -217.08179)">
+            <path fill="none" stroke="#edbd59" stroke-width="1.5" d="M 0 0 Q -5 -50 0 -99"/>
+            <g>
+                <g transform="matrix(-1 0 0 1 0 0)">
+                    <path fill="#ffe08a" stroke="none" d="M 0 0 Q 0 -10 12 -16 Q 10 -4 0 0"/>
+                </g>
+                <g>
+                    <path fill="#ffe08a" stroke="none" d="M 0 0 Q 0 -10 12 -16 Q 10 -4 0 0"/>
+                </g>
+            </g>
+            <g transform="matrix(1 0 0 1 -0.77883667 -10)">
+                <g transform="matrix(-1 0 0 1 0 0)">
+                    <path fill="#e6a43b" stroke="none" d="M 0 0 Q 0 -10 12 -16 Q 10 -4 0 0"/>
+                </g>
+                <g>
+                    <path fill="#e6a43b" stroke="none" d="M 0 0 Q 0 -10 12 -16 Q 10 -4 0 0"/>
+                </g>
+            </g>
+            <g transform="matrix(1 0 0 1 -1.4347122 -20)">
+                <g transform="matrix(-1 0 0 1 0 0)">
+                    <path fill="#ffe08a" stroke="none" d="M 0 0 Q 0 -10 12 -16 Q 10 -4 0 0"/>
+                </g>
+                <g>
+                    <path fill="#ffe08a" stroke="none" d="M 0 0 Q 0 -10 12 -16 Q 10 -4 0 0"/>
+                </g>
+            </g>
+            <g transform="matrix(1 0 0 1 -1.8640783 -30)">
+                <g transform="matrix(-1 0 0 1 0 0)">
+                    <path fill="#e6a43b" stroke="none" d="M 0 0 Q 0 -10 12 -16 Q 10 -4 0 0"/>
+                </g>
+                <g>
+                    <path fill="#e6a43b" stroke="none" d="M 0 0 Q 0 -10 12 -16 Q 10 -4 0 0"/>
+                </g>
+            </g>
+            <g transform="matrix(1 0 0 1 -1.9991472 -40)">
+                <g transform="matrix(-1 0 0 1 0 0)">
+                    <path fill="#ffe08a" stroke="none" d="M 0 0 Q 0 -10 12 -16 Q 10 -4 0 0"/>
+                </g>
+                <g>
+                    <path fill="#ffe08a" stroke="none" d="M 0 0 Q 0 -10 12 -16 Q 10 -4 0 0"/>
+                </g>
+            </g>
+            <g transform="matrix(1 0 0 1 -1.8185949 -50)">
+                <g transform="matrix(-1 0 0 1 0 0)">
+                    <path fill="#e6a43b" stroke="none" d="M 0 0 Q 0 -10 12 -16 Q 10 -4 0 0"/>
+                </g>
+                <g>
+                    <path fill="#e6a43b" stroke="none" d="M 0 0 Q 0 -10 12 -16 Q 10 -4 0 0"/>
+                </g>
+            </g>
+            <g transform="matrix(1 0 0 1 -1.3509264 -60)">
+                <g transform="matrix(-1 0 0 1 0 0)">
+                    <path fill="#ffe08a" stroke="none" d="M 0 0 Q 0 -10 12 -16 Q 10 -4 0 0"/>
+                </g>
+                <g>
+                    <path fill="#ffe08a" stroke="none" d="M 0 0 Q 0 -10 12 -16 Q 10 -4 0 0"/>
+                </g>
+            </g>
+            <g transform="matrix(1 0 0 1 -0.6699763 -70)">
+                <g transform="matrix(-1 0 0 1 0 0)">
+                    <path fill="#e6a43b" stroke="none" d="M 0 0 Q 0 -10 12 -16 Q 10 -4 0 0"/>
+                </g>
+                <g>
+                    <path fill="#e6a43b" stroke="none" d="M 0 0 Q 0 -10 12 -16 Q 10 -4 0 0"/>
+                </g>
+            </g>
+            <path fill="#ffda76" stroke="none" d="M 0 -79 Q -7 -90 0 -102 Q 7 -90 0 -79"/>
+        </g>
+        <g transform="matrix(-0.3959798 -0.3959798 0.3959798 -0.3959798 217.08179 177.4838)">
+            <path fill="none" stroke="#edbd59" stroke-width="1.5" d="M 0 0 Q -5 -50 0 -99"/>
+            <g>
+                <g transform="matrix(-1 0 0 1 0 0)">
+                    <path fill="#ffe08a" stroke="none" d="M 0 0 Q 0 -10 12 -16 Q 10 -4 0 0"/>
+                </g>
+                <g>
+                    <path fill="#ffe08a" stroke="none" d="M 0 0 Q 0 -10 12 -16 Q 10 -4 0 0"/>
+                </g>
+            </g>
+            <g transform="matrix(1 0 0 1 -0.77883667 -10)">
+                <g transform="matrix(-1 0 0 1 0 0)">
+                    <path fill="#e6a43b" stroke="none" d="M 0 0 Q 0 -10 12 -16 Q 10 -4 0 0"/>
+                </g>
+                <g>
+                    <path fill="#e6a43b" stroke="none" d="M 0 0 Q 0 -10 12 -16 Q 10 -4 0 0"/>
+                </g>
+            </g>
+            <g transform="matrix(1 0 0 1 -1.4347122 -20)">
+                <g transform="matrix(-1 0 0 1 0 0)">
+                    <path fill="#ffe08a" stroke="none" d="M 0 0 Q 0 -10 12 -16 Q 10 -4 0 0"/>
+                </g>
+                <g>
+                    <path fill="#ffe08a" stroke="none" d="M 0 0 Q 0 -10 12 -16 Q 10 -4 0 0"/>
+                </g>
+            </g>
+            <g transform="matrix(1 0 0 1 -1.8640783 -30)">
+                <g transform="matrix(-1 0 0 1 0 0)">
+                    <path fill="#e6a43b" stroke="none" d="M 0 0 Q 0 -10 12 -16 Q 10 -4 0 0"/>
+                </g>
+                <g>
+                    <path fill="#e6a43b" stroke="none" d="M 0 0 Q 0 -10 12 -16 Q 10 -4 0 0"/>
+                </g>
+            </g>
+            <g transform="matrix(1 0 0 1 -1.9991472 -40)">
+                <g transform="matrix(-1 0 0 1 0 0)">
+                    <path fill="#ffe08a" stroke="none" d="M 0 0 Q 0 -10 12 -16 Q 10 -4 0 0"/>
+                </g>
+                <g>
+                    <path fill="#ffe08a" stroke="none" d="M 0 0 Q 0 -10 12 -16 Q 10 -4 0 0"/>
+                </g>
+            </g>
+            <g transform="matrix(1 0 0 1 -1.8185949 -50)">
+                <g transform="matrix(-1 0 0 1 0 0)">
+                    <path fill="#e6a43b" stroke="none" d="M 0 0 Q 0 -10 12 -16 Q 10 -4 0 0"/>
+                </g>
+                <g>
+                    <path fill="#e6a43b" stroke="none" d="M 0 0 Q 0 -10 12 -16 Q 10 -4 0 0"/>
+                </g>
+            </g>
+            <g transform="matrix(1 0 0 1 -1.3509264 -60)">
+                <g transform="matrix(-1 0 0 1 0 0)">
+                    <path fill="#ffe08a" stroke="none" d="M 0 0 Q 0 -10 12 -16 Q 10 -4 0 0"/>
+                </g>
+                <g>
+                    <path fill="#ffe08a" stroke="none" d="M 0 0 Q 0 -10 12 -16 Q 10 -4 0 0"/>
+                </g>
+            </g>
+            <g transform="matrix(1 0 0 1 -0.6699763 -70)">
+                <g transform="matrix(-1 0 0 1 0 0)">
+                    <path fill="#e6a43b" stroke="none" d="M 0 0 Q 0 -10 12 -16 Q 10 -4 0 0"/>
+                </g>
+                <g>
+                    <path fill="#e6a43b" stroke="none" d="M 0 0 Q 0 -10 12 -16 Q 10 -4 0 0"/>
+                </g>
+            </g>
+            <path fill="#ffda76" stroke="none" d="M 0 -79 Q -7 -90 0 -102 Q 7 -90 0 -79"/>
+        </g>
+        <g transform="matrix(0.3959798 -0.3959798 0.3959798 0.3959798 -177.4838 217.08179)">
+            <path fill="none" stroke="#edbd59" stroke-width="1.5" d="M 0 0 Q -5 -50 0 -99"/>
+            <g>
+                <g transform="matrix(-1 0 0 1 0 0)">
+                    <path fill="#ffe08a" stroke="none" d="M 0 0 Q 0 -10 12 -16 Q 10 -4 0 0"/>
+                </g>
+                <g>
+                    <path fill="#ffe08a" stroke="none" d="M 0 0 Q 0 -10 12 -16 Q 10 -4 0 0"/>
+                </g>
+            </g>
+            <g transform="matrix(1 0 0 1 -0.77883667 -10)">
+                <g transform="matrix(-1 0 0 1 0 0)">
+                    <path fill="#e6a43b" stroke="none" d="M 0 0 Q 0 -10 12 -16 Q 10 -4 0 0"/>
+                </g>
+                <g>
+                    <path fill="#e6a43b" stroke="none" d="M 0 0 Q 0 -10 12 -16 Q 10 -4 0 0"/>
+                </g>
+            </g>
+            <g transform="matrix(1 0 0 1 -1.4347122 -20)">
+                <g transform="matrix(-1 0 0 1 0 0)">
+                    <path fill="#ffe08a" stroke="none" d="M 0 0 Q 0 -10 12 -16 Q 10 -4 0 0"/>
+                </g>
+                <g>
+                    <path fill="#ffe08a" stroke="none" d="M 0 0 Q 0 -10 12 -16 Q 10 -4 0 0"/>
+                </g>
+            </g>
+            <g transform="matrix(1 0 0 1 -1.8640783 -30)">
+                <g transform="matrix(-1 0 0 1 0 0)">
+                    <path fill="#e6a43b" stroke="none" d="M 0 0 Q 0 -10 12 -16 Q 10 -4 0 0"/>
+                </g>
+                <g>
+                    <path fill="#e6a43b" stroke="none" d="M 0 0 Q 0 -10 12 -16 Q 10 -4 0 0"/>
+                </g>
+            </g>
+            <g transform="matrix(1 0 0 1 -1.9991472 -40)">
+                <g transform="matrix(-1 0 0 1 0 0)">
+                    <path fill="#ffe08a" stroke="none" d="M 0 0 Q 0 -10 12 -16 Q 10 -4 0 0"/>
+                </g>
+                <g>
+                    <path fill="#ffe08a" stroke="none" d="M 0 0 Q 0 -10 12 -16 Q 10 -4 0 0"/>
+                </g>
+            </g>
+            <g transform="matrix(1 0 0 1 -1.8185949 -50)">
+                <g transform="matrix(-1 0 0 1 0 0)">
+                    <path fill="#e6a43b" stroke="none" d="M 0 0 Q 0 -10 12 -16 Q 10 -4 0 0"/>
+                </g>
+                <g>
+                    <path fill="#e6a43b" stroke="none" d="M 0 0 Q 0 -10 12 -16 Q 10 -4 0 0"/>
+                </g>
+            </g>
+            <g transform="matrix(1 0 0 1 -1.3509264 -60)">
+                <g transform="matrix(-1 0 0 1 0 0)">
+                    <path fill="#ffe08a" stroke="none" d="M 0 0 Q 0 -10 12 -16 Q 10 -4 0 0"/>
+                </g>
+                <g>
+                    <path fill="#ffe08a" stroke="none" d="M 0 0 Q 0 -10 12 -16 Q 10 -4 0 0"/>
+                </g>
+            </g>
+            <g transform="matrix(1 0 0 1 -0.6699763 -70)">
+                <g transform="matrix(-1 0 0 1 0 0)">
+                    <path fill="#e6a43b" stroke="none" d="M 0 0 Q 0 -10 12 -16 Q 10 -4 0 0"/>
+                </g>
+                <g>
+                    <path fill="#e6a43b" stroke="none" d="M 0 0 Q 0 -10 12 -16 Q 10 -4 0 0"/>
+                </g>
+            </g>
+            <path fill="#ffda76" stroke="none" d="M 0 -79 Q -7 -90 0 -102 Q 7 -90 0 -79"/>
+        </g>
+        <g transform="matrix(0.3959798 0.3959798 -0.3959798 0.3959798 -217.08179 -177.4838)">
+            <path fill="none" stroke="#edbd59" stroke-width="1.5" d="M 0 0 Q -5 -50 0 -99"/>
+            <g>
+                <g transform="matrix(-1 0 0 1 0 0)">
+                    <path fill="#ffe08a" stroke="none" d="M 0 0 Q 0 -10 12 -16 Q 10 -4 0 0"/>
+                </g>
+                <g>
+                    <path fill="#ffe08a" stroke="none" d="M 0 0 Q 0 -10 12 -16 Q 10 -4 0 0"/>
+                </g>
+            </g>
+            <g transform="matrix(1 0 0 1 -0.77883667 -10)">
+                <g transform="matrix(-1 0 0 1 0 0)">
+                    <path fill="#e6a43b" stroke="none" d="M 0 0 Q 0 -10 12 -16 Q 10 -4 0 0"/>
+                </g>
+                <g>
+                    <path fill="#e6a43b" stroke="none" d="M 0 0 Q 0 -10 12 -16 Q 10 -4 0 0"/>
+                </g>
+            </g>
+            <g transform="matrix(1 0 0 1 -1.4347122 -20)">
+                <g transform="matrix(-1 0 0 1 0 0)">
+                    <path fill="#ffe08a" stroke="none" d="M 0 0 Q 0 -10 12 -16 Q 10 -4 0 0"/>
+                </g>
+                <g>
+                    <path fill="#ffe08a" stroke="none" d="M 0 0 Q 0 -10 12 -16 Q 10 -4 0 0"/>
+                </g>
+            </g>
+            <g transform="matrix(1 0 0 1 -1.8640783 -30)">
+                <g transform="matrix(-1 0 0 1 0 0)">
+                    <path fill="#e6a43b" stroke="none" d="M 0 0 Q 0 -10 12 -16 Q 10 -4 0 0"/>
+                </g>
+                <g>
+                    <path fill="#e6a43b" stroke="none" d="M 0 0 Q 0 -10 12 -16 Q 10 -4 0 0"/>
+                </g>
+            </g>
+            <g transform="matrix(1 0 0 1 -1.9991472 -40)">
+                <g transform="matrix(-1 0 0 1 0 0)">
+                    <path fill="#ffe08a" stroke="none" d="M 0 0 Q 0 -10 12 -16 Q 10 -4 0 0"/>
+                </g>
+                <g>
+                    <path fill="#ffe08a" stroke="none" d="M 0 0 Q 0 -10 12 -16 Q 10 -4 0 0"/>
+                </g>
+            </g>
+            <g transform="matrix(1 0 0 1 -1.8185949 -50)">
+                <g transform="matrix(-1 0 0 1 0 0)">
+                    <path fill="#e6a43b" stroke="none" d="M 0 0 Q 0 -10 12 -16 Q 10 -4 0 0"/>
+                </g>
+                <g>
+                    <path fill="#e6a43b" stroke="none" d="M 0 0 Q 0 -10 12 -16 Q 10 -4 0 0"/>
+                </g>
+            </g>
+            <g transform="matrix(1 0 0 1 -1.3509264 -60)">
+                <g transform="matrix(-1 0 0 1 0 0)">
+                    <path fill="#ffe08a" stroke="none" d="M 0 0 Q 0 -10 12 -16 Q 10 -4 0 0"/>
+                </g>
+                <g>
+                    <path fill="#ffe08a" stroke="none" d="M 0 0 Q 0 -10 12 -16 Q 10 -4 0 0"/>
+                </g>
+            </g>
+            <g transform="matrix(1 0 0 1 -0.6699763 -70)">
+                <g transform="matrix(-1 0 0 1 0 0)">
+                    <path fill="#e6a43b" stroke="none" d="M 0 0 Q 0 -10 12 -16 Q 10 -4 0 0"/>
+                </g>
+                <g>
+                    <path fill="#e6a43b" stroke="none" d="M 0 0 Q 0 -10 12 -16 Q 10 -4 0 0"/>
+                </g>
+            </g>
+            <path fill="#ffda76" stroke="none" d="M 0 -79 Q -7 -90 0 -102 Q 7 -90 0 -79"/>
+        </g>
+        <path fill="#105449" stroke="none" d="M -39 272 Q 0 278 39 272 L 39 301 Q 0 307 -39 301 Z"/>
+        <g>
+            <path fill="#ffdb87" stroke="none" d="M -17.545166 295 L -24.456299 295 L -24.456299 294.27197 Q -24.148682 294.25146 -23.497559 294.1848 Q -22.846436 294.11816 -22.600344 294.0464 Q -22.28247 293.94385 -22.11328 293.71313 Q -21.944092 293.48242 -21.944092 293.021 L -21.944092 285.82275 L -24.497313 285.82275 L -24.497313 284.96143 L -23.93335 284.96143 Q -22.825928 284.96143 -21.94922 284.55127 Q -21.07251 284.1411 -20.693115 283.66943 L -19.842041 283.66943 Q -19.872803 284.33594 -19.903564 285.22803 Q -19.934326 286.12012 -19.934326 286.82764 L -19.934326 292.9082 Q -19.934326 293.2671 -19.77539 293.54907 Q -19.616455 293.83105 -19.319092 293.96436 Q -19.05249 294.07715 -18.44751 294.16943 Q -17.84253 294.26172 -17.545166 294.27197 L -17.545166 295 Z M -3.9890137 289.70898 Q -3.9890137 291.49316 -4.5529785 293.06714 Q -5.1169434 294.6411 -6.1730957 295.83057 Q -7.2087407 296.9995 -8.700684 297.77368 Q -10.192627 298.54785 -12.038329 298.79395 L -12.2229 297.8711 L -11.300049 297.70703 Q -9.095459 297.00977 -7.854737 295.56396 Q -6.6140137 294.11816 -6.255127 291.89307 Q -7.0959477 292.61084 -7.93164 292.9441 Q -8.767334 293.27734 -9.813232 293.27734 Q -11.484619 293.27734 -12.720215 291.9751 Q -13.955811 290.67285 -13.955811 288.69385 Q -13.955811 286.5713 -12.52539 285.11523 Q -11.094971 283.65918 -8.99292 283.65918 Q -6.706299 283.65918 -5.3476563 285.28955 Q -3.9890137 286.91992 -3.9890137 289.70898 Z M -6.162842 289.58594 Q -6.162842 287.18652 -6.947266 285.82788 Q -7.7316895 284.46924 -9.013428 284.46924 Q -10.233643 284.46924 -10.982178 285.52026 Q -11.730712 286.5713 -11.730712 288.417 Q -11.730712 290.07813 -10.966797 291.083 Q -10.202881 292.0879 -8.921143 292.0879 Q -8.121338 292.0879 -7.454834 291.79565 Q -6.78833 291.50342 -6.2141113 290.85742 Q -6.2141113 290.8164 -6.1987305 290.69336 Q -6.1833496 290.5703 -6.1833496 290.34473 Q -6.1833496 290.20117 -6.1730957 289.9961 Q -6.162842 289.79102 -6.162842 289.58594 Z M 9.5979 285.42285 Q 10.25415 286.2124 10.577148 287.27368 Q 10.900146 288.33496 10.900146 289.49365 Q 10.900146 290.88818 10.500244 291.99048 Q 10.100342 293.09277 9.403076 293.8208 Q 8.685303 294.56934 7.700928 294.94873 Q 6.7165527 295.32813 5.506592 295.32813 Q 4.183838 295.32813 3.1481934 294.8872 Q 2.1125488 294.4463 1.4665529 293.67725 Q 0.789795 292.87744 0.45654297 291.8059 Q 0.12329102 290.73438 0.12329102 289.49365 Q 0.12329102 288.27344 0.4462891 287.24805 Q 0.7692871 286.22266 1.4562988 285.3921 Q 2.1125488 284.5923 3.1481934 284.13086 Q 4.183838 283.66943 5.516845 283.66943 Q 6.921631 283.66943 7.926514 284.1411 Q 8.9313965 284.6128 9.5979 285.42285 Z M 8.634033 289.49365 Q 8.634033 287.05322 7.79834 285.70996 Q 6.9626465 284.3667 5.5270996 284.3667 Q 4.071045 284.3667 3.2302246 285.70996 Q 2.3894043 287.05322 2.3894043 289.49365 Q 2.3894043 291.81104 3.194336 293.22095 Q 3.9992676 294.63086 5.506592 294.63086 Q 7.013916 294.63086 7.8239746 293.22095 Q 8.634033 291.81104 8.634033 289.49365 Z M 24.979248 290.27295 Q 24.979248 291.33936 24.594727 292.27246 Q 24.210205 293.20557 23.564209 293.86182 Q 22.815676 294.61035 21.908203 294.96924 Q 21.000732 295.32813 20.016357 295.32813 Q 18.878174 295.32813 17.955322 294.9077 Q 17.03247 294.4873 16.386475 293.71826 Q 15.730225 292.93896 15.371338 291.81104 Q 15.01245 290.6831 15.01245 289.27832 Q 15.01245 285.61768 17.191406 283.10547 Q 19.370361 280.59326 23.031006 280.09082 L 23.215574 281.01367 L 22.292727 281.17773 Q 20.067627 281.8955 18.85254 283.4131 Q 17.637451 284.93066 17.278564 287.09424 Q 18.1604 286.3252 19.021729 286.00732 Q 19.883057 285.68945 20.83667 285.68945 Q 22.549072 285.68945 23.76416 287.00195 Q 24.979248 288.31445 24.979248 290.27295 Z M 22.75415 290.5498 Q 22.75415 288.88867 21.990234 287.8838 Q 21.226318 286.8789 19.94458 286.8789 Q 19.175537 286.8789 18.51416 287.16602 Q 17.852783 287.45313 17.237549 288.12988 Q 17.227295 288.25293 17.206787 288.69897 Q 17.18628 289.14502 17.18628 289.40137 Q 17.18628 291.80078 17.970703 293.15942 Q 18.755127 294.51807 20.036865 294.51807 Q 21.25708 294.51807 22.005613 293.4568 Q 22.75415 292.3955 22.75415 290.5498 Z"/>
+        </g>
+    </g>
+</svg>

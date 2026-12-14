@@ -1,0 +1,25 @@
+<svg width="600" height="600" viewBox="0 0 600 600" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+        <linearGradient id="metal" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#fff0a0"/>
+            <stop offset="0.5" stop-color="#efb54e"/>
+            <stop offset="1" stop-color="#ac5819"/>
+        </linearGradient>
+    </defs>
+    <g transform="matrix(1 0 0 1 300 300)">
+        <path fill="url(#metal)" stroke="#945314" stroke-width="2" d="M 0 -285 L 23 -146 L 10 -76 L -10 -76 L -23 -146 Z"/>
+        <path fill="#fff0a0" stroke="none" d="M 0 -277 L 0 -86 L -19 -147 Z"/>
+        <path fill="#105449" stroke="none" d="M 0 -240 L 12 -146 L 0 -112 L -12 -146 Z"/>
+        <path fill="#429583" stroke="none" d="M 0 -222 L 0 -125 L -9 -147 Z"/>
+        <path fill="url(#metal)" stroke="#97591f" stroke-width="2" d="M -17 82 L 0 151 L 17 82 Z"/>
+        <path fill="#105449" stroke="#ac7022" stroke-width="3" d="M 99 0 C 99 54.67619 54.67619 99 0 99 C -54.67619 99 -99 54.67619 -99 0 C -99 -54.67619 -54.67619 -99 -0 -99 C 54.67619 -99 99 -54.67619 99 0 Z"/>
+        <path fill="none" stroke="#f8d783" stroke-width="2" d="M 95 0 C 95 52.467052 52.467052 95 0 95 C -52.467052 95 -95 52.467052 -95 0 C -95 -52.467052 -52.467052 -95 -0 -95 C 52.467052 -95 95 -52.467052 95 0 Z"/>
+        <path fill="#fff5d5" stroke="#e8bd62" stroke-width="2" d="M 87 0 C 87 48.048775 48.048775 87 0 87 C -48.048775 87 -87 48.048775 -87 0 C -87 -48.048775 -48.048775 -87 -0 -87 C 48.048775 -87 87 -48.048775 87 0 Z"/>
+        <g transform="matrix(0.75 0 0 0.75 -80 -53)">
+            <path fill="#ae611c" stroke="none" d="M 81 27 L 65 112 L 75 112 L 94 24 M 167 28 L 147 101 L 157 101 L 182 28 M 187 31 Q 199 68 216 64 Q 207 60 197 33"/>
+            <path fill="url(#metal)" stroke="#9c5818" stroke-width="1.6" d="M 38 58 C 56 40 60 -6 100 1 C 127 4 134 29 177 20 C 222 15 188 86 168 116 L 157 115 C 181 79 203 20 176 29 Q 145 36 119 22 Q 143 78 130 143 L 117 140 C 128 75 106 3 76 26 C 54 46 66 104 139 64 C 117 90 77 92 70 81 L 66 99 L 39 70 Z"/>
+            <path fill="url(#metal)" stroke="#a75b1b" stroke-width="1.6" d="M 1 26 Q 32 69 51 58 Q 57 51 36 14 Q 92 74 47 72 Q 16 67 1 26"/>
+            <path fill="#fff1ab" stroke="none" d="M 54 42 Q 73 -11 109 8 Q 76 -3 54 42 M 122 24 Q 140 71 127 136 Q 134 68 122 24"/>
+        </g>
+    </g>
+</svg>

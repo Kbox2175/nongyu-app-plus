@@ -33,12 +33,22 @@
 
   #stageWrap { flex: 1 1 auto; position: relative; overflow: hidden;
     display: flex; align-items: center; justify-content: center; padding: 18px; }
-  #frame { position: relative; overflow: hidden; background: #08090b;
+  #frame { position: relative; overflow: clip; background: #08090b;
     box-shadow: 0 10px 40px rgba(0,0,0,.55); border-radius: 10px; }
   /* canvas 渲染层：由 frame-on 控制淡入
      #c 画草地（毛玻璃下）；#ringC 画细环带+指针（毛玻璃上，保持清晰） */
   #frame canvas { position: absolute; inset: 0; width: 100%; height: 100%;
     opacity: 0; transition: opacity 1.1s ease; }
+  /* 素材层：背景 / 环带 / 指针（final-*.svg） */
+  .asset-layer { position: absolute; pointer-events: none; opacity: 0;
+    transition: opacity 1.1s ease; }
+  .frame-on .asset-layer { opacity: 1; }
+  #assetBg { z-index: 0; inset: 0; width: 100%; height: 100%;
+    background-image: url('./assets/final-background.svg');
+    background-size: 100% 100%; background-position: center; background-repeat: no-repeat; }
+  #assetRing { z-index: 4; }
+  #assetPointer { z-index: 5; }
+  .frame-on.assets-off .asset-layer { opacity: 0; }
   #c { z-index: 0; }
   #wxCanvas { z-index: 1; pointer-events: none; }
   #ringC { z-index: 4; pointer-events: none; }
@@ -220,19 +230,24 @@
       <button id="btnDemo" class="primary">▶ 演示：呼出个人页</button>
       <button id="btnClose">收起</button>
       <button id="btnReplay">↻ 重播</button>
-      <button id="btnTheme" title="切换环带/角标/背景设计">🎨 设计：原版</button>
+      <button id="btnTheme" title="临时显示/隐藏三份素材层，便于对比">🎨 设计：素材开</button>
       <button id="btnWeather" title="临时：切换天气图层，仅开发演示用">☁ 天气：小雨 ▾</button>
       <span id="hint">主页底部「个人」Tab 即演示入口 · 快捷键 <kbd>空格</kbd> 呼出/收起 · 点头像、拖环带松手都会记录为行为步骤</span>
     </div>
     <div id="stageWrap">
       <div id="frame">
         <canvas id="c"></canvas>
+        <!-- 背景素材：final-background.svg（720x1560 = 舞台 360x780 的 2 倍） -->
+        <div class="asset-layer" id="assetBg"></div>
         <!-- 天气图层：覆盖上部留白天空，绘制与当前天气对应的粒子/元素 -->
         <canvas id="wxCanvas"></canvas>
         <!-- 轮盘圆形毛玻璃滤镜：由脚本按环带几何定位 -->
         <div class="wheel-glass" id="wheelGlass"></div>
         <!-- 细环带 + 指针：独立 canvas 叠在毛玻璃之上，保持清晰 -->
         <canvas id="ringC"></canvas>
+        <!-- 环带与指针素材：final-ring.svg / final-pointer.svg，由脚本按环带几何定位 -->
+        <img class="asset-layer" id="assetRing" src="./assets/final-ring.svg" alt="">
+        <img class="asset-layer" id="assetPointer" src="./assets/final-pointer.svg" alt="">
 
         <!-- 转场特效层：收缩→淡绿球→入水同心水波 -->
         <div id="fx"><div class="orb" id="fxOrb"></div></div>
@@ -403,6 +418,23 @@ function resize() {
   const d = g.R*2; // 直径取环带内缘：边缘刚好藏进细环带之下，不外露
   wg.style.width  = (d/LOGICAL_W*100)+'%';
   wg.style.height = (d/LOGICAL_H*100)+'%';
+  // 素材：环带 SVG 640x640、图案半径 313（中心 320,320）；按 mid/313 缩放到真实环带半径
+  const ringEl = document.getElementById('assetRing');
+  const kR = g.mid / 313;
+  const ringSize = 640 * kR; // 逻辑像素边长
+  ringEl.style.left = (g.cx/LOGICAL_W*100)+'%';
+  ringEl.style.top  = (g.cy/LOGICAL_H*100)+'%';
+  ringEl.style.width  = (ringSize/LOGICAL_W*100)+'%';
+  ringEl.style.height = (ringSize/LOGICAL_H*100)+'%';
+  ringEl.style.transform = 'translate(-50%,-50%)';
+  // 指针 SVG 600x600，中心(300,300)，尖角朝上(-285)；旋转 -90° 使尖端朝左指向卡片
+  const ptrEl = document.getElementById('assetPointer');
+  const ptrSize = 600 * 0.19; // 逻辑像素边长（圆盘约 99/600 → 约 19 逻辑半径）
+  ptrEl.style.left = ((g.cx + g.mid)/LOGICAL_W*100)+'%';
+  ptrEl.style.top  = (g.cy/LOGICAL_H*100)+'%';
+  ptrEl.style.width  = (ptrSize/LOGICAL_W*100)+'%';
+  ptrEl.style.height = (ptrSize/LOGICAL_H*100)+'%';
+  ptrEl.style.transform = 'translate(-50%,-50%) rotate(-90deg)';
   const dpr = Math.min(2, window.devicePixelRatio||1);
   for (const [c,cx] of [[canvas,ctx],[ringC,rctx],[wxCanvas,wxctx]]) {
     c.width = Math.round(LOGICAL_W*dpr);
@@ -410,6 +442,9 @@ function resize() {
     cx.setTransform(dpr,0,0,dpr,0,0);
   }
   draw(); placeCards();
+  // 环带/指针素材几何上超出画面右侧，会令 frame 产生可滚动区域；
+  // 归零避免绝对定位层整体偏移（表现为背景左移 22px）
+  frame.scrollLeft = 0; frame.scrollTop = 0;
 }
 /* ───────────────────── 天气图层 · 移植自 breezy-weather ─────────────────────
    ui-weather-view 的 materialWeatherView：背景渐变取 res/drawable/weather_background_*.xml，
@@ -607,22 +642,10 @@ function drawNewRing() {
   rctx.restore();
 }
 function draw() {
+  // 背景 / 环带 / 指针全部由 assets/final-*.svg 素材层渲染，canvas 只留空
   ctx.clearRect(0,0,LOGICAL_W,LOGICAL_H);
   rctx.clearRect(0,0,LOGICAL_W,LOGICAL_H);
-  if (frame.classList.contains('frame-on')) {
-    // 背景层（毛玻璃之下）
-    const bmp = theme === 'new' && bgNew.complete && bgNew.naturalWidth ? bgNew : bg;
-    if (bmp.complete && bmp.naturalWidth) ctx.drawImage(bmp,0,0,LOGICAL_W,LOGICAL_H);
-    else { ctx.fillStyle='#5a9a54'; ctx.fillRect(0,0,LOGICAL_W,LOGICAL_H); }
-    // 细环带 + 指针：画在独立 canvas，叠在毛玻璃之上保持清晰
-    ring.build(geo.R, geo.RO);
-    if (theme === 'new') drawNewRing();
-    else {
-      ring.draw(rctx,{cx:geo.cx,cy:geo.cy});
-      ring.drawPointer(rctx,{cx:geo.cx,cy:geo.cy,R:geo.mid,size:22});
-    }
-  } else {
-    // 主页状态：canvas 留空，由 .home-page 覆盖显示
+  if (!frame.classList.contains('frame-on')) {
     ctx.fillStyle='#f7faf8'; ctx.fillRect(0,0,LOGICAL_W,LOGICAL_H);
   }
 }
@@ -844,11 +867,10 @@ document.getElementById('btnDemo').onclick=demo;
 document.getElementById('btnClose').onclick=close;
 document.getElementById('btnReplay').onclick=demo;
 document.getElementById('btnTheme').onclick = (e) => {
-  theme = theme === 'old' ? 'new' : 'old';
-  e.currentTarget.textContent = theme === 'old' ? '🎨 设计：原版' : '🎨 设计：新版';
-  draw();
-  note.textContent = theme === 'old' ? '设计：原版（深灰环带 + 纸飞机角标 + 草原背景）'
-                                    : '设计：新版（渐变环带 + 圆形柔光角标 + 薄雾草地背景）';
+  // 三份素材为唯一正式设计；此按钮用于临时对比"有/无素材层"
+  const on = frame.classList.toggle('assets-off');
+  e.currentTarget.textContent = on ? '🎨 设计：素材关' : '🎨 设计：素材开';
+  note.textContent = on ? '素材层已隐藏（对比用）' : '素材层已显示：final-background / final-ring / final-pointer';
 };
 // 主页底部「个人」Tab = 演示入口（其它 Tab 仅切换激活态，不呼出）
 document.querySelectorAll('.hp-tab').forEach(tab=>{
