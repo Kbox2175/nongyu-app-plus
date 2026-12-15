@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>农屿 · 二课活动详情页原型</title>
+<style>
+  :root {
+    --bg: #f7faf8;
+    --card: #ffffff;
+    --card-soft: #f4f8f6;
+    --text: #0f1a14;
+    --sub: #4a564f;
+    --border: #cfe3da;
+    --brand: #0a7c59;
+    --brand-soft: rgba(10, 124, 89, 0.12);
+    --amber: #c76a0b;
+    --amber-soft: rgba(199, 106, 11, 0.12);
+    --rose: #e11d48;
+    --rose-soft: rgba(225, 29, 72, 0.12);
+    --shadow: 0 8px 24px rgba(17, 36, 26, 0.08);
+  }
+  body.night {
+    --bg: #141815;
+    --card: #1e2420;
+    --card-soft: #232a25;
+    --text: #f2f5f3;
+    --sub: #a7b5ac;
+    --border: #2e3831;
+    --brand: #34a87b;
+    --brand-soft: rgba(52, 168, 123, 0.18);
+    --amber: #fb923c;
+    --amber-soft: rgba(251, 146, 60, 0.18);
+    --rose: #fb7185;
+    --rose-soft: rgba(251, 113, 133, 0.18);
+    --shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: #1b221e;
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 16px;
+    gap: 12px;
+  }
+  .toolbar {
+    display: flex; align-items: center; gap: 10px;
+    color: #dbe6df; font-size: 12px; flex-wrap: wrap; justify-content: center;
+  }
+  .toolbar button {
+    background: rgba(255,255,255,0.1);
+    border: 1px solid rgba(255,255,255,0.18);
+    color: #e8f0eb; border-radius: 999px;
+    padding: 6px 12px; font-size: 12px; cursor: pointer;
+  }
+  .toolbar button:hover { background: rgba(255,255,255,0.18); }
+
+  .phone {
+    width: 390px; height: 820px;
+    border-radius: 38px;
+    background: var(--bg);
+    border: 8px solid #101512;
+    box-shadow: 0 24px 64px rgba(0,0,0,0.45);
+    overflow: hidden; position: relative;
+    display: flex; flex-direction: column;
+  }
+
+  /* 顶部栏（子窗体脚手架形态：返回 + 居中标题） */
+  .topbar {
+    height: 56px; flex-shrink: 0;
+    display: flex; align-items: center; gap: 10px;
+    padding: 0 16px;
+    background: var(--card);
+    border-bottom: 1px solid var(--border);
+    position: relative;
+    z-index: 5;
+  }
+  .back {
+    width: 34px; height: 34px; border-radius: 50%;
+    border: 1px solid var(--border);
+    background: var(--card); color: var(--text);
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; font-size: 16px; flex-shrink: 0;
+  }
+  .topbar-title {
+    font-size: 15px; font-weight: 700;
+    flex: 1; text-align: center;
+    margin-right: 34px; /* 平衡返回键宽度使标题居中 */
+  }
+
+  .scroll-area {
+    flex: 1; overflow-y: auto;
+    padding: 14px 14px 24px;
+    display: flex; flex-direction: column; gap: 12px;
+    scrollbar-width: none;
+  }
+  .scroll-area::-webkit-scrollbar { display: none; }
+
+  /* 顶部横幅卡：封面渐变 + 标题 + 状态 */
+  .hero {
+    border-radius: 18px; overflow: hidden;
+    background: linear-gradient(135deg, var(--brand), #4cc38a);
+    color: #fff; padding: 18px 16px 16px;
+    position: relative;
+    box-shadow: var(--shadow);
+    flex-shrink: 0; /* 否则在 flex 列容器里会被压缩（实测高度塌到 34px） */
+  }
+  .hero::after {
+    content: ""; position: absolute; right: -30px; top: -30px;
+    width: 140px; height: 140px; border-radius: 50%;
+    background: rgba(255,255,255,0.12);
+  }
+  .hero-tags { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+  .hero-tag {
+    font-size: 10px; font-weight: 700;
+    background: rgba(255,255,255,0.22);
+    padding: 3px 8px; border-radius: 999px;
+  }
+  .hero-title {
+    font-size: 17px; font-weight: 800; line-height: 1.35;
+    position: relative; z-index: 1;
+  }
+  .hero-meta {
+    margin-top: 10px; font-size: 11px; opacity: 0.92;
+    display: flex; align-items: center; gap: 6px;
+  }
+
+  /* 通用卡片 */
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 16px; padding: 14px;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .card-title {
+    font-size: 14px; font-weight: 700;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .card-title .dot {
+    width: 6px; height: 12px; border-radius: 3px;
+    background: var(--brand); flex-shrink: 0;
+  }
+
+  /* 信息行 */
+  .info-row { display: flex; gap: 10px; align-items: flex-start; font-size: 12px; }
+  .info-label { color: var(--sub); width: 70px; flex-shrink: 0; }
+  .info-value { color: var(--text); flex: 1; line-height: 1.5; }
+  .info-value.muted { color: var(--sub); font-style: italic; }
+
+  /* 人数条 */
+  .progress-wrap { display: flex; flex-direction: column; gap: 6px; }
+  .progress-head {
+    display: flex; justify-content: space-between;
+    font-size: 12px; color: var(--sub);
+  }
+  .progress-head b { color: var(--text); }
+  .progress-bar {
+    height: 8px; border-radius: 4px;
+    background: var(--border); overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%; border-radius: 4px;
+    background: linear-gradient(90deg, var(--brand), #4cc38a);
+  }
+
+  /* 标签 */
+  .tag-row { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip {
+    font-size: 11px; padding: 4px 10px; border-radius: 999px;
+    background: var(--brand-soft); color: var(--brand);
+    font-weight: 600;
+  }
+  .chip.tag { background: var(--card-soft); color: var(--sub); font-weight: 500; }
+  .chip.warn { background: var(--amber-soft); color: var(--amber); }
+
+  /* 简介 */
+  .desc {
+    font-size: 12.5px; line-height: 1.65; color: var(--sub);
+    white-space: pre-wrap;
+  }
+
+  /* 分段胶囊：成员 / 评价 / 花絮 */
+  .seg {
+    display: flex; gap: 6px;
+    background: var(--card-soft); border-radius: 999px;
+    padding: 4px; border: 1px solid var(--border);
+  }
+  .seg-btn {
+    flex: 1; text-align: center; font-size: 12px;
+    padding: 7px 0; border-radius: 999px;
+    color: var(--sub); cursor: pointer;
+    border: none; background: transparent; font-weight: 600;
+  }
+  .seg-btn.active {
+    background: var(--brand); color: #fff;
+  }
+
+  .list-area { display: flex; flex-direction: column; gap: 8px; }
+  .list-empty {
+    font-size: 12px; color: var(--sub);
+    padding: 16px 0; text-align: center;
+  }
+
+  /* 成员行 */
+  .member {
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px 10px; border-radius: 12px;
+    background: var(--card-soft);
+  }
+  .avatar {
+    width: 32px; height: 32px; border-radius: 50%;
+    background: linear-gradient(135deg, var(--brand), #4cc38a);
+    color: #fff; font-size: 12px; font-weight: 700;
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  .member-name { font-size: 12.5px; font-weight: 600; flex: 1; }
+  .member-school { font-size: 10.5px; color: var(--sub); }
+
+  /* 评价行 */
+  .eval { padding: 10px; border-radius: 12px; background: var(--card-soft); }
+  .eval-head {
+    display: flex; align-items: center; gap: 8px; margin-bottom: 6px;
+  }
+  .eval-stars { color: var(--amber); font-size: 11px; letter-spacing: 1px; }
+  .eval-content { font-size: 12px; color: var(--sub); line-height: 1.5; }
+  .eval-date { font-size: 10px; color: var(--sub); opacity: 0.8; margin-left: auto; }
+
+  /* 底部操作栏 */
+  .action-bar {
+    flex-shrink: 0; padding: 10px 16px 16px;
+    display: flex; gap: 10px;
+    background: var(--card); border-top: 1px solid var(--border);
+  }
+  .btn {
+    flex: 1; text-align: center; font-size: 13px; font-weight: 700;
+    padding: 12px; border-radius: 14px; cursor: pointer;
+    border: 1px solid var(--border); background: var(--card); color: var(--text);
+  }
+  .btn.primary {
+    background: var(--brand); color: #fff; border-color: var(--brand);
+  }
+  .btn.disabled {
+    opacity: 0.5; cursor: not-allowed;
+  }
+</style>
+</head>
+<body>
+<div class="toolbar">
+  <button id="btnTheme">🌓 夜间模式</button>
+  <button id="btnState">🔄 切换活动状态</button>
+  <span id="stateHint">状态：已结束（含签到/签退/评分）</span>
+</div>
+
+<div class="phone">
+  <div class="topbar">
+    <div class="back">‹</div>
+    <div class="topbar-title">二课详情</div>
+  </div>
+
+  <div class="scroll-area" id="scroll">
+    <!-- 横幅 -->
+    <div class="hero">
+      <div class="hero-tags" id="heroTags"></div>
+      <div class="hero-title" id="heroTitle"></div>
+      <div class="hero-meta" id="heroMeta"></div>
+    </div>
+
+    <!-- 活动信息 -->
+    <div class="card">
+      <div class="card-title"><span class="dot"></span>活动信息</div>
+      <div class="info-row"><div class="info-label">主办组织</div><div class="info-value" id="iGroup"></div></div>
+      <div class="info-row"><div class="info-label">所属学校</div><div class="info-value" id="iSchool"></div></div>
+      <div class="info-row"><div class="info-label">活动地点</div><div class="info-value" id="iAddr"></div></div>
+      <div class="info-row"><div class="info-label">参与范围</div><div class="info-value" id="iScope"></div></div>
+      <div class="info-row"><div class="info-label">活动时间</div><div class="info-value" id="iTime"></div></div>
+      <div class="info-row"><div class="info-label">报名时间</div><div class="info-value" id="iSignupTime"></div></div>
+      <div class="info-row"><div class="info-label">学时</div><div class="info-value" id="iPeriod"></div></div>
+      <div class="info-row"><div class="info-label">签到方式</div><div class="info-value" id="iSignWay"></div></div>
+    </div>
+
+    <!-- 参与人数 -->
+    <div class="card">
+      <div class="card-title"><span class="dot"></span>参与情况</div>
+      <div class="progress-wrap">
+        <div class="progress-head">
+          <span>已报名 <b id="pCount">--</b> / 上限 <b id="pLimit">--</b></span>
+          <span id="pPct">--</span>
+        </div>
+        <div class="progress-bar"><div class="progress-fill" id="pFill" style="width:0%"></div></div>
+      </div>
+      <div class="tag-row" id="tagRow"></div>
+    </div>
+
+    <!-- 我的参与记录 -->
+    <div class="card" id="myRecordCard">
+      <div class="card-title"><span class="dot"></span>我的参与记录</div>
+      <div class="info-row"><div class="info-label">签到时间</div><div class="info-value" id="mSignIn"></div></div>
+      <div class="info-row"><div class="info-label">签退时间</div><div class="info-value" id="mSignBack"></div></div>
+      <div class="info-row"><div class="info-label">活动评分</div><div class="info-value" id="mEval"></div></div>
+    </div>
+
+    <!-- 简介 -->
+    <div class="card" id="descCard">
+      <div class="card-title"><span class="dot"></span>活动简介</div>
+      <div class="desc" id="desc"></div>
+    </div>
+
+    <!-- 成员 / 评价 / 花絮 -->
+    <div class="seg" id="seg">
+      <button class="seg-btn active" data-tab="member">成员</button>
+      <button class="seg-btn" data-tab="eval">评价</button>
+      <button class="seg-btn" data-tab="trivia">花絮</button>
+    </div>
+    <div class="list-area" id="listArea"></div>
+  </div>
+
+  <!-- 底部操作 -->
+  <div class="action-bar">
+    <div class="btn" id="btnCollect">收藏</div>
+    <div class="btn primary" id="btnPrimary">加入活动</div>
+  </div>
+</div>
+
+<script>
+// ── 以真实字段（后端 actDetail / actMemberList / actEvalList / actTriviaList schema）为数据源 ──
+const DATA = {
+  detail: {
+    id: "88231",
+    title: "“春耕计划”劳动教育实践活动",
+    groupName: "校团委社会实践部",
+    schoolName: "四川农业大学",
+    typeName: "志愿服务",
+    levelName: "校级",
+    addr: "雅安校区 · 学生活动中心报告厅",
+    description: "以劳动教育为核心，组织学生走进田间开展春耕体验。\n\n活动包含农具认识、土壤检测、育苗播种三个环节，完成全部环节可获得对应二课学时。请穿着便于劳动的服装与鞋子，活动当天提前 15 分钟到场签到。",
+    statusName: "已结束",
+    startTime: "2026-12-10 09:00",
+    endTime: "2026-12-10 12:00",
+    signupStartTime: "2026-12-05 08:00",
+    signupEndTime: "2026-12-08 23:59",
+    activityMemberCounts: 46,
+    allowUserCount: 60,
+    tagNames: ["劳动教育", "社会实践", "校级活动"],
+    signInTime: "2026-12-10 08:52",
+    signBackTime: "2026-12-10 12:05",
+    evaluationScore: 4.8,
+    signWay: "扫码签到",
+    period: "2.0",
+    collectFlag: "0",
+    canJoin: "0",
+    allowCollegeNames: ["信息工程学院", "农学院", "食品学院"],
+    allowClassNames: []
+  },
+  members: [
+    { uid: "202699999", realName: "测试同学", schoolName: "信息工程学院", userType: "学生" },
+    { uid: "202501138", realName: "李明", schoolName: "农学院", userType: "学生" },
+    { uid: "202403097", realName: "王芳", schoolName: "食品学院", userType: "学生" }
+  ],
+  evals: [
+    { id: "1", score: 5, content: "活动组织得很有条理，学到了育苗的基本方法，体验感很好。", createDate: "2026-12-10 14:20", realName: "李明" },
+    { id: "2", score: 4.5, content: "内容充实，但签到排队稍久。", createDate: "2026-12-10 15:02", realName: "王芳" }
+  ],
+  trivias: [
+    { id: "1", content: "今天亲手种下了一排小白菜，期待它们发芽！", createDate: "2026-12-10 11:30", realName: "测试同学" }
+  ]
+};
+
+const $ = (id) => document.getElementById(id);
+let activeTab = "member";
+let ended = true;
+
+function t(s) { return (s === null || s === undefined || s === "") ? null : String(s); }
+
+function fill(id, value) {
+  const el = $(id);
+  if (value === null || value === undefined || value === "") {
+    el.textContent = "—";
+    el.classList.add("muted");
+  } else {
+    el.textContent = value;
+    el.classList.remove("muted");
+  }
+}
+
+function render() {
+  const d = DATA.detail;
+
+  // 横幅
+  $("heroTags").innerHTML = [d.typeName, d.levelName, d.statusName]
+    .filter(Boolean)
+    .map(x => `<span class="hero-tag">${x}</span>`).join("");
+  $("heroTitle").textContent = d.title;
+  $("heroMeta").textContent = `${d.startTime || ""} ~ ${d.endTime || ""}`;
+
+  // 信息
+  fill("iGroup", t(d.groupName));
+  fill("iSchool", t(d.schoolName));
+  fill("iAddr", t(d.addr));
+  // 参与范围：优先班级（更具体），其次学院；都空则「不限」
+  const scope = [
+    (d.allowClassNames && d.allowClassNames.length) ? d.allowClassNames.join("、") : null,
+    (d.allowCollegeNames && d.allowCollegeNames.length) ? d.allowCollegeNames.join("、") : null,
+  ].filter(Boolean).join(" · ");
+  fill("iScope", scope || null);
+  fill("iTime", [d.startTime, d.endTime].filter(Boolean).join(" ~ ") || null);
+  fill("iSignupTime", [d.signupStartTime, d.signupEndTime].filter(Boolean).join(" ~ ") || null);
+  fill("iPeriod", d.period ? d.period + " 学时" : null);
+  fill("iSignWay", t(d.signWay));
+
+  // 参与情况
+  const count = d.activityMemberCounts;
+  const limit = d.allowUserCount;
+  $("pCount").textContent = (count ?? "--");
+  $("pLimit").textContent = (limit ?? "不限");
+  if (count !== null && limit) {
+    const pct = Math.min(100, Math.round(count / limit * 100));
+    $("pFill").style.width = pct + "%";
+    $("pPct").textContent = pct + "%";
+  } else {
+    $("pFill").style.width = "0%";
+    $("pPct").textContent = "不限";
+  }
+  $("tagRow").innerHTML = (d.tagNames || [])
+    .map(x => `<span class="chip tag">${x}</span>`).join("");
+
+  // 我的参与记录
+  const showRecord = ended || d.signInTime || d.signBackTime || d.evaluationScore != null;
+  $("myRecordCard").style.display = showRecord ? "flex" : "none";
+  fill("mSignIn", t(d.signInTime));
+  fill("mSignBack", t(d.signBackTime));
+  fill("mEval", d.evaluationScore != null ? d.evaluationScore + " 分" : null);
+
+  // 简介
+  $("desc").textContent = d.description || "暂无活动简介";
+
+  renderList();
+  renderActions();
+}
+
+function renderList() {
+  const area = $("listArea");
+  if (activeTab === "member") {
+    const list = DATA.members;
+    if (!list.length) { area.innerHTML = `<div class="list-empty">暂无成员</div>`; return; }
+    area.innerHTML = list.map(m => `
+      <div class="member">
+        <div class="avatar">${(m.realName || "?").slice(0, 1)}</div>
+        <div style="flex:1;min-width:0">
+          <div class="member-name">${m.realName || "未知"}</div>
+          <div class="member-school">${m.schoolName || ""}${m.userType ? " · " + m.userType : ""}</div>
+        </div>
+      </div>`).join("");
+  } else if (activeTab === "eval") {
+    const list = DATA.evals;
+    if (!list.length) { area.innerHTML = `<div class="list-empty">暂无评价</div>`; return; }
+    area.innerHTML = list.map(e => {
+      const stars = "★".repeat(Math.max(0, Math.round(e.score || 0))) + "☆".repeat(Math.max(0, 5 - Math.round(e.score || 0)));
+      return `
+      <div class="eval">
+        <div class="eval-head">
+          <span class="eval-stars">${stars}</span>
+          <span class="member-name">${e.realName || "匿名"}</span>
+          <span class="eval-date">${(e.createDate || "").slice(5)}</span>
+        </div>
+        <div class="eval-content">${e.content || ""}</div>
+      </div>`;
+    }).join("");
+  } else {
+    const list = DATA.trivias;
+    if (!list.length) { area.innerHTML = `<div class="list-empty">暂无花絮</div>`; return; }
+    area.innerHTML = list.map(tv => `
+      <div class="eval">
+        <div class="eval-head">
+          <span class="member-name">${tv.realName || "匿名"}</span>
+          <span class="eval-date">${(tv.createDate || "").slice(5)}</span>
+        </div>
+        <div class="eval-content">${tv.content || ""}</div>
+      </div>`).join("");
+  }
+}
+
+function renderActions() {
+  const d = DATA.detail;
+  const btn = $("btnPrimary");
+  if (ended) {
+    btn.textContent = "活动已结束";
+    btn.classList.add("disabled");
+  } else if (d.canJoin === "1") {
+    btn.textContent = "加入活动";
+    btn.classList.remove("disabled");
+  } else {
+    btn.textContent = "已报名";
+    btn.classList.add("disabled");
+  }
+  $("btnCollect").textContent = d.collectFlag === "1" ? "已收藏" : "收藏";
+}
+
+// 交互
+document.querySelectorAll(".seg-btn").forEach(b => {
+  b.addEventListener("click", () => {
+    document.querySelectorAll(".seg-btn").forEach(x => x.classList.remove("active"));
+    b.classList.add("active");
+    activeTab = b.dataset.tab;
+    renderList();
+  });
+});
+
+$("btnTheme").addEventListener("click", () => {
+  document.body.classList.toggle("night");
+});
+
+$("btnState").addEventListener("click", () => {
+  ended = !ended;
+  const d = DATA.detail;
+  if (ended) {
+    d.statusName = "已结束";
+    d.signInTime = "2026-12-10 08:52";
+    d.signBackTime = "2026-12-10 12:05";
+    d.evaluationScore = 4.8;
+    $("stateHint").textContent = "状态：已结束（含签到/签退/评分）";
+  } else {
+    d.statusName = "报名中";
+    d.signInTime = null;
+    d.signBackTime = null;
+    d.evaluationScore = null;
+    d.canJoin = "1";
+    $("stateHint").textContent = "状态：报名中（可加入）";
+  }
+  render();
+});
+
+$("btnCollect").addEventListener("click", () => {
+  const d = DATA.detail;
+  d.collectFlag = d.collectFlag === "1" ? "0" : "1";
+  renderActions();
+});
+
+render();
+</script>
+</body>
+</html>
