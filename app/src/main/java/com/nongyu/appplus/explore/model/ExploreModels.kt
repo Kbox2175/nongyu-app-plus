@@ -41,6 +41,13 @@ data class ExploreQueryState(
 data class ExploreCardItem(
     val id: String,
     val feedId: Long = 0L,
+    /**
+     * 上游来源 id（`FeedItemDto.sourceId`）。
+     *
+     * 二课卡片的 `sourceId` 就是上游活动 id（`actId`），点击时用它跳转活动详情页；
+     * 其它来源（帖子/通知/活动）的 id 语义各自不同，目前只用于二课。
+     */
+    val sourceId: Long = 0L,
     val category: ExploreCategory,
     val badgeText: String,
     val title: String,

@@ -85,11 +85,12 @@ fun ProfileSecondClassSheet(
     var selectedItem by remember { mutableStateOf<SecondClassActivityItem?>(null) }
 
     // 深链直达某个活动详情：用 actId 构造一个最小 item 顶替（详情页自己会按 id 拉全量数据）
+    // 标题留空（不写「活动详情」这类假标题），加载完成后由 detail.title 补上
     LaunchedEffect(requestedDetailActId, visible) {
         val id = requestedDetailActId?.takeIf { it.isNotBlank() } ?: return@LaunchedEffect
         if (!visible) return@LaunchedEffect
         selectedItem = activities.firstOrNull { it.id == id }
-            ?: SecondClassActivityItem(id = id, title = "活动详情")
+            ?: SecondClassActivityItem(id = id, title = "")
         onRequestedDetailConsumed()
     }
 
@@ -820,12 +821,15 @@ private fun SecondClassDetailHero(
                 )
             }
         }
-        Text(
-            text = detail?.title ?: item.title,
-            color = Color.White,
-            fontSize = (17f * uiScale).sp,
-            fontWeight = FontWeight.ExtraBold,
-        )
+        // 标题：有真实标题才显示（深链直达时标题为空，不写假占位）
+        (detail?.title ?: item.title).takeIf { it.isNotBlank() }?.let { titleText ->
+            Text(
+                text = titleText,
+                color = Color.White,
+                fontSize = (17f * uiScale).sp,
+                fontWeight = FontWeight.ExtraBold,
+            )
+        }
         val timeRange = listOfNotNull(
             detail?.startTime ?: item.startTime,
             detail?.endTime ?: item.endTime,

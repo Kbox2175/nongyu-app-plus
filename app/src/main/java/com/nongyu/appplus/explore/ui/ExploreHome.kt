@@ -690,6 +690,20 @@ fun ExploreHome(
                                 titleColor = titleColor,
                                 subColor = subColor,
                                 accent = accent,
+                                onClick = {
+                                    // 二课卡片：带上上游活动 id 跳活动详情页
+                                    // （ExploreCardItem.sourceId 就是 FeedItemDto.sourceId = actId）
+                                    if (place.item.category == ExploreCategory.SECOND_CLASS &&
+                                        place.item.sourceId > 0L
+                                    ) {
+                                        com.nongyu.appplus.shell.state.PageNavigator.navigateTo(
+                                            com.nongyu.appplus.shell.model.AppPageId
+                                                .secondClassActivityDetail(place.item.sourceId.toString()),
+                                        )
+                                    } else {
+                                        showTextToast(context, "该内容暂不支持查看")
+                                    }
+                                },
                             )
                         }
                         if (isCardMorphed && (snapshot.isLoadingMore || !snapshot.hasMore)) {
@@ -1296,6 +1310,7 @@ private fun MorphingExploreCard(
     titleColor: Color,
     subColor: Color,
     accent: Color,
+    onClick: () -> Unit,
 ) {
     val density = LocalDensity.current
     val morphProgress by animateFloatAsState(
@@ -1330,7 +1345,9 @@ private fun MorphingExploreCard(
             .then(
                 if (morphed) Modifier.border(1.dp, cardBorder, RoundedCornerShape(corner))
                 else Modifier,
-            ),
+            )
+            // 卡片变形完成后才可点：变形中点到的是地图上的点，不该触发跳转
+            .then(if (morphed) Modifier.clickable(onClick = onClick) else Modifier),
     ) {
         if (contentAlpha > 0.02f) {
             Box(modifier = Modifier.alpha(contentAlpha)) {

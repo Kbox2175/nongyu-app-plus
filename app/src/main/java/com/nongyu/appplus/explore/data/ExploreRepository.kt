@@ -86,6 +86,7 @@ object ExploreRepository {
         return ExploreCardItem(
             id = "feed_${dto.id}",
             feedId = dto.id,
+            sourceId = dto.sourceId,
             category = category,
             badgeText = defaultBadge,
             title = dto.title.ifBlank { "校园动态" },
