@@ -54,27 +54,53 @@ object SecondClassActivityParser {
         return SecondClassActivityDetail(
             id = obj.str("id"),
             title = title,
+            gid = obj.str("gid"),
             groupName = obj.str("groupName"),
             schoolName = obj.str("schoolName"),
+            type = obj.str("type"),
             typeName = obj.str("typeName"),
+            level = obj.str("level"),
             levelName = obj.str("levelName"),
+            status = obj.str("status"),
+            statusName = obj.str("statusName"),
             addr = obj.str("addr"),
             logo = obj.str("logo"),
             description = obj.str("description"),
-            statusName = obj.str("statusName"),
             startTime = obj.str("startTime"),
             endTime = obj.str("endTime"),
             signupStartTime = obj.str("signupStartTime"),
             signupEndTime = obj.str("signupEndTime"),
+            realPeriod = obj.str("realPeriod"),
             activityMemberCounts = obj["activityMemberCounts"]?.takeIf { it !is JsonNull }?.jsonPrimitive?.intOrNull,
             allowUserCount = obj["allowUserCount"]?.takeIf { it !is JsonNull }?.jsonPrimitive?.intOrNull,
+            allowCollegeNames = obj.strList("allowCollegeNames"),
+            allowClassNames = obj.strList("allowClassNames"),
+            allowCollegeIds = obj.str("allowCollegeIds"),
+            allowClassIds = obj.str("allowClassIds"),
             tagNames = tags,
+            signUpType = obj.str("signUpType"),
+            signWay = obj.str("signWay"),
+            collectFlag = obj.str("collectFlag"),
             signInTime = obj.str("signInTime"),
             signBackTime = obj.str("signBackTime"),
+            currentUserButton = obj.str("currentUserButton"),
+            currentUserIdentity = obj.str("currentUserIdentity"),
             evaluationScore = obj["evaluationScore"]?.takeIf { it !is JsonNull }?.jsonPrimitive?.doubleOrNull,
-            signWay = obj.str("signWay"),
+            triviaStatus = obj.str("triviaStatus"),
+            bulletinReadFlag = obj.str("bulletinReadFlag"),
+            canJoin = obj.str("canJoin"),
         )
     }
+
+    /** 读字符串数组字段（空值/形状不符返回空列表）。 */
+    private fun JsonObject.strList(key: String): List<String> =
+        (this[key] as? JsonArray)?.mapNotNull { el ->
+            when (el) {
+                is JsonPrimitive -> el.content.takeIf { it.isNotBlank() }
+                is JsonObject -> el.str("name")
+                else -> null
+            }
+        }.orEmpty()
 
     /** 按关键字（名称 / 地点 / 类别）与类别筛选过滤已参与活动。 */
     fun filterActivities(

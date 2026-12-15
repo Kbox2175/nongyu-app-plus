@@ -66,6 +66,91 @@ class SecondClassActivityParserTest {
     }
 
     @Test
+    fun `parseActDetail parses all 37 fields incl user-state`() {
+        // 夹具按 actDetail.json 全字段：基础字段 + 用户态字段 + 数组字段
+        val json = Json.parseToJsonElement(
+            """
+            {
+              "id": "88231",
+              "gid": "90001",
+              "title": "春耕计划",
+              "groupName": "校团委社会实践部",
+              "schoolName": "四川农业大学",
+              "type": "1",
+              "typeName": "志愿服务",
+              "level": "2",
+              "levelName": "校级",
+              "status": "1204",
+              "statusName": "已结束",
+              "addr": "雅安校区",
+              "logo": "https://file/logo.png",
+              "description": "活动简介正文",
+              "startTime": "2026-12-10 09:00",
+              "endTime": "2026-12-10 12:00",
+              "signupStartTime": "2026-12-05 08:00",
+              "signupEndTime": "2026-12-08 23:59",
+              "realPeriod": "2.0",
+              "activityMemberCounts": 46,
+              "allowUserCount": 60,
+              "allowCollegeNames": ["信息工程学院", "农学院"],
+              "allowClassNames": ["2025"],
+              "allowCollegeIds": "c1,c2",
+              "allowClassIds": "k1",
+              "tagNames": ["劳动教育"],
+              "signUpType": "线上报名",
+              "signWay": "扫码签到",
+              "collectFlag": "0",
+              "signInTime": "2026-12-10 08:52",
+              "signBackTime": "2026-12-10 12:05",
+              "currentUserButton": "signUp",
+              "currentUserIdentity": "已报名",
+              "evaluationScore": 4.8,
+              "triviaStatus": "0",
+              "bulletinReadFlag": "0",
+              "canJoin": "0"
+            }
+            """.trimIndent(),
+        )
+        val detail = SecondClassActivityParser.parseActDetail(json)!!
+        // 基础字段
+        assertEquals("88231", detail.id)
+        assertEquals("90001", detail.gid)
+        assertEquals("1", detail.type)
+        assertEquals("2", detail.level)
+        assertEquals("1204", detail.status)
+        assertEquals("2.0", detail.realPeriod)
+        assertEquals("线上报名", detail.signUpType)
+        assertEquals("扫码签到", detail.signWay)
+        assertEquals("https://file/logo.png", detail.logo)
+        assertEquals(listOf("信息工程学院", "农学院"), detail.allowCollegeNames)
+        assertEquals(listOf("2025"), detail.allowClassNames)
+        assertEquals("k1", detail.allowClassIds)
+        assertEquals("c1,c2", detail.allowCollegeIds)
+        // 用户态字段
+        assertEquals("0", detail.collectFlag)
+        assertEquals("signUp", detail.currentUserButton)
+        assertEquals("已报名", detail.currentUserIdentity)
+        assertEquals("0", detail.triviaStatus)
+        assertEquals("0", detail.bulletinReadFlag)
+        assertEquals("0", detail.canJoin)
+        assertEquals("2026-12-10 08:52", detail.signInTime)
+        assertEquals("2026-12-10 12:05", detail.signBackTime)
+        assertEquals(4.8, detail.evaluationScore!!, 0.001)
+    }
+
+    @Test
+    fun `parseActDetail tolerates absent optional fields`() {
+        // 只有 title 的最小对象：其余字段应落到默认值而不是抛异常
+        val detail = SecondClassActivityParser.parseActDetail(
+            Json.parseToJsonElement("""{"title":"仅标题"}"""),
+        )!!
+        assertEquals("仅标题", detail.title)
+        assertNull(detail.canJoin)
+        assertNull(detail.realPeriod)
+        assertEquals(emptyList<String>(), detail.allowCollegeNames)
+    }
+
+    @Test
     fun `filterActivities filters by query and typeName`() {
         val list = SecondClassActivityParser.parseMyActList(
             Json.parseToJsonElement(

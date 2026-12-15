@@ -23,28 +23,64 @@ data class SecondClassActivityItem(
 )
 
 /**
- * 二课活动详情模型（对应 `actDetail.json`）。
+ * 二课活动详情模型（对应后端 `internal/school/secondclass/schema/actDetail.json`）。
+ *
+ * ## 全部 37 个字段，分组说明
+ * - **基础信息**：id / gid / title / type / typeName / level / levelName / status / statusName /
+ *   addr / logo / description / startTime / endTime / signupStartTime / signupEndTime /
+ *   realPeriod / activityMemberCounts / allowUserCount / allowCollegeNames / allowClassNames /
+ *   allowClassIds / allowCollegeIds / tagNames / signUpType / signWay / groupName / schoolName
+ * - **用户态（可空）**：collectFlag / signInTime / signBackTime / currentUserButton /
+ *   currentUserIdentity / evaluationScore / triviaStatus / bulletinReadFlag / canJoin
+ *
+ * 用户态字段来自「当前登录用户」：任一存在即视为私有数据，不能共享缓存键。
+ *
+ * ⚠️ 群号 / QQ / 手机号 / 联系人 / 赋分**不在** actDetail 里——它们由后端从 description
+ * 正文提取，存在内容流 feed 的 `payload`（groupNos/qqs/phones/contactNames/scoreText）。
+ * 详见 `nongyu-backend-plus/docs/tech/实测-二课活动新接口与字段提取.md`。
  */
 data class SecondClassActivityDetail(
     val id: String? = null,
     val title: String,
+    val gid: String? = null,
     val groupName: String? = null,
     val schoolName: String? = null,
+    /** 类型码（上游原始码值，无权威字典时原样展示）。 */
+    val type: String? = null,
     val typeName: String? = null,
+    /** 级别码（上游原始码值）。 */
+    val level: String? = null,
     val levelName: String? = null,
+    /** 状态码（上游原始码值）。 */
+    val status: String? = null,
+    val statusName: String? = null,
     val addr: String? = null,
     val logo: String? = null,
     val description: String? = null,
-    val statusName: String? = null,
     val startTime: String? = null,
     val endTime: String? = null,
     val signupStartTime: String? = null,
     val signupEndTime: String? = null,
+    /** 学时分值：结算前上游恒为 0。 */
+    val realPeriod: String? = null,
     val activityMemberCounts: Int? = null,
     val allowUserCount: Int? = null,
+    val allowCollegeNames: List<String> = emptyList(),
+    val allowClassNames: List<String> = emptyList(),
+    val allowCollegeIds: String? = null,
+    val allowClassIds: String? = null,
     val tagNames: List<String> = emptyList(),
+    /** 报名方式（上游码值）。 */
+    val signUpType: String? = null,
+    val signWay: String? = null,
+    // ── 用户态字段（可空） ──
+    val collectFlag: String? = null,
     val signInTime: String? = null,
     val signBackTime: String? = null,
+    val currentUserButton: String? = null,
+    val currentUserIdentity: String? = null,
     val evaluationScore: Double? = null,
-    val signWay: String? = null,
+    val triviaStatus: String? = null,
+    val bulletinReadFlag: String? = null,
+    val canJoin: String? = null,
 )
