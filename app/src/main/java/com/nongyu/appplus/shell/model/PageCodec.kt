@@ -111,6 +111,16 @@ object PageCodec {
             "roots" -> return Page.ProfileSub.Roots
             "inbox" -> return Page.ProfileSub.Inbox
             "me" -> return Page.ProfileSub.Me
+            "second_class" -> return Page.ProfileSub.SecondClass
+        }
+
+        // 二课活动详情（动态 actId）：second_class:detail / second_class:detail:<actId>
+        if (rest == "second_class:detail") {
+            return Page.ProfileSub.SecondClassDetail(null)
+        }
+        if (rest.startsWith("second_class:detail:")) {
+            val actId = rest.removePrefix("second_class:detail:").takeIf { it.isNotBlank() }
+            return Page.ProfileSub.SecondClassDetail(actId)
         }
 
         if (rest == "field_detail" || rest.startsWith("field_detail:")) {

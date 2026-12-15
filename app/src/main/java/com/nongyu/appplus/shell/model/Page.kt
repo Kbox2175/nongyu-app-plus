@@ -106,6 +106,17 @@ sealed interface Page {
         /** 二课活动子窗体（从「我」页二课分卡片进入，查看参与过的二课与详情）。 */
         data object SecondClass : ProfileSub { override val childPath = "second_class" }
 
+        /**
+         * 二课活动详情页（四级，带动态 actId）。
+         *
+         * 从二课活动列表或内容流的二课卡片点进来；[actId] 是上游活动 id。
+         * 空 actId 落到 `second_class:detail`（无具体活动），便于日志里识别。
+         */
+        data class SecondClassDetail(val actId: String? = null) : ProfileSub {
+            override val childPath: String
+                get() = if (actId.isNullOrBlank()) "second_class:detail" else "second_class:detail:$actId"
+        }
+
         /** 画像字段详情（子键动态）。 */
         data class FieldDetail(val fieldKey: String? = null) : ProfileSub {
             override val childPath: String

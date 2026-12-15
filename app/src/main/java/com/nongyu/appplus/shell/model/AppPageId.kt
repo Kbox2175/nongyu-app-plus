@@ -67,6 +67,13 @@ object AppPageId {
     const val PROFILE_SCORE = "profile:score"
     /** 二课活动子窗体（从「我」页二课分卡片进入）。 */
     const val PROFILE_SECOND_CLASS = "profile:second_class"
+
+    /** 二课活动详情页（带动态 actId）：`profile:second_class:detail:<id>`。 */
+    const val PROFILE_SECOND_CLASS_DETAIL = "profile:second_class:detail"
+
+    /** 拼出某个二课活动详情页的 path。 */
+    fun secondClassActivityDetail(actId: String?): String =
+        if (actId.isNullOrBlank()) PROFILE_SECOND_CLASS_DETAIL else "$PROFILE_SECOND_CLASS_DETAIL:$actId"
     const val PROFILE_SCHOOL_SITE = "profile:school_site"
     /** 学校网站浏览器页内的专属设置子窗体。 */
     const val PROFILE_SCHOOL_SITE_SETTINGS = "profile:school_site:settings"
