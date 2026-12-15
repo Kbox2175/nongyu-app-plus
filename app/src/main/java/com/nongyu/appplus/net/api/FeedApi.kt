@@ -42,6 +42,23 @@ interface FeedApi {
     @GET("feed/{id}")
     suspend fun detail(@Path("id") id: Long): Response<FeedItemDto>
 
+    /**
+     * `GET /feed/secondclass/activities/:sourceId` —— 按上游活动 id 取 feed 单条。
+     *
+     * 用于活动详情页按 actId 取后端提取的群号/QQ/手机/联系人/赋分：
+     * 这些不在 `actDetail` 接口里，而在 feed 条目的 `payload` 里
+     * （后端从 description 解析，见 `internal/content/feed/contact.go`）。
+     *
+     * 与 [detail] 的差别：`/feed/:id` 要 feed 自己的 row id，而客户端只知道上游
+     * 活动 id（actId），所以走这条。
+     *
+     * 语义：不过滤过期（活动办完信息仍可见）；已软删或未进流返回 404。
+     */
+    @GET("feed/secondclass/activities/{sourceId}")
+    suspend fun secondclassActivityBySource(
+        @Path("sourceId") sourceId: String,
+    ): Response<FeedItemDto>
+
     /** `POST /feed/affinity/click` —— 记录内容流条目的点击信号。 */
     @POST("feed/affinity/click")
     suspend fun recordClick(@Body body: FeedItemRefRequest): Response<StatusOkDto>

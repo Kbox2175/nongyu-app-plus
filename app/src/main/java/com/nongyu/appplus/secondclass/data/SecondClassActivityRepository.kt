@@ -1,11 +1,16 @@
 package com.nongyu.appplus.secondclass.data
 
 import android.content.Context
+import com.nongyu.appplus.net.NetHolder
+import com.nongyu.appplus.net.api.FeedApi
 import com.nongyu.appplus.net.model.SecondClassDataType
 import com.nongyu.appplus.profile.data.MeLocalCacheStore
 import com.nongyu.appplus.secondclass.logic.SecondClassActivityParser
+import com.nongyu.appplus.secondclass.model.SecondClassActivityContact
 import com.nongyu.appplus.secondclass.model.SecondClassActivityDetail
 import com.nongyu.appplus.secondclass.model.SecondClassActivityItem
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * 个人「二课」子窗体数据源：读取我参与过的二课活动列表与活动详情（支持本地磁盘缓存回落）。
@@ -13,6 +18,7 @@ import com.nongyu.appplus.secondclass.model.SecondClassActivityItem
 class SecondClassActivityRepository(
     private val sessionRepo: SecondClassSessionRepository,
     private val cacheRepo: SecondClassCacheRepository,
+    private val feedApi: FeedApi,
     private val localCache: MeLocalCacheStore? = null,
 ) {
     sealed interface ListResult {
@@ -23,6 +29,32 @@ class SecondClassActivityRepository(
     sealed interface DetailResult {
         data class Ok(val detail: SecondClassActivityDetail) : DetailResult
         data class Error(val message: String) : DetailResult
+    }
+
+    /**
+     * 取活动的参与方式/联系方式（群号 / QQ / 手机 / 联系人 / 赋分）。
+     *
+     * ## 为什么走 feed 而不是 actDetail
+     * `actDetail` 接口的 37 个字段里**没有**群号等——它们由后端从活动
+     * description 正文提取后存在 feed 条目的 `payload` 里。
+     * 所以按上游活动 id 调 `GET /feed/secondclass/activities/:sourceId` 取。
+     *
+     * ## 404 是正常态
+     * 活动还没被抓进内容流、或已被软删 → 404。返回空对象，
+     * UI 不显示「加群」按钮（**不显示**，不是置灰）。
+     *
+     * ## 不依赖 PU token
+     * feed 是农屿自己的后端，不调 i川农。
+     */
+    suspend fun activityContact(actId: String): SecondClassActivityContact = withContext(Dispatchers.IO) {
+        if (actId.isBlank()) return@withContext SecondClassActivityContact()
+        val resp = runCatching { feedApi.secondclassActivityBySource(actId) }.getOrNull()
+            ?: return@withContext SecondClassActivityContact()
+        if (!resp.isSuccessful) {
+            // 404（未进流/已软删）与其它失败都按「没有联系方式」处理
+            return@withContext SecondClassActivityContact()
+        }
+        SecondClassActivityParser.parseContact(resp.body()?.payload)
     }
 
     /** 读取本地磁盘缓存的已参与活动列表（不发网络请求）。 */
@@ -99,6 +131,7 @@ class SecondClassActivityRepository(
             return SecondClassActivityRepository(
                 sessionRepo = SecondClassSessionRepository(app),
                 cacheRepo = SecondClassCacheRepository.from(app),
+                feedApi = NetHolder.feed(app),
                 localCache = MeLocalCacheStore(app),
             )
         }

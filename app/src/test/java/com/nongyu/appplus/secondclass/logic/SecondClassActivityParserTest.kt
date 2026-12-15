@@ -151,6 +151,56 @@ class SecondClassActivityParserTest {
     }
 
     @Test
+    fun `parseContact 解析 feed payload 的联系方式`() {
+        val payload = Json.parseToJsonElement(
+            """
+            {
+              "groupNos": ["1011429430"],
+              "qqs": ["2233445566"],
+              "phones": ["13800138000"],
+              "contactNames": ["张老师"],
+              "scoreText": "基础分0.5分；一等奖1.5分"
+            }
+            """.trimIndent(),
+        )
+        val c = SecondClassActivityParser.parseContact(payload)
+        assertEquals(listOf("1011429430"), c.groupNos)
+        assertEquals(listOf("2233445566"), c.qqs)
+        assertEquals(listOf("13800138000"), c.phones)
+        assertEquals(listOf("张老师"), c.contactNames)
+        assertEquals("基础分0.5分；一等奖1.5分", c.scoreText)
+        assertEquals("1011429430", c.primaryGroupNo)
+    }
+
+    @Test
+    fun `parseContact 无群号时 primaryGroupNo 为 null 且全空为空对象`() {
+        // 13.6% 的活动没有群号，这是正常态
+        val noGroup = SecondClassActivityParser.parseContact(
+            Json.parseToJsonElement("""{"phones":["13800138000"]}"""),
+        )
+        assertEquals(emptyList<String>(), noGroup.groupNos)
+        assertNull(noGroup.primaryGroupNo)
+        // 只有手机号不算全空
+        assertEquals(false, noGroup.isEmpty)
+
+        val empty = SecondClassActivityParser.parseContact(Json.parseToJsonElement("""{}"""))
+        assertEquals(true, empty.isEmpty)
+        assertNull(empty.primaryGroupNo)
+
+        assertNull(SecondClassActivityParser.parseContact(null).primaryGroupNo)
+        assertNull(SecondClassActivityParser.parseContact(Json.parseToJsonElement("[]")).primaryGroupNo)
+    }
+
+    @Test
+    fun `parseContact 多群号时 primaryGroupNo 取第一个`() {
+        val c = SecondClassActivityParser.parseContact(
+            Json.parseToJsonElement("""{"groupNos":["111","222"]}"""),
+        )
+        assertEquals(listOf("111", "222"), c.groupNos)
+        assertEquals("111", c.primaryGroupNo)
+    }
+
+    @Test
     fun `filterActivities filters by query and typeName`() {
         val list = SecondClassActivityParser.parseMyActList(
             Json.parseToJsonElement(

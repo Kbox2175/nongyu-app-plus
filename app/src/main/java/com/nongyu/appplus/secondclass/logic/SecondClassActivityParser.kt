@@ -1,5 +1,6 @@
 package com.nongyu.appplus.secondclass.logic
 
+import com.nongyu.appplus.secondclass.model.SecondClassActivityContact
 import com.nongyu.appplus.secondclass.model.SecondClassActivityDetail
 import com.nongyu.appplus.secondclass.model.SecondClassActivityItem
 import kotlinx.serialization.json.JsonArray
@@ -101,6 +102,26 @@ object SecondClassActivityParser {
                 else -> null
             }
         }.orEmpty()
+
+    /**
+     * 解析 feed 条目 `payload` 里的参与方式/联系方式。
+     *
+     * 数据源是 `GET /feed/secondclass/activities/:sourceId` 返回的
+     * `payload`（后端 `content/feed/contact.go` 从 description 提取）。
+     *
+     * 字段全空是正常态（86.4% 有群号，意味着 13.6% 没有）。
+     * payload 为 null 或形状不符返回空对象，不抛异常、不造假数据。
+     */
+    fun parseContact(payload: JsonElement?): SecondClassActivityContact {
+        val obj = payload as? JsonObject ?: return SecondClassActivityContact()
+        return SecondClassActivityContact(
+            groupNos = obj.strList("groupNos"),
+            qqs = obj.strList("qqs"),
+            phones = obj.strList("phones"),
+            contactNames = obj.strList("contactNames"),
+            scoreText = obj.str("scoreText"),
+        )
+    }
 
     /** 按关键字（名称 / 地点 / 类别）与类别筛选过滤已参与活动。 */
     fun filterActivities(
