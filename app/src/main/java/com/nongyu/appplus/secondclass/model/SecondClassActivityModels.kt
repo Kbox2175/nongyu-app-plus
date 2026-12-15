@@ -84,3 +84,39 @@ data class SecondClassActivityDetail(
     val bulletinReadFlag: String? = null,
     val canJoin: String? = null,
 )
+
+/** 活动成员（对应 `actMemberList.json`）。 */
+data class SecondClassActivityMember(
+    val uid: String? = null,
+    val realName: String? = null,
+    val face: String? = null,
+    val schoolName: String? = null,
+    val userStatus: String? = null,
+    val userType: String? = null,
+)
+
+/** 活动评价（对应 `actEvalList.json`）。 */
+data class SecondClassActivityEval(
+    val id: String? = null,
+    val activityId: String? = null,
+    val content: String? = null,
+    val createDate: String? = null,
+    val score: Double? = null,
+    val uid: String? = null,
+    val realName: String? = null,
+    val face: String? = null,
+    val schoolName: String? = null,
+    /** 评价标签（后端说「两次接口共用」，结构以 schema 为准：字符串或数组）。 */
+    val evaluateTag: String? = null,
+)
+
+/** 活动花絮（对应 `actTriviaList.json`）。 */
+data class SecondClassActivityTrivia(
+    val id: String? = null,
+    val activityId: String? = null,
+    val content: String? = null,
+    val createDate: String? = null,
+    val uid: String? = null,
+    val realName: String? = null,
+    val face: String? = null,
+)

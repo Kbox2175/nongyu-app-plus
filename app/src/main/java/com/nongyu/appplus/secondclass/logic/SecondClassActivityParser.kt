@@ -2,7 +2,10 @@ package com.nongyu.appplus.secondclass.logic
 
 import com.nongyu.appplus.secondclass.model.SecondClassActivityContact
 import com.nongyu.appplus.secondclass.model.SecondClassActivityDetail
+import com.nongyu.appplus.secondclass.model.SecondClassActivityEval
 import com.nongyu.appplus.secondclass.model.SecondClassActivityItem
+import com.nongyu.appplus.secondclass.model.SecondClassActivityMember
+import com.nongyu.appplus.secondclass.model.SecondClassActivityTrivia
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -121,6 +124,67 @@ object SecondClassActivityParser {
             contactNames = obj.strList("contactNames"),
             scoreText = obj.str("scoreText"),
         )
+    }
+
+    /** 解析活动成员列表（`actMemberList.json`）。 */
+    fun parseMemberList(payload: JsonElement?): List<SecondClassActivityMember> {
+        val arr = payload as? JsonArray ?: return emptyList()
+        return arr.mapNotNull { el ->
+            val obj = el as? JsonObject ?: return@mapNotNull null
+            SecondClassActivityMember(
+                uid = obj.str("uid"),
+                realName = obj.str("realName"),
+                face = obj.str("face"),
+                schoolName = obj.str("schoolName"),
+                userStatus = obj.str("userStatus"),
+                userType = obj.str("userType"),
+            )
+        }
+    }
+
+    /** 解析活动评价列表（`actEvalList.json`）。 */
+    fun parseEvalList(payload: JsonElement?): List<SecondClassActivityEval> {
+        val arr = payload as? JsonArray ?: return emptyList()
+        return arr.mapNotNull { el ->
+            val obj = el as? JsonObject ?: return@mapNotNull null
+            // evaluateTag 的 schema 未定形（"items": {}），字符串/数组都可能
+            val tag = when (val t = obj["evaluateTag"]) {
+                is JsonPrimitive -> t.content.takeIf { it.isNotBlank() }
+                is JsonArray -> t.mapNotNull { e ->
+                    (e as? JsonPrimitive)?.content?.takeIf { it.isNotBlank() }
+                }.joinToString("、").takeIf { it.isNotBlank() }
+                else -> null
+            }
+            SecondClassActivityEval(
+                id = obj.str("id"),
+                activityId = obj.str("activityId"),
+                content = obj.str("content"),
+                createDate = obj.str("createDate"),
+                score = obj["score"]?.takeIf { it !is JsonNull }?.jsonPrimitive?.doubleOrNull,
+                uid = obj.str("uid"),
+                realName = obj.str("realName"),
+                face = obj.str("face"),
+                schoolName = obj.str("schoolName"),
+                evaluateTag = tag,
+            )
+        }
+    }
+
+    /** 解析活动花絮列表（`actTriviaList.json`）。 */
+    fun parseTriviaList(payload: JsonElement?): List<SecondClassActivityTrivia> {
+        val arr = payload as? JsonArray ?: return emptyList()
+        return arr.mapNotNull { el ->
+            val obj = el as? JsonObject ?: return@mapNotNull null
+            SecondClassActivityTrivia(
+                id = obj.str("id"),
+                activityId = obj.str("activityId"),
+                content = obj.str("content"),
+                createDate = obj.str("createDate"),
+                uid = obj.str("uid"),
+                realName = obj.str("realName"),
+                face = obj.str("face"),
+            )
+        }
     }
 
     /** 按关键字（名称 / 地点 / 类别）与类别筛选过滤已参与活动。 */

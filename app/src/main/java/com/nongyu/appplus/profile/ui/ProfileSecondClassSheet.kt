@@ -8,9 +8,13 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -18,6 +22,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,8 +42,13 @@ import androidx.compose.ui.unit.sp
 import com.nongyu.appplus.design.NongyuTheme
 import com.nongyu.appplus.secondclass.data.SecondClassActivityRepository
 import com.nongyu.appplus.secondclass.logic.SecondClassActivityParser
+import com.nongyu.appplus.secondclass.model.SecondClassActivityContact
 import com.nongyu.appplus.secondclass.model.SecondClassActivityDetail
+import com.nongyu.appplus.secondclass.model.SecondClassActivityEval
 import com.nongyu.appplus.secondclass.model.SecondClassActivityItem
+import com.nongyu.appplus.secondclass.model.SecondClassActivityMember
+import com.nongyu.appplus.secondclass.model.SecondClassActivityTrivia
+import com.nongyu.appplus.secondclass.ui.SecondClassActivityQqBar
 
 /**
  * 二课子窗体：展示参加过的二课活动卡片、搜索与基础筛选，点击卡片进入二课详情子窗体。
@@ -278,6 +288,532 @@ fun ProfileSecondClassSheet(
     }
 }
 
+// ── 二课活动详情页（完整版）──────────────────────────────────────
+//
+// 对照 prototype/secondclass-act-detail.html：
+//   横幅 → 活动信息 → 参与方式 → 参与情况 → 我的参与记录 → 简介
+//   → 成员/评价/花絮分段 → 底部常驻「复制活动群号并跳转 QQ 报名」（无群号整条隐藏）
+
+@Composable
+private fun SecondClassActivityDetailSheet(
+    item: SecondClassActivityItem?,
+    repo: SecondClassActivityRepository,
+    isNight: Boolean,
+    uiScale: Float,
+    onDismiss: () -> Unit,
+) {
+    val colors = NongyuTheme.colors
+    val panelBg = if (isNight) Color(0xFF232A25) else Color(0xFFF4F8F6)
+    val panelBorder = if (isNight) Color(0xFF2E3831) else colors.surface.colorOutline
+    val titleColor = if (isNight) Color(0xFFF2F5F3) else colors.surface.colorText
+    val subColor = if (isNight) Color(0xFFA7B5AC) else colors.surface.colorTextSecondary
+    val brandColor = colors.brand.colorBrand
+
+    var loading by remember(item?.id) { mutableStateOf(false) }
+    var detail by remember(item?.id) { mutableStateOf<SecondClassActivityDetail?>(null) }
+    var errorMsg by remember(item?.id) { mutableStateOf<String?>(null) }
+    var contact by remember(item?.id) { mutableStateOf(SecondClassActivityContact()) }
+    var tab by remember(item?.id) { mutableStateOf(ActivityDetailTab.Member) }
+    var members by remember(item?.id) { mutableStateOf<List<SecondClassActivityMember>>(emptyList()) }
+    var evals by remember(item?.id) { mutableStateOf<List<SecondClassActivityEval>>(emptyList()) }
+    var trivias by remember(item?.id) { mutableStateOf<List<SecondClassActivityTrivia>>(emptyList()) }
+    var listLoading by remember(item?.id) { mutableStateOf(false) }
+
+    // 详情 + 联系方式一起拉：联系方式失败不影响详情（无群号是正常态）
+    LaunchedEffect(item?.id) {
+        val id = item?.id ?: return@LaunchedEffect
+        loading = true
+        errorMsg = null
+        detail = null
+        contact = SecondClassActivityContact()
+        when (val res = repo.activityDetail(id)) {
+            is SecondClassActivityRepository.DetailResult.Ok -> detail = res.detail
+            is SecondClassActivityRepository.DetailResult.Error -> errorMsg = res.message
+        }
+        contact = repo.activityContact(id)
+        loading = false
+    }
+
+    // 切到某个分段时按需拉该列表
+    LaunchedEffect(item?.id, tab) {
+        val id = item?.id ?: return@LaunchedEffect
+        if (item == null) return@LaunchedEffect
+        listLoading = true
+        when (tab) {
+            ActivityDetailTab.Member -> {
+                if (members.isEmpty()) members = repo.activityMembers(id)
+            }
+            ActivityDetailTab.Eval -> {
+                if (evals.isEmpty()) evals = repo.activityEvals(id)
+            }
+            ActivityDetailTab.Trivia -> {
+                if (trivias.isEmpty()) trivias = repo.activityTrivias(id)
+            }
+        }
+        listLoading = false
+    }
+
+    ProfileSubpageScaffold(
+        visible = item != null,
+        title = "二课详情",
+        isNight = isNight,
+        uiScale = uiScale,
+        onDismiss = onDismiss,
+    ) {
+        if (item == null) return@ProfileSubpageScaffold
+
+        Column(modifier = Modifier.fillMaxWidth()) {
+            // ── 可滚动内容区 ──────────────────────────────────
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                // 横幅
+                SecondClassDetailHero(
+                    detail = detail, item = item, uiScale = uiScale,
+                    isNight = isNight, brandColor = brandColor,
+                )
+
+                if (loading) {
+                    Text("正在加载活动详情…", color = subColor, fontSize = (12f * uiScale).sp)
+                } else if (errorMsg != null) {
+                    Text(errorMsg.orEmpty(), color = subColor, fontSize = (12f * uiScale).sp)
+                }
+
+                // 活动信息
+                SecondClassDetailCard("活动信息", titleColor, panelBg, panelBorder, uiScale) {
+                    DetailInfoLine("活动 ID", detail?.id ?: item.id, titleColor, subColor, uiScale)
+                    detail?.groupName?.let {
+                        DetailInfoLine("主办组织", it, titleColor, subColor, uiScale)
+                    }
+                    detail?.schoolName?.let {
+                        DetailInfoLine("所属学校", it, titleColor, subColor, uiScale)
+                    }
+                    detail?.typeName?.let {
+                        DetailInfoLine("活动类型", it, titleColor, subColor, uiScale)
+                    }
+                    detail?.levelName?.let {
+                        DetailInfoLine("活动级别", it, titleColor, subColor, uiScale)
+                    }
+                    (detail?.addr ?: item.addr)?.let {
+                        DetailInfoLine("活动地点", it, titleColor, subColor, uiScale)
+                    }
+                    val scope = listOf(
+                        detail?.allowClassNames?.joinToString("、"),
+                        detail?.allowCollegeNames?.joinToString("、"),
+                    ).filterNot { it.isNullOrBlank() }.joinToString(" · ")
+                    if (scope.isNotBlank()) {
+                        DetailInfoLine("参与范围", scope, titleColor, subColor, uiScale)
+                    }
+                    val timeRange = listOfNotNull(
+                        detail?.startTime ?: item.startTime,
+                        detail?.endTime ?: item.endTime,
+                    ).joinToString(" ~ ")
+                    if (timeRange.isNotBlank()) {
+                        DetailInfoLine("活动时间", timeRange, titleColor, subColor, uiScale)
+                    }
+                    val signupRange = listOfNotNull(detail?.signupStartTime, detail?.signupEndTime)
+                        .joinToString(" ~ ")
+                    if (signupRange.isNotBlank()) {
+                        DetailInfoLine("报名时间", signupRange, titleColor, subColor, uiScale)
+                    }
+                    (detail?.realPeriod ?: item.period)?.let {
+                        DetailInfoLine("学时", "$it 学时", titleColor, subColor, uiScale)
+                    }
+                    detail?.signUpType?.let {
+                        DetailInfoLine("报名方式", it, titleColor, subColor, uiScale)
+                    }
+                    detail?.signWay?.let {
+                        DetailInfoLine("签到方式", it, titleColor, subColor, uiScale)
+                    }
+                }
+
+                // 参与方式（来自 feed payload）
+                if (!contact.isEmpty) {
+                    SecondClassDetailCard("参与方式", titleColor, panelBg, panelBorder, uiScale) {
+                        contact.groupNos.takeIf { it.isNotEmpty() }?.let {
+                            DetailInfoLine("活动群号", it.joinToString("、"), titleColor, subColor, uiScale)
+                        }
+                        contact.qqs.takeIf { it.isNotEmpty() }?.let {
+                            DetailInfoLine("个人 QQ", it.joinToString("、"), titleColor, subColor, uiScale)
+                        }
+                        contact.phones.takeIf { it.isNotEmpty() }?.let {
+                            DetailInfoLine("手机号", it.joinToString("、"), titleColor, subColor, uiScale)
+                        }
+                        contact.contactNames.takeIf { it.isNotEmpty() }?.let {
+                            DetailInfoLine("联系人", it.joinToString("、"), titleColor, subColor, uiScale)
+                        }
+                        contact.scoreText?.let {
+                            DetailInfoLine("赋分说明", it, titleColor, subColor, uiScale)
+                        }
+                    }
+                }
+
+                // 参与情况
+                if (detail?.activityMemberCounts != null || detail?.allowUserCount != null) {
+                    SecondClassDetailCard("参与情况", titleColor, panelBg, panelBorder, uiScale) {
+                        val count = detail?.activityMemberCounts?.toString() ?: "--"
+                        val limit = detail?.allowUserCount?.toString() ?: "不限"
+                        val ratio = detail?.activityMemberCounts?.let { c ->
+                            detail?.allowUserCount?.takeIf { it > 0 }?.let { l ->
+                                (c.toFloat() / l * 100).toInt().coerceIn(0, 100)
+                            }
+                        }
+                        Text(
+                            text = "已报名 $count / 上限 $limit" + (ratio?.let { " · $it%" } ?: ""),
+                            color = subColor,
+                            fontSize = (12f * uiScale).sp,
+                        )
+                        if (ratio != null) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 2.dp)
+                                    .height(6.dp)
+                                    .clip(RoundedCornerShape(3.dp))
+                                    .background(panelBorder),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth(ratio / 100f)
+                                        .height(6.dp)
+                                        .clip(RoundedCornerShape(3.dp))
+                                        .background(brandColor),
+                                )
+                            }
+                        }
+                        detail?.tagNames?.takeIf { it.isNotEmpty() }?.let { tags ->
+                            Text(
+                                text = tags.joinToString("  ") { "#$it" },
+                                color = subColor,
+                                fontSize = (11f * uiScale).sp,
+                            )
+                        }
+                    }
+                }
+
+                // 我的参与记录
+                detail?.let { d ->
+                    val hasUserState = d.signInTime != null || d.signBackTime != null ||
+                        d.evaluationScore != null || d.canJoin != null || d.collectFlag != null
+                    if (hasUserState) {
+                        SecondClassDetailCard("我的参与记录", titleColor, panelBg, panelBorder, uiScale) {
+                            d.currentUserIdentity?.let { DetailInfoLine("我的身份", it, titleColor, subColor, uiScale) }
+                            d.collectFlag?.let { DetailInfoLine("收藏", if (it == "1") "已收藏" else "未收藏", titleColor, subColor, uiScale) }
+                            d.signInTime?.let { DetailInfoLine("签到时间", it, titleColor, subColor, uiScale) }
+                            d.signBackTime?.let { DetailInfoLine("签退时间", it, titleColor, subColor, uiScale) }
+                            d.evaluationScore?.let { DetailInfoLine("活动评分", "$it 分", titleColor, subColor, uiScale) }
+                        }
+                    }
+                }
+
+                // 简介
+                detail?.description?.takeIf { it.isNotBlank() }?.let { desc ->
+                    SecondClassDetailCard("活动简介", titleColor, panelBg, panelBorder, uiScale) {
+                        Text(desc, color = subColor, fontSize = (12f * uiScale).sp, lineHeight = (18f * uiScale).sp)
+                    }
+                }
+
+                // 成员 / 评价 / 花絮
+                ActivityDetailTabRow(tab, titleColor, subColor, panelBg, panelBorder, uiScale) { tab = it }
+                when (tab) {
+                    ActivityDetailTab.Member -> ActivityMemberList(members, listLoading, titleColor, subColor, uiScale)
+                    ActivityDetailTab.Eval -> ActivityEvalList(evals, listLoading, titleColor, subColor, uiScale)
+                    ActivityDetailTab.Trivia -> ActivityTriviaList(trivias, listLoading, titleColor, subColor, uiScale)
+                }
+            }
+
+            // ── 底部常驻：复制群号并跳转 QQ 报名（无群号整条不出现）──
+            if (contact.primaryGroupNo != null) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 10.dp)
+                        .height(1.dp)
+                        .background(panelBorder),
+                )
+                Box(modifier = Modifier.padding(top = 8.dp)) {
+                    SecondClassActivityQqBar(
+                        contact = contact,
+                        isNight = isNight,
+                        uiScale = uiScale,
+                        panelBg = Color.Transparent,
+                        panelBorder = panelBorder,
+                        titleColor = titleColor,
+                        subColor = subColor,
+                        brandColor = brandColor,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** 详情页分段 tab。 */
+private enum class ActivityDetailTab { Member, Eval, Trivia }
+
+@Composable
+private fun ActivityDetailTabRow(
+    selected: ActivityDetailTab,
+    titleColor: Color,
+    subColor: Color,
+    panelBg: Color,
+    panelBorder: Color,
+    uiScale: Float,
+    onSelect: (ActivityDetailTab) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(999.dp))
+            .background(panelBg)
+            .border(1.dp, panelBorder, RoundedCornerShape(999.dp))
+            .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        listOf(
+            ActivityDetailTab.Member to "成员",
+            ActivityDetailTab.Eval to "评价",
+            ActivityDetailTab.Trivia to "花絮",
+        ).forEach { (t, label) ->
+            val active = t == selected
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(999.dp))
+                    .then(
+                        if (active) Modifier.background(NongyuTheme.colors.brand.colorBrand)
+                        else Modifier
+                    )
+                    .clickable { onSelect(t) }
+                    .padding(vertical = 7.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = label,
+                    color = if (active) Color.White else subColor,
+                    fontSize = (12f * uiScale).sp,
+                    fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ActivityMemberList(
+    members: List<SecondClassActivityMember>,
+    loading: Boolean,
+    titleColor: Color,
+    subColor: Color,
+    uiScale: Float,
+) {
+    if (loading) {
+        Text("正在加载成员…", color = subColor, fontSize = (12f * uiScale).sp)
+        return
+    }
+    if (members.isEmpty()) {
+        Text("暂无成员", color = subColor, fontSize = (12f * uiScale).sp)
+        return
+    }
+    members.forEach { m ->
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .background(NongyuTheme.colors.brand.colorBrand),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = (m.realName ?: "?").take(1),
+                    color = Color.White,
+                    fontSize = (12f * uiScale).sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(m.realName ?: "未知", color = titleColor, fontSize = (12.5f * uiScale).sp, fontWeight = FontWeight.SemiBold)
+                val sub = listOfNotNull(m.schoolName, m.userType).joinToString(" · ")
+                if (sub.isNotBlank()) {
+                    Text(sub, color = subColor, fontSize = (10.5f * uiScale).sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ActivityEvalList(
+    evals: List<SecondClassActivityEval>,
+    loading: Boolean,
+    titleColor: Color,
+    subColor: Color,
+    uiScale: Float,
+) {
+    if (loading) {
+        Text("正在加载评价…", color = subColor, fontSize = (12f * uiScale).sp)
+        return
+    }
+    if (evals.isEmpty()) {
+        Text("暂无评价", color = subColor, fontSize = (12f * uiScale).sp)
+        return
+    }
+    evals.forEach { e ->
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(Color(0x0F0A7C59))
+                .padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                e.score?.let {
+                    val full = it.toInt().coerceIn(0, 5)
+                    Text("★".repeat(full) + "☆".repeat(5 - full), color = Color(0xFFC76A0B), fontSize = (11f * uiScale).sp)
+                }
+                Text(e.realName ?: "匿名", color = titleColor, fontSize = (12f * uiScale).sp, fontWeight = FontWeight.SemiBold)
+                e.createDate?.let {
+                    Text(it.take(10), color = subColor, fontSize = (10f * uiScale).sp)
+                }
+            }
+            e.content?.takeIf { it.isNotBlank() }?.let {
+                Text(it, color = subColor, fontSize = (12f * uiScale).sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ActivityTriviaList(
+    trivias: List<SecondClassActivityTrivia>,
+    loading: Boolean,
+    titleColor: Color,
+    subColor: Color,
+    uiScale: Float,
+) {
+    if (loading) {
+        Text("正在加载花絮…", color = subColor, fontSize = (12f * uiScale).sp)
+        return
+    }
+    if (trivias.isEmpty()) {
+        Text("暂无花絮", color = subColor, fontSize = (12f * uiScale).sp)
+        return
+    }
+    trivias.forEach { t ->
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(Color(0x0F0A7C59))
+                .padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(t.realName ?: "匿名", color = titleColor, fontSize = (12f * uiScale).sp, fontWeight = FontWeight.SemiBold)
+                t.createDate?.let { Text(it.take(10), color = subColor, fontSize = (10f * uiScale).sp) }
+            }
+            t.content?.takeIf { it.isNotBlank() }?.let {
+                Text(it, color = subColor, fontSize = (12f * uiScale).sp)
+            }
+        }
+    }
+}
+
+/** 详情页的通用卡片容器。 */
+@Composable
+private fun SecondClassDetailCard(
+    title: String,
+    titleColor: Color,
+    panelBg: Color,
+    panelBorder: Color,
+    uiScale: Float,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(panelBg)
+            .border(1.dp, panelBorder, RoundedCornerShape(16.dp))
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Box(
+                modifier = Modifier
+                    .width(3.dp)
+                    .height(12.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(NongyuTheme.colors.brand.colorBrand),
+            )
+            Text(title, color = titleColor, fontSize = (14f * uiScale).sp, fontWeight = FontWeight.Bold)
+        }
+        content()
+    }
+}
+
+/** 详情页顶部横幅。 */
+@Composable
+private fun SecondClassDetailHero(
+    detail: SecondClassActivityDetail?,
+    item: SecondClassActivityItem,
+    uiScale: Float,
+    isNight: Boolean,
+    brandColor: Color,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(brandColor)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOfNotNull(
+                detail?.typeName ?: item.typeName,
+                detail?.levelName,
+                detail?.statusName ?: item.statusName,
+            ).filter { it.isNotBlank() }.forEach { tag ->
+                Text(
+                    text = tag,
+                    color = Color.White,
+                    fontSize = (10f * uiScale).sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(Color(0x38FFFFFF))
+                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                )
+            }
+        }
+        Text(
+            text = detail?.title ?: item.title,
+            color = Color.White,
+            fontSize = (17f * uiScale).sp,
+            fontWeight = FontWeight.ExtraBold,
+        )
+        val timeRange = listOfNotNull(
+            detail?.startTime ?: item.startTime,
+            detail?.endTime ?: item.endTime,
+        ).joinToString(" ~ ")
+        if (timeRange.isNotBlank()) {
+            Text(timeRange, color = Color(0xEBFFFFFF), fontSize = (11f * uiScale).sp)
+        }
+    }
+}
+
 @Composable
 private fun FilterChipPill(
     label: String,
@@ -398,145 +934,6 @@ private fun SecondClassActivityCard(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-        }
-    }
-}
-
-@Composable
-private fun SecondClassActivityDetailSheet(
-    item: SecondClassActivityItem?,
-    repo: SecondClassActivityRepository,
-    isNight: Boolean,
-    uiScale: Float,
-    onDismiss: () -> Unit,
-) {
-    val colors = NongyuTheme.colors
-    val panelBg = if (isNight) Color(0xFF232A25) else Color(0xFFF4F8F6)
-    val panelBorder = if (isNight) Color(0xFF2E3831) else colors.surface.colorOutline
-    val titleColor = if (isNight) Color(0xFFF2F5F3) else colors.surface.colorText
-    val subColor = if (isNight) Color(0xFFA7B5AC) else colors.surface.colorTextSecondary
-
-    var loading by remember(item?.id) { mutableStateOf(false) }
-    var detail by remember(item?.id) { mutableStateOf<SecondClassActivityDetail?>(null) }
-    var errorMsg by remember(item?.id) { mutableStateOf<String?>(null) }
-
-    LaunchedEffect(item?.id) {
-        val id = item?.id ?: return@LaunchedEffect
-        loading = true
-        errorMsg = null
-        when (val res = repo.activityDetail(id)) {
-            is SecondClassActivityRepository.DetailResult.Ok -> detail = res.detail
-            is SecondClassActivityRepository.DetailResult.Error -> errorMsg = res.message
-        }
-        loading = false
-    }
-
-    ProfileSubpageScaffold(
-        visible = item != null,
-        title = "二课详情",
-        isNight = isNight,
-        uiScale = uiScale,
-        onDismiss = onDismiss,
-    ) {
-        if (item == null) return@ProfileSubpageScaffold
-
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            // 顶部摘要卡片（先用列表项兜底显示，详情接口回来后补全）
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(panelBg)
-                    .border(1.dp, panelBorder, RoundedCornerShape(16.dp))
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    text = detail?.title ?: item.title,
-                    color = titleColor,
-                    fontSize = (16f * uiScale).sp,
-                    fontWeight = FontWeight.Bold,
-                )
-                val tags = buildList {
-                    (detail?.typeName ?: item.typeName)?.let { add(it) }
-                    detail?.levelName?.let { add(it) }
-                    (detail?.statusName ?: item.statusName)?.let { add(it) }
-                    item.period?.takeIf { it.isNotBlank() }?.let { p ->
-                        add(if (p.toDoubleOrNull() != null) "${p}学时" else p)
-                    }
-                }
-                if (tags.isNotEmpty()) {
-                    Text(
-                        text = tags.joinToString(" · "),
-                        color = colors.brand.colorBrand,
-                        fontSize = (12f * uiScale).sp,
-                        fontWeight = FontWeight.Medium,
-                    )
-                }
-                detail?.groupName?.let {
-                    DetailInfoLine("主办组织", it, titleColor, subColor, uiScale)
-                }
-                val timeRange = listOfNotNull(
-                    detail?.startTime ?: item.startTime,
-                    detail?.endTime ?: item.endTime,
-                ).joinToString(" ~ ")
-                if (timeRange.isNotBlank()) {
-                    DetailInfoLine("活动时间", timeRange, titleColor, subColor, uiScale)
-                }
-                (detail?.addr ?: item.addr)?.let {
-                    DetailInfoLine("活动地点", it, titleColor, subColor, uiScale)
-                }
-                if (detail?.activityMemberCounts != null || detail?.allowUserCount != null) {
-                    val count = detail?.activityMemberCounts?.toString() ?: "--"
-                    val limit = detail?.allowUserCount?.toString() ?: "不限"
-                    DetailInfoLine("参与人数", "$count / $limit", titleColor, subColor, uiScale)
-                }
-                (detail?.signInTime ?: item.signUpTime)?.let {
-                    DetailInfoLine("签到/报名", it, titleColor, subColor, uiScale)
-                }
-                (detail?.signBackTime ?: item.signOutTime)?.let {
-                    DetailInfoLine("签退时间", it, titleColor, subColor, uiScale)
-                }
-                detail?.evaluationScore?.let {
-                    DetailInfoLine("活动评分", it.toString(), titleColor, subColor, uiScale)
-                }
-            }
-
-            if (loading) {
-                Text("正在加载活动详情…", color = subColor, fontSize = (12f * uiScale).sp)
-            } else if (errorMsg != null) {
-                Text(errorMsg.orEmpty(), color = subColor, fontSize = (12f * uiScale).sp)
-            }
-
-            detail?.description?.takeIf { it.isNotBlank() }?.let { desc ->
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(panelBg)
-                        .border(1.dp, panelBorder, RoundedCornerShape(16.dp))
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Text(
-                        text = "活动简介",
-                        color = titleColor,
-                        fontSize = (14f * uiScale).sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Text(
-                        text = desc,
-                        color = subColor,
-                        fontSize = (12f * uiScale).sp,
-                        lineHeight = (18f * uiScale).sp,
-                    )
-                }
-            }
         }
     }
 }

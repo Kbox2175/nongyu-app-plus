@@ -8,7 +8,10 @@ import com.nongyu.appplus.profile.data.MeLocalCacheStore
 import com.nongyu.appplus.secondclass.logic.SecondClassActivityParser
 import com.nongyu.appplus.secondclass.model.SecondClassActivityContact
 import com.nongyu.appplus.secondclass.model.SecondClassActivityDetail
+import com.nongyu.appplus.secondclass.model.SecondClassActivityEval
 import com.nongyu.appplus.secondclass.model.SecondClassActivityItem
+import com.nongyu.appplus.secondclass.model.SecondClassActivityMember
+import com.nongyu.appplus.secondclass.model.SecondClassActivityTrivia
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -122,6 +125,61 @@ class SecondClassActivityRepository(
 
             is SecondClassCacheRepository.Loaded.Miss ->
                 DetailResult.Error(loaded.reason)
+        }
+    }
+
+    /**
+     * 活动成员列表。
+     *
+     * 走 `fetchByRecipeId` 直接取数（不过后端缓存）——那几个按 actId 查询的
+     * dataType 后端标了 shared（全局共享键不含 actId），读缓存会串到别的活动。
+     */
+    suspend fun activityMembers(actId: String): List<SecondClassActivityMember> =
+        fetchActListByActId(
+            actId = actId,
+            recipeId = SecondClassRecipeIds.ACT_MEMBER_LIST,
+        ) { payload -> SecondClassActivityParser.parseMemberList(payload) }
+
+    /** 活动评价列表（同 [activityMembers]：按 recipeId 直取，绕开 shared 缓存）。 */
+    suspend fun activityEvals(actId: String): List<SecondClassActivityEval> =
+        fetchActListByActId(
+            actId = actId,
+            recipeId = SecondClassRecipeIds.ACT_EVAL_LIST,
+        ) { payload -> SecondClassActivityParser.parseEvalList(payload) }
+
+    /** 活动花絮列表（同 [activityMembers]）。 */
+    suspend fun activityTrivias(actId: String): List<SecondClassActivityTrivia> =
+        fetchActListByActId(
+            actId = actId,
+            recipeId = SecondClassRecipeIds.ACT_TRIVIA_LIST,
+        ) { payload -> SecondClassActivityParser.parseTriviaList(payload) }
+
+    /**
+     * 按 actId 取「活动下挂列表」的公共实现。
+     *
+     * 统一传 `actId` + `page`（配方里二者是必填/可选槽位，见后端 recipe.go），
+     * 然后交给各自 parser。
+     */
+    private suspend fun <T> fetchActListByActId(
+        actId: String,
+        recipeId: String,
+        parse: (kotlinx.serialization.json.JsonElement?) -> List<T>,
+    ): List<T> {
+        if (actId.isBlank()) return emptyList()
+        val tokenHeld = sessionRepo.isHeld()
+        if (!tokenHeld) {
+            PuLoginDialogScheduler.request(PuLoginTrigger.NEEDS_TOKEN)
+            return emptyList()
+        }
+        return when (
+            val loaded = cacheRepo.fetchByRecipeId(
+                recipeId = recipeId,
+                tokenHeld = tokenHeld,
+                formFields = mapOf("actId" to actId, "page" to "1"),
+            )
+        ) {
+            is SecondClassCacheRepository.Loaded.Hit -> parse(loaded.payload)
+            is SecondClassCacheRepository.Loaded.Miss -> emptyList()
         }
     }
 

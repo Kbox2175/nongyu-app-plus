@@ -84,8 +84,13 @@ class SecondClassCacheRepository(
         }
 
         // 从上游响应里剥出业务对象（`content`），它就是要展示的 payload。
-        val payload = runCatching { PuEnvelope.payloadOf(raw) }.getOrNull()
-            ?: return@withContext Loaded.Miss("二课响应缺少业务数据")
+        // 失败时把真实原因带出来（code 非 0 / 缺 content / 非 JSON）——
+        // 吞成一句「缺少业务数据」会让 token 失效和契约变更看起来一模一样。
+        val payload = runCatching { PuEnvelope.payloadOf(raw) }.getOrElse { e ->
+            return@withContext Loaded.Miss(
+                "二课响应解析失败：${e.message ?: e::class.simpleName ?: "形状不符"}",
+            )
+        }
 
         // 自愿回传：失败不影响本次展示（数据已在手上）；按 id 查询的端点不覆盖单键缓存
         if (!skipSubmit) {
@@ -117,8 +122,11 @@ class SecondClassCacheRepository(
                 "二课取数失败：${e.message ?: e::class.simpleName ?: "网络异常"}",
             )
         }
-        val payload = runCatching { PuEnvelope.payloadOf(raw) }.getOrNull()
-            ?: return@withContext Loaded.Miss("二课响应缺少业务数据")
+        val payload = runCatching { PuEnvelope.payloadOf(raw) }.getOrElse { e ->
+            return@withContext Loaded.Miss(
+                "二课响应解析失败：${e.message ?: e::class.simpleName ?: "形状不符"}",
+            )
+        }
         Loaded.Hit(payload = payload, fetchedAt = null)
     }
 
