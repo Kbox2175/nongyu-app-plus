@@ -108,6 +108,7 @@
     position: relative;
     box-shadow: var(--shadow);
     flex-shrink: 0; /* 否则在 flex 列容器里会被压缩（实测高度塌到 34px） */
+    display: flex; gap: 12px; align-items: flex-start;
   }
   .hero::after {
     content: ""; position: absolute; right: -30px; top: -30px;
@@ -115,6 +116,28 @@
     background: rgba(255,255,255,0.12);
   }
   .hero-tags { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+  .hero-logo {
+    width: 44px; height: 44px; border-radius: 12px;
+    background: rgba(255,255,255,0.25);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px; font-weight: 700; color: #fff;
+    flex-shrink: 0; overflow: hidden;
+  }
+  .hero-logo img { width: 100%; height: 100%; object-fit: cover; }
+  .hero-body { flex: 1; min-width: 0; }
+
+  /* 技术字段折叠 */
+  .tech {
+    font-size: 11px; color: var(--sub);
+  }
+  .tech summary { cursor: pointer; padding: 6px 2px; user-select: none; }
+  .tech pre {
+    margin-top: 6px; padding: 10px; border-radius: 10px;
+    background: var(--card-soft); border: 1px solid var(--border);
+    white-space: pre-wrap; word-break: break-all;
+    font-family: Consolas, Menlo, monospace; font-size: 10px;
+    max-height: 220px; overflow: auto; line-height: 1.5;
+  }
   .hero-tag {
     font-size: 10px; font-weight: 700;
     background: rgba(255,255,255,0.22);
@@ -146,7 +169,7 @@
 
   /* 信息行 */
   .info-row { display: flex; gap: 10px; align-items: flex-start; font-size: 12px; }
-  .info-label { color: var(--sub); width: 70px; flex-shrink: 0; }
+  .info-label { color: var(--sub); width: 82px; flex-shrink: 0; }
   .info-value { color: var(--text); flex: 1; line-height: 1.5; }
   .info-value.muted { color: var(--sub); font-style: italic; }
 
@@ -228,11 +251,34 @@
   .eval-content { font-size: 12px; color: var(--sub); line-height: 1.5; }
   .eval-date { font-size: 10px; color: var(--sub); opacity: 0.8; margin-left: auto; }
 
+  /* 底部常驻：复制群号并跳转 QQ 报名 */
+  .qq-bar {
+    flex-shrink: 0;
+    padding: 8px 16px 0;
+    display: flex; align-items: center; gap: 10px;
+    background: var(--card); border-top: 1px solid var(--border);
+  }
+  .qq-bar-text {
+    font-size: 11px; color: var(--sub); flex: 1; min-width: 0;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .qq-bar-text b { color: var(--brand); font-weight: 700; }
+  .qq-bar-btn {
+    flex-shrink: 0;
+    font-size: 12px; font-weight: 700;
+    padding: 9px 14px; border-radius: 999px;
+    background: linear-gradient(90deg, #2ba3ff, #1479ff);
+    color: #fff; cursor: pointer;
+    border: none; white-space: nowrap;
+  }
+  .qq-bar-btn:active { opacity: 0.85; }
+  .qq-bar-btn.disabled { opacity: 0.45; cursor: not-allowed; }
+
   /* 底部操作栏 */
   .action-bar {
     flex-shrink: 0; padding: 10px 16px 16px;
     display: flex; gap: 10px;
-    background: var(--card); border-top: 1px solid var(--border);
+    background: var(--card);
   }
   .btn {
     flex: 1; text-align: center; font-size: 13px; font-weight: 700;
@@ -251,6 +297,7 @@
 <div class="toolbar">
   <button id="btnTheme">🌓 夜间模式</button>
   <button id="btnState">🔄 切换活动状态</button>
+  <button id="btnGroup">👥 切换有无群号</button>
   <span id="stateHint">状态：已结束（含签到/签退/评分）</span>
 </div>
 
@@ -263,22 +310,39 @@
   <div class="scroll-area" id="scroll">
     <!-- 横幅 -->
     <div class="hero">
-      <div class="hero-tags" id="heroTags"></div>
-      <div class="hero-title" id="heroTitle"></div>
-      <div class="hero-meta" id="heroMeta"></div>
+      <div class="hero-logo" id="heroLogo"></div>
+      <div class="hero-body">
+        <div class="hero-tags" id="heroTags"></div>
+        <div class="hero-title" id="heroTitle"></div>
+        <div class="hero-meta" id="heroMeta"></div>
+      </div>
     </div>
 
-    <!-- 活动信息 -->
+    <!-- 活动信息（actDetail 基础字段） -->
     <div class="card">
       <div class="card-title"><span class="dot"></span>活动信息</div>
+      <div class="info-row"><div class="info-label">活动 ID</div><div class="info-value" id="iId"></div></div>
       <div class="info-row"><div class="info-label">主办组织</div><div class="info-value" id="iGroup"></div></div>
       <div class="info-row"><div class="info-label">所属学校</div><div class="info-value" id="iSchool"></div></div>
+      <div class="info-row"><div class="info-label">活动类型</div><div class="info-value" id="iType"></div></div>
+      <div class="info-row"><div class="info-label">活动级别</div><div class="info-value" id="iLevel"></div></div>
       <div class="info-row"><div class="info-label">活动地点</div><div class="info-value" id="iAddr"></div></div>
       <div class="info-row"><div class="info-label">参与范围</div><div class="info-value" id="iScope"></div></div>
       <div class="info-row"><div class="info-label">活动时间</div><div class="info-value" id="iTime"></div></div>
       <div class="info-row"><div class="info-label">报名时间</div><div class="info-value" id="iSignupTime"></div></div>
       <div class="info-row"><div class="info-label">学时</div><div class="info-value" id="iPeriod"></div></div>
+      <div class="info-row"><div class="info-label">报名方式</div><div class="info-value" id="iSignUpType"></div></div>
       <div class="info-row"><div class="info-label">签到方式</div><div class="info-value" id="iSignWay"></div></div>
+    </div>
+
+    <!-- 参与方式（从简介提取：群号 / 个人 QQ / 手机 / 联系人 / 赋分） -->
+    <div class="card" id="contactCard">
+      <div class="card-title"><span class="dot"></span>参与方式</div>
+      <div class="info-row"><div class="info-label">活动群号</div><div class="info-value" id="cGroupNos"></div></div>
+      <div class="info-row"><div class="info-label">个人 QQ</div><div class="info-value" id="cQQs"></div></div>
+      <div class="info-row"><div class="info-label">手机号</div><div class="info-value" id="cPhones"></div></div>
+      <div class="info-row"><div class="info-label">联系人</div><div class="info-value" id="cNames"></div></div>
+      <div class="info-row"><div class="info-label">赋分说明</div><div class="info-value" id="cScore"></div></div>
     </div>
 
     <!-- 参与人数 -->
@@ -294,9 +358,15 @@
       <div class="tag-row" id="tagRow"></div>
     </div>
 
-    <!-- 我的参与记录 -->
+    <!-- 我的参与记录（用户态字段） -->
     <div class="card" id="myRecordCard">
       <div class="card-title"><span class="dot"></span>我的参与记录</div>
+      <div class="info-row"><div class="info-label">报名状态</div><div class="info-value" id="uCanJoin"></div></div>
+      <div class="info-row"><div class="info-label">我的身份</div><div class="info-value" id="uIdentity"></div></div>
+      <div class="info-row"><div class="info-label">可执行操作</div><div class="info-value" id="uButton"></div></div>
+      <div class="info-row"><div class="info-label">是否收藏</div><div class="info-value" id="uCollect"></div></div>
+      <div class="info-row"><div class="info-label">是否已读公告</div><div class="info-value" id="uBulletin"></div></div>
+      <div class="info-row"><div class="info-label">题库状态</div><div class="info-value" id="uTrivia"></div></div>
       <div class="info-row"><div class="info-label">签到时间</div><div class="info-value" id="mSignIn"></div></div>
       <div class="info-row"><div class="info-label">签退时间</div><div class="info-value" id="mSignBack"></div></div>
       <div class="info-row"><div class="info-label">活动评分</div><div class="info-value" id="mEval"></div></div>
@@ -308,6 +378,12 @@
       <div class="desc" id="desc"></div>
     </div>
 
+    <!-- 原始技术字段（折叠） -->
+    <details class="tech">
+      <summary>完整字段（原始 JSON）</summary>
+      <pre id="rawJson"></pre>
+    </details>
+
     <!-- 成员 / 评价 / 花絮 -->
     <div class="seg" id="seg">
       <button class="seg-btn active" data-tab="member">成员</button>
@@ -315,6 +391,12 @@
       <button class="seg-btn" data-tab="trivia">花絮</button>
     </div>
     <div class="list-area" id="listArea"></div>
+  </div>
+
+  <!-- 底部常驻：复制群号并跳转 QQ 报名 -->
+  <div class="qq-bar" id="qqBar">
+    <div class="qq-bar-text" id="qqBarText"></div>
+    <div class="qq-bar-btn" id="btnQq">复制活动群号并跳转 QQ 报名</div>
   </div>
 
   <!-- 底部操作 -->
@@ -325,34 +407,58 @@
 </div>
 
 <script>
-// ── 以真实字段（后端 actDetail / actMemberList / actEvalList / actTriviaList schema）为数据源 ──
+// ── 以真实字段为数据源 ──
+// actDetail schema（37 字段）+ 内容流从 description 提取的联系信息 extra
+// （groupNos / qqs / phones / contactNames / scoreText，见后端 content/feed/review.go）
 const DATA = {
   detail: {
+    // ── 基础字段 ──
     id: "88231",
+    gid: "90001",
     title: "“春耕计划”劳动教育实践活动",
     groupName: "校团委社会实践部",
     schoolName: "四川农业大学",
+    type: "1",
     typeName: "志愿服务",
+    level: "2",
     levelName: "校级",
-    addr: "雅安校区 · 学生活动中心报告厅",
-    description: "以劳动教育为核心，组织学生走进田间开展春耕体验。\n\n活动包含农具认识、土壤检测、育苗播种三个环节，完成全部环节可获得对应二课学时。请穿着便于劳动的服装与鞋子，活动当天提前 15 分钟到场签到。",
+    status: "1204",
     statusName: "已结束",
+    addr: "雅安校区 · 学生活动中心报告厅",
+    logo: "https://file.sicau.edu.cn/logo/activity-88231.png",
+    description: "以劳动教育为核心，组织学生走进田间开展春耕体验。\n\n活动包含农具认识、土壤检测、育苗播种三个环节，完成全部环节可获得对应二课学时。请穿着便于劳动的服装与鞋子，活动当天提前 15 分钟到场签到。\n\n报名请加入活动群：1011429430",
     startTime: "2026-12-10 09:00",
     endTime: "2026-12-10 12:00",
     signupStartTime: "2026-12-05 08:00",
     signupEndTime: "2026-12-08 23:59",
+    realPeriod: "2.0",
     activityMemberCounts: 46,
     allowUserCount: 60,
+    allowCollegeNames: ["信息工程学院", "农学院", "食品学院"],
+    allowClassNames: [],
+    allowClassIds: "",
+    allowCollegeIds: "",
     tagNames: ["劳动教育", "社会实践", "校级活动"],
-    signInTime: "2026-12-10 08:52",
-    signBackTime: "2026-12-10 12:05",
-    evaluationScore: 4.8,
+    signUpType: "线上报名",
     signWay: "扫码签到",
-    period: "2.0",
+    // ── 用户态字段（可空） ──
     collectFlag: "0",
     canJoin: "0",
-    allowCollegeNames: ["信息工程学院", "农学院", "食品学院"],
-    allowClassNames: []
+    currentUserButton: "signUp",
+    currentUserIdentity: "已报名",
+    bulletinReadFlag: "0",
+    triviaStatus: "0",
+    evaluationScore: 4.8,
+    signInTime: "2026-12-10 08:52",
+    signBackTime: "2026-12-10 12:05"
+  },
+  // ── 内容流从 description 提取的联系信息（后端 content/feed/contact.go） ──
+  contact: {
+    groupNos: ["1011429430"],
+    qqs: ["2233445566"],
+    phones: ["13800138000"],
+    contactNames: ["张老师"],
+    scoreText: "基础分0.5分；一等奖1.5分、二等奖1分"
   },
   members: [
     { uid: "202699999", realName: "测试同学", schoolName: "信息工程学院", userType: "学生" },
@@ -388,16 +494,29 @@ function fill(id, value) {
 function render() {
   const d = DATA.detail;
 
-  // 横幅
+  // 横幅（含 logo）
+  const logoEl = $("heroLogo");
+  // 远程 logo 可能加载失败：先给个文字占位，图片加载成功会自然盖住
+  logoEl.textContent = (d.title || "活").slice(0, 1);
+  if (d.logo) {
+    const img = document.createElement("img");
+    img.alt = "";
+    img.onerror = () => img.remove(); // 失败就露出下面的文字占位
+    img.src = d.logo;
+    logoEl.appendChild(img);
+  }
   $("heroTags").innerHTML = [d.typeName, d.levelName, d.statusName]
     .filter(Boolean)
     .map(x => `<span class="hero-tag">${x}</span>`).join("");
   $("heroTitle").textContent = d.title;
   $("heroMeta").textContent = `${d.startTime || ""} ~ ${d.endTime || ""}`;
 
-  // 信息
+  // 信息（actDetail 基础字段）
+  fill("iId", t(d.id));
   fill("iGroup", t(d.groupName));
   fill("iSchool", t(d.schoolName));
+  fill("iType", [d.type, d.typeName].filter(Boolean).join(" · ") || null);
+  fill("iLevel", [d.level, d.levelName].filter(Boolean).join(" · ") || null);
   fill("iAddr", t(d.addr));
   // 参与范围：优先班级（更具体），其次学院；都空则「不限」
   const scope = [
@@ -407,8 +526,18 @@ function render() {
   fill("iScope", scope || null);
   fill("iTime", [d.startTime, d.endTime].filter(Boolean).join(" ~ ") || null);
   fill("iSignupTime", [d.signupStartTime, d.signupEndTime].filter(Boolean).join(" ~ ") || null);
-  fill("iPeriod", d.period ? d.period + " 学时" : null);
+  fill("iPeriod", d.realPeriod ? d.realPeriod + " 学时" : null);
+  fill("iSignUpType", t(d.signUpType));
   fill("iSignWay", t(d.signWay));
+
+  // 参与方式（从 description 提取）
+  const c = DATA.contact || {};
+  const join = (arr) => (arr && arr.length) ? arr.join("、") : null;
+  fill("cGroupNos", join(c.groupNos));
+  fill("cQQs", join(c.qqs));
+  fill("cPhones", join(c.phones));
+  fill("cNames", join(c.contactNames));
+  fill("cScore", t(c.scoreText));
 
   // 参与情况
   const count = d.activityMemberCounts;
@@ -426,9 +555,15 @@ function render() {
   $("tagRow").innerHTML = (d.tagNames || [])
     .map(x => `<span class="chip tag">${x}</span>`).join("");
 
-  // 我的参与记录
-  const showRecord = ended || d.signInTime || d.signBackTime || d.evaluationScore != null;
-  $("myRecordCard").style.display = showRecord ? "flex" : "none";
+  // 我的参与记录（用户态字段）
+  $("myRecordCard").style.display = "flex";
+  // 这几个是上游码值：没有权威字典，不猜中文含义，原样展示并加注
+  fill("uCanJoin", d.canJoin != null && d.canJoin !== "" ? `${d.canJoin}（可报名=1）` : null);
+  fill("uIdentity", d.currentUserIdentity);
+  fill("uButton", t(d.currentUserButton));
+  fill("uCollect", d.collectFlag === "1" ? "已收藏" : "未收藏");
+  fill("uBulletin", d.bulletinReadFlag === "1" ? "已读" : "未读");
+  fill("uTrivia", t(d.triviaStatus));
   fill("mSignIn", t(d.signInTime));
   fill("mSignBack", t(d.signBackTime));
   fill("mEval", d.evaluationScore != null ? d.evaluationScore + " 分" : null);
@@ -436,8 +571,28 @@ function render() {
   // 简介
   $("desc").textContent = d.description || "暂无活动简介";
 
+  // 原始 JSON（折叠区）
+  $("rawJson").textContent = JSON.stringify({ detail: d, contact: c }, null, 2);
+
+  renderQqBar();
   renderList();
   renderActions();
+}
+
+function renderQqBar() {
+  const groups = (DATA.contact && DATA.contact.groupNos) || [];
+  const bar = $("qqBar");
+  // 没有群号：整条底栏不显示（按钮也不出现）
+  if (!groups.length) {
+    bar.style.display = "none";
+    return;
+  }
+  bar.style.display = "flex";
+  const text = $("qqBarText");
+  const btn = $("btnQq");
+  text.innerHTML = `活动群号 <b>${groups[0]}</b>${groups.length > 1 ? ` 等 ${groups.length} 个` : ""}`;
+  btn.textContent = "复制活动群号并跳转 QQ 报名";
+  btn.classList.remove("disabled");
 }
 
 function renderList() {
@@ -512,6 +667,20 @@ $("btnTheme").addEventListener("click", () => {
   document.body.classList.toggle("night");
 });
 
+// 演示：切换有无群号（真实数据里 86.4% 的活动有群号，其余 13.6% 没有）
+$("btnGroup").addEventListener("click", () => {
+  const c = DATA.contact;
+  if (c.groupNos && c.groupNos.length) {
+    c._savedGroupNos = c.groupNos;
+    c.groupNos = [];
+    $("stateHint").textContent = "状态：无群号（底栏隐藏）";
+  } else {
+    c.groupNos = c._savedGroupNos || ["1011429430"];
+    $("stateHint").textContent = "状态：有群号（底栏显示）";
+  }
+  render();
+});
+
 $("btnState").addEventListener("click", () => {
   ended = !ended;
   const d = DATA.detail;
@@ -536,6 +705,46 @@ $("btnCollect").addEventListener("click", () => {
   const d = DATA.detail;
   d.collectFlag = d.collectFlag === "1" ? "0" : "1";
   renderActions();
+});
+
+// 底部常驻：复制群号 → 跳转 QQ 加群
+// QQ 加群 scheme（社区通用形态，未在官方文档中检索到稳定说明，原型仅演示流程）
+$("btnQq").addEventListener("click", async () => {
+  const groups = (DATA.contact && DATA.contact.groupNos) || [];
+  if (!groups.length) return;
+  const groupNo = groups[0];
+
+  // 1) 复制群号到剪贴板
+  let copied = false;
+  try {
+    await navigator.clipboard.writeText(groupNo);
+    copied = true;
+  } catch (e) {
+    // 降级：用临时 textarea 选中复制
+    const ta = document.createElement("textarea");
+    ta.value = groupNo;
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    try { copied = document.execCommand("copy"); } catch (e2) {}
+    document.body.removeChild(ta);
+  }
+
+  // 2) 提示
+  const btn = $("btnQq");
+  const prev = btn.textContent;
+  btn.textContent = copied ? `已复制群号 ${groupNo}，正在跳转 QQ…` : `打开 QQ 群 ${groupNo}`;
+  setTimeout(() => { btn.textContent = prev; }, 2200);
+
+  // 3) 跳转 QQ 加群页面（桌面浏览器不会真的拉起 QQ，仅原型演示）
+  const scheme = `mqqapi://card/show_pslcard?src_type=internal&version=1&uin=${encodeURIComponent(groupNo)}&card_type=group&source=qrcode`;
+  // 用隐藏 iframe 尝试拉起，失败无副作用
+  const ifr = document.createElement("iframe");
+  ifr.style.display = "none";
+  ifr.src = scheme;
+  document.body.appendChild(ifr);
+  setTimeout(() => { try { document.body.removeChild(ifr); } catch (e) {} }, 1500);
 });
 
 render();
