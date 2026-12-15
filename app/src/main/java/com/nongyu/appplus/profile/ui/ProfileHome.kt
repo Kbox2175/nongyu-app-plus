@@ -74,6 +74,10 @@ fun ProfileHome(
     var showScoreSheet by rememberSaveable { mutableStateOf(false) }
     // 二课活动子窗体（从「我」页二课分卡片进入）
     var showSecondClassSheet by rememberSaveable { mutableStateOf(false) }
+    // 深链直达的二课活动 id（一次性请求，消费后清空）
+    var requestedSecondClassDetailId by remember { mutableStateOf<String?>(null) }
+    // 当前打开的二课活动详情 id（由二课子窗体上报，null = 停在列表）
+    var openSecondClassDetailId by remember { mutableStateOf<String?>(null) }
     // 成绩数据：由「我」页抓取后回传，与成绩子窗体共享同一份（不重复抓网络）
     var sharedScores by remember {
         mutableStateOf<com.nongyu.appplus.profile.model.ScoreSummary?>(null)
@@ -144,6 +148,14 @@ fun ProfileHome(
                 showMeSheet = true
                 showSecondClassSheet = true
             }
+            target.startsWith(AppPageId.PROFILE_SECOND_CLASS_DETAIL) -> {
+                // 深链直达某个二课活动详情（profile:second_class:detail:<actId>）
+                showMeSheet = true
+                showSecondClassSheet = true
+                val detailPage = com.nongyu.appplus.shell.model.PageCodec.parseBase(target)
+                    as? com.nongyu.appplus.shell.model.Page.ProfileSub.SecondClassDetail
+                requestedSecondClassDetailId = detailPage?.actId
+            }
             target == AppPageId.PROFILE_SCHOOL_SITE ||
                 target.startsWith("${AppPageId.PROFILE_SCHOOL_SITE}:") -> {
                 rootRevealProgress.snapTo(1f)
@@ -184,7 +196,12 @@ fun ProfileHome(
     val rootP = rootRevealProgress.value
     // 结构化推导当前个人页子页（不再拼字符串），浏览器页优先级最高：它是全屏子窗体
     val activeSubpage: com.nongyu.appplus.shell.model.Page.ProfileSub? = when {
-        showSecondClassSheet -> com.nongyu.appplus.shell.model.Page.ProfileSub.SecondClass
+        showSecondClassSheet -> {
+            // 正在看某个活动详情时报详情页（含 actId），否则报二课列表页
+            openSecondClassDetailId?.takeIf { it.isNotBlank() }
+                ?.let { com.nongyu.appplus.shell.model.Page.ProfileSub.SecondClassDetail(it) }
+                ?: com.nongyu.appplus.shell.model.Page.ProfileSub.SecondClass
+        }
         showScoreSheet -> com.nongyu.appplus.shell.model.Page.ProfileSub.Score
         showSchoolSiteSheet -> com.nongyu.appplus.shell.model.Page.ProfileSub.SchoolSite
         showSettingsSheet -> com.nongyu.appplus.shell.model.PageCodec.parse(settingsSubpage)
@@ -393,6 +410,9 @@ fun ProfileHome(
             isNight = isNight,
             uiScale = uiScale,
             onDismiss = { com.nongyu.appplus.shell.state.PageNavigator.goBack() },
+            requestedDetailActId = requestedSecondClassDetailId,
+            onRequestedDetailConsumed = { requestedSecondClassDetailId = null },
+            onDetailActIdChange = { openSecondClassDetailId = it },
         )
         // 管理台：由 admin 补丁包通过 AdminEntryPoint 注入；
         // 普通包里没有装配，这里渲染为空，dex 中也不存在任何 admin 代码。

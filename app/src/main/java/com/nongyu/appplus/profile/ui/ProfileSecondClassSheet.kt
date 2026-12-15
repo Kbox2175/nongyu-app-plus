@@ -52,6 +52,11 @@ import com.nongyu.appplus.secondclass.ui.SecondClassActivityQqBar
 
 /**
  * 二课子窗体：展示参加过的二课活动卡片、搜索与基础筛选，点击卡片进入二课详情子窗体。
+ *
+ * @param requestedDetailActId 深链直达某个活动详情时的 actId（null = 不直达）。
+ *   消费后通过 [onRequestedDetailConsumed] 清掉，避免返回列表后又自动弹回详情。
+ * @param onDetailActIdChange 当前打开的活动详情 actId（null = 停在列表）——
+ *   供上层写 SSOT 页面码与 `NongyuPage` 日志用。
  */
 @Composable
 fun ProfileSecondClassSheet(
@@ -59,6 +64,9 @@ fun ProfileSecondClassSheet(
     isNight: Boolean,
     uiScale: Float,
     onDismiss: () -> Unit,
+    requestedDetailActId: String? = null,
+    onRequestedDetailConsumed: () -> Unit = {},
+    onDetailActIdChange: (String?) -> Unit = {},
 ) {
     val context = LocalContext.current
     val repo = remember(context) { SecondClassActivityRepository.from(context) }
@@ -75,6 +83,20 @@ fun ProfileSecondClassSheet(
     var showFilterBar by remember { mutableStateOf(false) }
     var selectedType by remember { mutableStateOf<String?>(null) }
     var selectedItem by remember { mutableStateOf<SecondClassActivityItem?>(null) }
+
+    // 深链直达某个活动详情：用 actId 构造一个最小 item 顶替（详情页自己会按 id 拉全量数据）
+    LaunchedEffect(requestedDetailActId, visible) {
+        val id = requestedDetailActId?.takeIf { it.isNotBlank() } ?: return@LaunchedEffect
+        if (!visible) return@LaunchedEffect
+        selectedItem = activities.firstOrNull { it.id == id }
+            ?: SecondClassActivityItem(id = id, title = "活动详情")
+        onRequestedDetailConsumed()
+    }
+
+    // 上报当前打开的活动详情（供 SSOT 页面码与 NongyuPage 日志）
+    LaunchedEffect(selectedItem?.id) {
+        onDetailActIdChange(selectedItem?.id)
+    }
 
     LaunchedEffect(visible) {
         if (!visible) {
