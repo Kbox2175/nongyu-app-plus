@@ -26,6 +26,28 @@
 
 ## 构建与验证
 
+### 本地后端启动（强制，2026-12-16 维护者定）
+
+**本机联调/装机验证需要后端时，一律用后端仓库自带的官方脚本，不要自己拼 `go run` 或写临时启动脚本。**
+
+```powershell
+# 在后端仓库根目录（../nongyu-backend-plus）执行
+.\scripts\dev-start.ps1            # Windows（读 .env + 装配摘要 + 端点探测）
+.\scripts\dev-start.ps1 -Stop      # 停止
+.\scripts\dev-start.ps1 -ProbeOnly # 只探测
+```
+
+（macOS/Linux 用 `scripts/dev-start.sh`，Windows cmd 用 `scripts/dev-start.bat`）
+
+原因（实测踩过）：
+
+- `go run ./cmd/server` **不读 `.env`**，漏掉 `AUTH_KEY` 会让认证中间件不启用
+  （启动日志「认证中间件不启用」），App 的所有会话变 401、被打回登录页。
+- 官方脚本负责读 `.env`、打印「已设置/未设置」、给出装配摘要与端点探测。
+- 改了后端 `internal/school/secondclass/schema/*.json` 后必须**重启**服务
+  （schema 是 `go:embed` 进二进制的，运行中不会热加载）。
+- 不要新建 `dev-run.ps1` 之类的并行启动脚本。
+
 ```bash
 ./gradlew :app:assembleRelease        # 发布包（R8 + 资源收缩 + 不 debuggable）
 # 产物：app/build/outputs/apk/release/app-release.apk
