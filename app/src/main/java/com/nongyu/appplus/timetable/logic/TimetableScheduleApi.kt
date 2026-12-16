@@ -41,6 +41,18 @@ interface TimetableScheduleApi {
 }
 
 /**
+ * 跨模块调用的统一 `TimetableScheduleApi` 注册槽（供设置页考试同步、AI 助手等非 Shell 树组件直接调用）。
+ */
+object TimetableScheduleApiHolder {
+    var api: TimetableScheduleApi? = null
+        private set
+
+    internal fun bind(instance: TimetableScheduleApi) {
+        api = instance
+    }
+}
+
+/**
  * 日程时间换算与条目构造纯逻辑工具（无 Android/Compose 依赖）。
  */
 object ScheduleTimeHelper {

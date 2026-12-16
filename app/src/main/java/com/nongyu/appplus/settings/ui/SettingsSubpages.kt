@@ -81,6 +81,7 @@ import com.nongyu.appplus.shell.state.CurrentPageHolder
 import com.nongyu.appplus.shell.state.CurrentSchedulesHolder
 import com.nongyu.appplus.shell.state.SettingsPanelState
 import com.nongyu.appplus.timetable.data.CourseCache
+import com.nongyu.appplus.timetable.logic.TimetableScheduleApiHolder
 import com.nongyu.appplus.timetable.model.ScheduleEntry
 import com.nongyu.appplus.timetable.ui.TimetableWidgetHost
 import com.nongyu.appplus.timetable.ui.TimetableWidgetKind
@@ -320,9 +321,9 @@ fun SettingsSubpageBody(
                                         RoundedCornerShape(12.dp),
                                     )
                                     .clickable(enabled = mappedExams.isNotEmpty() && !isLoading) {
-                                        val count = CurrentSchedulesHolder.upsertAll(
+                                        val count = TimetableScheduleApiHolder.api?.upsertAll(
                                             mappedExams.map { it.entry },
-                                        )
+                                        ) ?: 0
                                         com.nongyu.appplus.design.showTextToast(
                                             context,
                                             if (count > 0) "已将 $count 门考试加入课程表" else "所有考试已在课程表中",
@@ -392,7 +393,7 @@ fun SettingsSubpageBody(
                                                     RoundedCornerShape(10.dp),
                                                 )
                                                 .clickable(enabled = !alreadyAdded) {
-                                                    CurrentSchedulesHolder.upsertAll(listOf(mapped.entry))
+                                                    TimetableScheduleApiHolder.api?.upsertAll(listOf(mapped.entry))
                                                     com.nongyu.appplus.design.showTextToast(
                                                         context,
                                                         "已加入：${mapped.exam.courseName}",

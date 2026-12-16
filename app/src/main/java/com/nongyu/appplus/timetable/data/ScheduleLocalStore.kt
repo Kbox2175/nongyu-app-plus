@@ -8,7 +8,7 @@ import kotlinx.serialization.json.Json
 /**
  * 自定义日程与已导入考试的本地持久化存储（SharedPreferences + JSON）。
  */
-class ScheduleLocalStore(context: Context) {
+internal class ScheduleLocalStore(context: Context) {
 
     private val prefs = context.applicationContext
         .getSharedPreferences("nongyu_schedule_store", Context.MODE_PRIVATE)

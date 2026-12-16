@@ -160,7 +160,7 @@ fun ScheduleDetailContent(
                     entry = entry,
                     uiScale = uiScale,
                     onRemove = {
-                        com.nongyu.appplus.shell.state.CurrentSchedulesHolder.removeById(entry.id)
+                        onDelete()
                         onClose()
                     },
                 )

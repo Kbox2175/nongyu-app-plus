@@ -317,7 +317,13 @@ fun MainShell() {
                         barMorph.isCollapsing = false
                     }
                     is ClickIntent.OpenAddSchedule ->
-                        scheduleForm.openAt(intent.day, intent.period, intent.week)
+                        scheduleForm.openAdd(
+                            com.nongyu.appplus.timetable.logic.ScheduleDraft(
+                                day = intent.day,
+                                week = intent.week,
+                                initialPeriod = intent.period,
+                            ),
+                        )
                     else -> Unit
                 }
             }
@@ -341,7 +347,15 @@ fun MainShell() {
             },
             onGearCenterChange = { settingsState.gearCenterPx = it },
             onUpdateSchedule = { updateOnce() },
-            onOpenFromToolbar = { week, day -> scheduleForm.openFromToolbar(week, day) },
+            onOpenFromToolbar = { week, day ->
+                scheduleForm.openAdd(
+                    com.nongyu.appplus.timetable.logic.ScheduleDraft(
+                        day = day,
+                        week = week,
+                        initialPeriod = 1,
+                    ),
+                )
+            },
             onToggleScheduleDetail = { id ->
                 detailCourse = null
                 detailProfileField = null
@@ -508,7 +522,15 @@ fun MainShell() {
                 rulerState = rulerState,
                 uiScale = uiScale,
                 onDragStateChange = { rulerState.dragging = it },
-                onPickPeriod = { day, period, week -> scheduleForm.openAt(day, period, week) },
+                onPickPeriod = { day, period, week ->
+                    scheduleForm.openAdd(
+                        com.nongyu.appplus.timetable.logic.ScheduleDraft(
+                            day = day,
+                            week = week,
+                            initialPeriod = period,
+                        ),
+                    )
+                },
                 modifier = Modifier.align(Alignment.TopStart),
             )
         }

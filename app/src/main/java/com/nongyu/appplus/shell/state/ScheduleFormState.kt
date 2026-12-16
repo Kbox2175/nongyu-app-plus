@@ -11,32 +11,16 @@ import androidx.compose.ui.platform.LocalContext
 import com.nongyu.appplus.timetable.data.ScheduleLocalStore
 import com.nongyu.appplus.timetable.logic.ScheduleDraft
 import com.nongyu.appplus.timetable.logic.TimetableScheduleApi
+import com.nongyu.appplus.timetable.logic.TimetableScheduleApiHolder
 import com.nongyu.appplus.timetable.model.ScheduleEntry
 
-/** 当前会话内用户创建的真实自定义日程快照（供设置子页读取，避免使用 mock 数据）。 */
+/** 当前会话内用户创建的真实自定义日程只读快照（供设置子页读取展示，写入统一走 [TimetableScheduleApiHolder]）。 */
 object CurrentSchedulesHolder {
     var schedules: List<ScheduleEntry> by mutableStateOf(emptyList())
         private set
 
-    private var upsertHandler: ((List<ScheduleEntry>) -> Int)? = null
-    private var removeHandler: ((String) -> Unit)? = null
-
     internal fun sync(items: List<ScheduleEntry>) {
         schedules = items.toList()
-    }
-
-    internal fun bindUpsertHandler(handler: (List<ScheduleEntry>) -> Int) {
-        upsertHandler = handler
-    }
-
-    internal fun bindRemoveHandler(handler: (String) -> Unit) {
-        removeHandler = handler
-    }
-
-    fun upsertAll(entries: List<ScheduleEntry>): Int = upsertHandler?.invoke(entries) ?: 0
-
-    fun removeById(id: String) {
-        removeHandler?.invoke(id)
     }
 }
 
@@ -51,33 +35,27 @@ object CurrentSchedulesHolder {
  * - [addedSchedules] 点空白格添加的日程（#18 第 6 项）。本期内存态、不持久化。
  * - [dragDp] 表单横杠下拉累计位移（dp，正 = 向下），松手超阈值即关表单。
  */
-class ScheduleFormState(private val localStore: ScheduleLocalStore? = null) : TimetableScheduleApi {
-    val addedSchedules = mutableStateListOf<ScheduleEntry>().apply {
+class ScheduleFormState internal constructor(private val localStore: ScheduleLocalStore? = null) : TimetableScheduleApi {
+    private val _addedSchedules = mutableStateListOf<ScheduleEntry>().apply {
         localStore?.load()?.let { addAll(it) }
     }
+    val addedSchedules: List<ScheduleEntry> get() = _addedSchedules
 
     init {
-        CurrentSchedulesHolder.sync(addedSchedules)
+        CurrentSchedulesHolder.sync(_addedSchedules)
     }
 
     var dragDp by mutableFloatStateOf(0f)
+        private set
 
     var detailId by mutableStateOf<String?>(null)
+        private set
 
     var adding by mutableStateOf<ScheduleDraft?>(null)
+        private set
 
     override fun openAdd(draft: ScheduleDraft) {
         adding = draft
-    }
-
-    /** 工具条入口：预填今天、第 1 节。 */
-    fun openFromToolbar(week: Int, day: Int) {
-        openAdd(ScheduleDraft(day = day, week = week, initialPeriod = 1))
-    }
-
-    /** 空白格 / 时间条入口：用被点的那格。 */
-    fun openAt(day: Int, period: Int, week: Int) {
-        openAdd(ScheduleDraft(day = day, week = week, initialPeriod = period))
     }
 
     /** 点日程卡：只有开/关两态，点同一条即关（toggle）。 */
@@ -94,34 +72,34 @@ class ScheduleFormState(private val localStore: ScheduleLocalStore? = null) : Ti
      */
     override fun save(entry: ScheduleEntry) {
         adding = null
-        addedSchedules.add(entry)
-        localStore?.save(addedSchedules)
-        CurrentSchedulesHolder.sync(addedSchedules)
+        _addedSchedules.add(entry)
+        localStore?.save(_addedSchedules)
+        CurrentSchedulesHolder.sync(_addedSchedules)
     }
 
     /** 取消表单（点取消 / 点表单外）。 */
-    fun cancelAdd() {
+    internal fun cancelAdd() {
         adding = null
     }
 
     /** 表单横杠下拉：跟手记录位移。 */
-    fun onAddDrag(deltaDp: Float) {
+    internal fun onAddDrag(deltaDp: Float) {
         dragDp += deltaDp
     }
 
     /** 表单横杠松手：超过阈值（72 * uiScale）就关表单，并清零位移。 */
-    fun onAddDragEnd(threshold: Float) {
+    internal fun onAddDragEnd(threshold: Float) {
         if (dragDp > threshold) adding = null
         dragDp = 0f
     }
 
     /** 明细卡行内编辑即时落库：替换列表里同 id 那条；detailId 不变，卡片不闪。 */
     override fun updateEntry(updated: ScheduleEntry) {
-        val idx = addedSchedules.indexOfFirst { it.id == updated.id }
+        val idx = _addedSchedules.indexOfFirst { it.id == updated.id }
         if (idx >= 0) {
-            addedSchedules[idx] = updated
-            localStore?.save(addedSchedules)
-            CurrentSchedulesHolder.sync(addedSchedules)
+            _addedSchedules[idx] = updated
+            localStore?.save(_addedSchedules)
+            CurrentSchedulesHolder.sync(_addedSchedules)
         }
     }
 
@@ -129,36 +107,36 @@ class ScheduleFormState(private val localStore: ScheduleLocalStore? = null) : Ti
     override fun upsertAll(entries: List<ScheduleEntry>): Int {
         var changed = 0
         for (entry in entries) {
-            val idx = addedSchedules.indexOfFirst { it.id == entry.id }
+            val idx = _addedSchedules.indexOfFirst { it.id == entry.id }
             if (idx >= 0) {
-                if (addedSchedules[idx] != entry) {
-                    addedSchedules[idx] = entry
+                if (_addedSchedules[idx] != entry) {
+                    _addedSchedules[idx] = entry
                     changed++
                 }
             } else {
-                addedSchedules.add(entry)
+                _addedSchedules.add(entry)
                 changed++
             }
         }
         if (changed > 0) {
-            localStore?.save(addedSchedules)
-            CurrentSchedulesHolder.sync(addedSchedules)
+            localStore?.save(_addedSchedules)
+            CurrentSchedulesHolder.sync(_addedSchedules)
         }
         return changed
     }
 
     /** 按 id 删除日程（如移除已导入的考试）。 */
     override fun removeById(id: String) {
-        val removed = addedSchedules.removeAll { it.id == id }
+        val removed = _addedSchedules.removeAll { it.id == id }
         if (removed) {
             if (detailId == id) detailId = null
-            localStore?.save(addedSchedules)
-            CurrentSchedulesHolder.sync(addedSchedules)
+            localStore?.save(_addedSchedules)
+            CurrentSchedulesHolder.sync(_addedSchedules)
         }
     }
 
     /** 关闭明细卡。 */
-    fun closeDetail() {
+    internal fun closeDetail() {
         detailId = null
     }
 }
@@ -170,8 +148,7 @@ fun rememberScheduleFormState(): ScheduleFormState {
     return remember {
         val store = ScheduleLocalStore(context)
         ScheduleFormState(localStore = store).also { state ->
-            CurrentSchedulesHolder.bindUpsertHandler(state::upsertAll)
-            CurrentSchedulesHolder.bindRemoveHandler(state::removeById)
+            TimetableScheduleApiHolder.bind(state)
         }
     }
 }
