@@ -35,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
@@ -176,21 +177,26 @@ fun SecondClassActivityListSheet(
                     }
                 }
 
+                val filterSelected = showFilterBar || selectedType != null
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(14.dp))
                         .background(
-                            if (showFilterBar || selectedType != null) colors.brand.colorBrand else panelBg,
+                            if (filterSelected) colors.brand.colorBrandMuted else panelBg,
                         )
-                        .border(1.dp, panelBorder, RoundedCornerShape(14.dp))
+                        .border(
+                            1.dp,
+                            if (filterSelected) colors.brand.colorBrand.copy(alpha = 0.48f) else panelBorder,
+                            RoundedCornerShape(14.dp),
+                        )
                         .clickable { showFilterBar = !showFilterBar }
                         .padding(horizontal = 12.dp, vertical = 9.dp),
                 ) {
                     Text(
                         text = selectedType ?: "筛选",
-                        color = if (showFilterBar || selectedType != null) Color.White else titleColor,
+                        color = if (filterSelected) colors.brand.colorBrand else titleColor,
                         fontSize = (12f * uiScale).sp,
-                        fontWeight = FontWeight.Medium,
+                        fontWeight = if (filterSelected) FontWeight.Bold else FontWeight.Medium,
                     )
                 }
             }
@@ -659,13 +665,19 @@ private fun ActivityDetailTabRow(
             ActivityDetailTab.Trivia to "花絮",
         ).forEach { (t, label) ->
             val active = t == selected
+            val brandColor = NongyuTheme.colors.brand.colorBrand
             Box(
                 modifier = Modifier
                     .weight(1f)
                     .clip(RoundedCornerShape(999.dp))
                     .then(
-                        if (active) Modifier.background(NongyuTheme.colors.brand.colorBrand)
-                        else Modifier
+                        if (active) {
+                            Modifier
+                                .background(NongyuTheme.colors.brand.colorBrandMuted)
+                                .border(1.dp, brandColor.copy(alpha = 0.38f), RoundedCornerShape(999.dp))
+                        } else {
+                            Modifier
+                        },
                     )
                     .clickable { onSelect(t) }
                     .padding(vertical = 7.dp),
@@ -673,7 +685,7 @@ private fun ActivityDetailTabRow(
             ) {
                 Text(
                     text = label,
-                    color = if (active) Color.White else subColor,
+                    color = if (active) brandColor else subColor,
                     fontSize = (12f * uiScale).sp,
                     fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
                 )
@@ -710,12 +722,12 @@ private fun ActivityMemberList(
                 modifier = Modifier
                     .size(32.dp)
                     .clip(CircleShape)
-                    .background(NongyuTheme.colors.brand.colorBrand),
+                    .background(NongyuTheme.colors.brand.colorBrandMuted),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = (m.realName ?: "?").take(1),
-                    color = Color.White,
+                    color = NongyuTheme.colors.brand.colorBrand,
                     fontSize = (12f * uiScale).sp,
                     fontWeight = FontWeight.Bold,
                 )
@@ -838,9 +850,16 @@ private fun SecondClassDetailCard(
                 Box(
                     modifier = Modifier
                         .width(3.dp)
-                        .height(12.dp)
+                        .height(13.dp)
                         .clip(RoundedCornerShape(2.dp))
-                        .background(NongyuTheme.colors.brand.colorBrand),
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    NongyuTheme.colors.brand.colorBrand,
+                                    NongyuTheme.colors.brand.colorBrandFresh,
+                                ),
+                            ),
+                        ),
                 )
                 Text(title, color = titleColor, fontSize = (14f * uiScale).sp, fontWeight = FontWeight.Bold)
             }
@@ -876,7 +895,7 @@ private fun copyToClipboard(context: Context, label: String, text: String) {
     Toast.makeText(context, "已复制活动简介", Toast.LENGTH_SHORT).show()
 }
 
-/** 详情页顶部横幅（右侧白色按钮：添加到课表日程）。 */
+/** 详情页顶部横幅（右侧放大白色按钮：添加到课表日程）。 */
 @Composable
 private fun SecondClassDetailHero(
     detail: SecondClassActivityDetail?,
@@ -886,14 +905,40 @@ private fun SecondClassDetailHero(
     brandColor: Color,
     onAddSchedule: () -> Unit,
 ) {
+    val colors = NongyuTheme.colors
+    val heroBg = if (isNight) {
+        Brush.linearGradient(
+            listOf(
+                Color(0xFF173126),
+                Color(0xFF1D3B2D),
+                Color(0xFF24452E),
+            ),
+        )
+    } else {
+        Brush.linearGradient(
+            listOf(
+                colors.brand.colorBrandMuted,
+                Color(0xFFEAF6EF),
+                colors.brand.colorBrandFresh.copy(alpha = 0.24f),
+            ),
+        )
+    }
+    val heroBorder = if (isNight) Color(0xFF2E5442) else brandColor.copy(alpha = 0.20f)
+    val heroTitleColor = if (isNight) Color(0xFFF0F5F2) else colors.surface.colorText
+    val heroSubColor = if (isNight) Color(0xFFB5C7BE) else colors.surface.colorTextSecondary
+    val tagBg = if (isNight) Color(0x28FFFFFF) else Color.White.copy(alpha = 0.82f)
+    val tagBorder = if (isNight) Color(0x38FFFFFF) else brandColor.copy(alpha = 0.22f)
+    val tagTextColor = if (isNight) Color(0xFFD4E9DF) else brandColor
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
-            .background(brandColor)
-            .padding(16.dp),
+            .background(heroBg)
+            .border(1.dp, heroBorder, RoundedCornerShape(18.dp))
+            .padding(horizontal = 16.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Column(
             modifier = Modifier.weight(1f),
@@ -907,12 +952,13 @@ private fun SecondClassDetailHero(
                 ).filter { it.isNotBlank() }.forEach { tag ->
                     Text(
                         text = tag,
-                        color = Color.White,
+                        color = tagTextColor,
                         fontSize = (10f * uiScale).sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier
                             .clip(RoundedCornerShape(999.dp))
-                            .background(Color(0x38FFFFFF))
+                            .background(tagBg)
+                            .border(1.dp, tagBorder, RoundedCornerShape(999.dp))
                             .padding(horizontal = 8.dp, vertical = 3.dp),
                     )
                 }
@@ -921,7 +967,7 @@ private fun SecondClassDetailHero(
             (detail?.title ?: item.title).takeIf { it.isNotBlank() }?.let { titleText ->
                 Text(
                     text = titleText,
-                    color = Color.White,
+                    color = heroTitleColor,
                     fontSize = (17f * uiScale).sp,
                     fontWeight = FontWeight.ExtraBold,
                 )
@@ -931,24 +977,25 @@ private fun SecondClassDetailHero(
                 detail?.endTime ?: item.endTime,
             ).joinToString(" ~ ")
             if (timeRange.isNotBlank()) {
-                Text(timeRange, color = Color(0xEBFFFFFF), fontSize = (11f * uiScale).sp)
+                Text(timeRange, color = heroSubColor, fontSize = (11f * uiScale).sp)
             }
         }
 
-        // 右侧白色按钮：报名时间添加到课表日程（整块横幅的右侧，上下居中）
+        // 右侧白色按钮（放大至 50dp）：报名时间添加到课表日程
         Box(
             modifier = Modifier
-                .clip(RoundedCornerShape(12.dp))
-                .background(Color.White)
-                .clickable(onClick = onAddSchedule)
-                .padding(8.dp),
+                .size(50.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(Color.White.copy(alpha = 0.96f))
+                .border(1.dp, brandColor.copy(alpha = 0.22f), RoundedCornerShape(14.dp))
+                .clickable(onClick = onAddSchedule),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 painter = painterResource(R.drawable.ic_secondclass_schedule),
                 contentDescription = "添加到日程",
                 tint = brandColor,
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(26.dp),
             )
         }
     }
@@ -965,17 +1012,22 @@ private fun FilterChipPill(
     uiScale: Float,
     onClick: () -> Unit,
 ) {
+    val colors = NongyuTheme.colors
     Box(
         modifier = Modifier
             .clip(CircleShape)
-            .background(if (selected) brandColor else panelBg)
-            .border(1.dp, panelBorder, CircleShape)
+            .background(if (selected) colors.brand.colorBrandMuted else panelBg)
+            .border(
+                1.dp,
+                if (selected) brandColor.copy(alpha = 0.50f) else panelBorder,
+                CircleShape,
+            )
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 6.dp),
     ) {
         Text(
             text = label,
-            color = if (selected) Color.White else titleColor,
+            color = if (selected) brandColor else titleColor,
             fontSize = (11f * uiScale).sp,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
         )
