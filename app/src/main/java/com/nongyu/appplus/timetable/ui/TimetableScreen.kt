@@ -3,8 +3,11 @@ package com.nongyu.appplus.timetable.ui
 import com.nongyu.appplus.design.uiScaleFor
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
@@ -13,6 +16,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -28,15 +32,19 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,12 +55,15 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nongyu.appplus.R
 import com.nongyu.appplus.design.NongyuTheme
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 import com.nongyu.appplus.timetable.model.coursesInWeek
 import com.nongyu.appplus.timetable.model.mergeAdjacent
@@ -94,6 +105,9 @@ fun TimetableScreen(
     modifier: Modifier = Modifier,
     /** 已删除的课程 id 集合：贯穿切周链路过滤，避免切周后「复活」。 */
     deletedIds: Set<String> = emptySet(),
+    /** 底栏是否处于变形态（详情卡/日程卡/添加日程）；为 true 时非卡片空白区点击直接退出变形态。 */
+    isBarMorphed: Boolean = false,
+    onDismissMorphedBar: () -> Unit = {},
     onCourseClick: (CourseEntry) -> Unit = {},
     /** 用户新增的日程（状态提升到 Shell，本页只渲染）。 */
     schedules: List<ScheduleEntry> = emptyList(),
@@ -113,6 +127,8 @@ fun TimetableScreen(
     onRulerFocusChange: (Float?) -> Unit = {},
     /** 上报节次行真实屏幕范围（top, height），供时间条对齐。 */
     onPeriodColumnBounds: (topPx: Float, heightPx: Float) -> Unit = { _, _ -> },
+    /** 上报课表全天纵向滚动偏移（px），供左侧时间尺同步滚动。 */
+    onGridScrollOffsetChange: (Float) -> Unit = {},
     /** 点左上角周次表头：打开日历快速跳周/跳天。 */
     onWeekHeaderClick: () -> Unit = {},
     /**
@@ -142,6 +158,17 @@ fun TimetableScreen(
         modifier = modifier
             .fillMaxSize()
             .background(colors.surface.colorBackground)
+            .then(
+                if (isBarMorphed) {
+                    Modifier.clickable(
+                        interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                        indication = null,
+                        onClick = onDismissMorphedBar,
+                    )
+                } else {
+                    Modifier
+                },
+            )
             // 量出本页 Box 在整窗里的纵向偏移。
             // TimetableGrid 上报整窗坐标，而本页流水换算要除以 constraints.maxHeight
             // （相对本页），两者必须同一基准，否则全局 systemBars 避让会让流水线偏一个状态栏高。
@@ -206,27 +233,26 @@ fun TimetableScreen(
         var periodTopPx by remember { mutableFloatStateOf(0f) }
         var periodHeightPx by remember { mutableFloatStateOf(0f) }
 
+        val topExtPx = with(density) {
+            ((TimetableGeometry.PERIOD_START_MINUTE / 60f) * TimetableGeometry.EXTENSION_DP_PER_HOUR)
+                .dp.roundToPx()
+        }
+        val gridScrollState = rememberScrollState(initial = topExtPx)
+        LaunchedEffect(gridScrollState) {
+            androidx.compose.runtime.snapshotFlow { gridScrollState.value.toFloat() }
+                .collect { onGridScrollOffsetChange(it) }
+        }
+
         val screenHeightPx = constraints.maxHeight.toFloat()
 
-        // 流水水面高度：**占整屏比例**（WaterLine 的 surfacePercent 就是这个口径）。
-        //
-        // 这里踩过两个叠在一起的坑，都必须同时避开：
-        // 1. 用过 TimetableAxis（真实分钟等分）—— 但课表是 10 节等高行 + 固定 dp 缝，
-        //    45 分钟一节课与 150 分钟午休的密度差一个数量级，按分钟等分必然错位。
-        //    正解是 TimetableGeometry 的分段线性映射。
-        // 2. 算出的比例是「在节次行内」的 0..1，而 surfacePercent 要的是「在整屏内」的 0..1。
-        //    直接把前者当后者用，水面会整体上移一大截（实测 9:20 落在第 1 节上方）。
-        //    必须换算：屏幕坐标 = 节次行顶边 + 行内比例 × 节次行高度，再除以屏高。
-        val waterFraction = remember(nowMinute, periodTopPx, periodHeightPx, screenHeightPx) {
+        val waterFraction = remember(nowMinute, periodTopPx, periodHeightPx, screenHeightPx, gridScrollState.value) {
             if (periodHeightPx <= 1f || screenHeightPx <= 1f) {
-                // 首帧尚未测量出来：先给 0，等测量完成后自动重算
                 0f
             } else {
-                val geo = TimetableGeometry.build(
-                    totalHeightDp = with(density) { periodHeightPx.toDp() }.value,
-                )
-                val withinRow = geo.fractionAtTime(nowMinute)
-                val screenY = periodTopPx + withinRow * periodHeightPx
+                val periodHeightDp = with(density) { periodHeightPx.toDp() }.value
+                val fullGeo = TimetableGeometry.buildFullDay(periodBlockHeightDp = periodHeightDp)
+                val waterYInFullDayPx = with(density) { fullGeo.yDpAtTime(nowMinute).dp.toPx() }
+                val screenY = periodTopPx + (waterYInFullDayPx - gridScrollState.value.toFloat())
                 (screenY / screenHeightPx).coerceIn(0f, 1f)
             }
         }
@@ -428,7 +454,9 @@ fun TimetableScreen(
                     courses = weekCourses,
                     // 按天模式只渲染那一天；-1 表示按周（七天全显）
                     onlyDay = if (dayMode) currentDay else null,
-                    // 滑动动画的目标状态（周, 天）：变化时只滑课程区
+                    scrollState = gridScrollState,
+                    isBarMorphed = isBarMorphed,
+                    onDismissMorphedBar = onDismissMorphedBar,
                     pageKey = currentWeek to (if (dayMode) currentDay else -1),
                     schedules = weekSchedules,
                     onCourseClick = onCourseClick,
@@ -560,19 +588,27 @@ fun TimetableScreen(
             TimetableToolbar(
                 uiScale = uiScale,
                 dayMode = dayMode,
-                onSettings = onSettings,
-                onUpdateSchedule = onUpdateSchedule,
+                onSettings = if (isBarMorphed) onDismissMorphedBar else onSettings,
+                onUpdateSchedule = if (isBarMorphed) onDismissMorphedBar else onUpdateSchedule,
                 gearRotation = gearRotation,
                 gearTakenOver = gearTakenOver,
                 onGearCenterChange = onGearCenterChange,
                 onToggleDayWeek = {
-                    val next = !dayMode
-                    dayMode = next
-                    onExternalDayModeChange?.invoke(next)
+                    if (isBarMorphed) {
+                        onDismissMorphedBar()
+                    } else {
+                        val next = !dayMode
+                        dayMode = next
+                        onExternalDayModeChange?.invoke(next)
+                    }
                 },
                 onAddSchedule = {
-                    // 不带格子位置：由 Shell 弹「添加日程」表单（默认当前周的今天第 1 节）
-                    onAddScheduleFromToolbar(currentWeek, today.dayOfWeek.value - 1)
+                    if (isBarMorphed) {
+                        onDismissMorphedBar()
+                    } else {
+                        // 不带格子位置：由 Shell 弹「添加日程」表单（默认当前周的今天第 1 节）
+                        onAddScheduleFromToolbar(currentWeek, today.dayOfWeek.value - 1)
+                    }
                 },
                 modifier = Modifier
                     .align(Alignment.TopCenter)
@@ -606,6 +642,48 @@ fun TimetableScreen(
                             currentWeek = thisWeek
                             currentDay = today.dayOfWeek.value - 1
                         },
+                    )
+                }
+            }
+
+            // ---- 上下移动课表后：底部中间「回到课表」矢量按钮（点开详情/日程等底栏变形态时隐藏）----
+            val coroutineScope = rememberCoroutineScope()
+            val recenterThresholdPx = with(density) { (12f * uiScale).dp.roundToPx() }
+            val isScrolledAway by remember(topExtPx, recenterThresholdPx) {
+                derivedStateOf { kotlin.math.abs(gridScrollState.value - topExtPx) > recenterThresholdPx }
+            }
+            val showRecenterFab = isScrolledAway && !isBarMorphed && !isExamSetupPromptWeek
+            val navBottomDp = with(density) { (navOccupiedPx ?: 0f).toDp() }
+            AnimatedVisibility(
+                visible = showRecenterFab,
+                enter = fadeIn(tween(180)) + scaleIn(initialScale = 0.85f, animationSpec = tween(180)),
+                exit = fadeOut(tween(140)) + scaleOut(targetScale = 0.85f, animationSpec = tween(140)),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = (navBottomDp - s(uiScale, 36.dp)).coerceAtLeast(s(uiScale, 8.dp))),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(s(uiScale, 40.dp))
+                        .clip(CircleShape)
+                        .background(NongyuTheme.colors.surface.colorBackground.copy(alpha = 0.96f))
+                        .border(
+                            width = 1.dp,
+                            color = NongyuTheme.colors.surface.colorOutline.copy(alpha = 0.45f),
+                            shape = CircleShape,
+                        )
+                        .clickable {
+                            coroutineScope.launch {
+                                gridScrollState.animateScrollTo(topExtPx)
+                            }
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_timetable_recenter),
+                        contentDescription = "回到课表",
+                        tint = NongyuTheme.colors.brand.colorBrand,
+                        modifier = Modifier.size(s(uiScale, 20.dp)),
                     )
                 }
             }

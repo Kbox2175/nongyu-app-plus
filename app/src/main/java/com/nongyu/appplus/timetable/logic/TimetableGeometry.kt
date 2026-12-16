@@ -135,4 +135,93 @@ object TimetableGeometry {
             return PERIOD_COUNT
         }
     }
+
+    const val EXTENSION_DP_PER_HOUR: Float = 32f
+    const val PERIOD_START_MINUTE: Int = 8 * 60 + 10   // 08:10 = 490
+    const val PERIOD_END_MINUTE: Int = 21 * 60 + 10    // 21:10 = 1270
+    const val FULL_DAY_MINUTES: Int = 24 * 60          // 24:00 = 1440
+
+    /**
+     * 全天 00:00–24:00 的纵向 dp 映射：
+     * - `[00:00, 08:10]` 与 `[21:10, 24:00]` 按固定 [extensionDpPerHour] 展开；
+     * - `[08:10, 21:10]` 复用 [Mapper] 的 10 节分段线性映射，保持课表核心区观感完全不变。
+     */
+    class FullDayMapper internal constructor(
+        val topExtensionDp: Float,
+        val periodBlockHeightDp: Float,
+        val bottomExtensionDp: Float,
+        private val periodMapper: Mapper,
+    ) {
+        val totalHeightDp: Float = topExtensionDp + periodBlockHeightDp + bottomExtensionDp
+
+        fun yDpAtMinute(minute: Int): Float {
+            val m = minute.coerceIn(0, FULL_DAY_MINUTES)
+            return when {
+                m <= PERIOD_START_MINUTE ->
+                    (m.toFloat() / PERIOD_START_MINUTE.toFloat()) * topExtensionDp
+                m <= PERIOD_END_MINUTE -> {
+                    val time = LocalTime.of(m / 60, m % 60)
+                    topExtensionDp + periodMapper.fractionAtTime(time) * periodBlockHeightDp
+                }
+                else -> {
+                    val tailSpan = (FULL_DAY_MINUTES - PERIOD_END_MINUTE).toFloat()
+                    topExtensionDp + periodBlockHeightDp +
+                        ((m - PERIOD_END_MINUTE).toFloat() / tailSpan) * bottomExtensionDp
+                }
+            }
+        }
+
+        fun yDpAtTime(time: LocalTime): Float = yDpAtMinute(time.hour * 60 + time.minute)
+
+        fun timeAtYDp(yDp: Float): LocalTime {
+            val y = yDp.coerceIn(0f, totalHeightDp)
+            return when {
+                y <= topExtensionDp -> {
+                    val t = if (topExtensionDp > 0f) (y / topExtensionDp).coerceIn(0f, 1f) else 0f
+                    val minutes = (PERIOD_START_MINUTE * t).toInt().coerceIn(0, PERIOD_START_MINUTE)
+                    LocalTime.of(minutes / 60, minutes % 60)
+                }
+                y <= topExtensionDp + periodBlockHeightDp -> {
+                    val frac = if (periodBlockHeightDp > 0f) {
+                        ((y - topExtensionDp) / periodBlockHeightDp).coerceIn(0f, 1f)
+                    } else {
+                        0f
+                    }
+                    periodMapper.timeAtFraction(frac)
+                }
+                else -> {
+                    val t = if (bottomExtensionDp > 0f) {
+                        ((y - topExtensionDp - periodBlockHeightDp) / bottomExtensionDp).coerceIn(0f, 1f)
+                    } else {
+                        1f
+                    }
+                    val tailSpan = FULL_DAY_MINUTES - PERIOD_END_MINUTE
+                    val minutes = (PERIOD_END_MINUTE + (tailSpan * t).toInt())
+                        .coerceIn(PERIOD_END_MINUTE, FULL_DAY_MINUTES - 1)
+                    LocalTime.of(minutes / 60, minutes % 60)
+                }
+            }
+        }
+
+        fun periodAtYDp(yDp: Float): Int {
+            if (periodBlockHeightDp <= 0f) return 1
+            val frac = ((yDp - topExtensionDp) / periodBlockHeightDp).coerceIn(0f, 1f)
+            return periodMapper.periodAtFraction(frac)
+        }
+    }
+
+    fun buildFullDay(
+        periodBlockHeightDp: Float,
+        extensionDpPerHour: Float = EXTENSION_DP_PER_HOUR,
+    ): FullDayMapper {
+        val topExtensionDp = (PERIOD_START_MINUTE / 60f) * extensionDpPerHour
+        val bottomExtensionDp = ((FULL_DAY_MINUTES - PERIOD_END_MINUTE) / 60f) * extensionDpPerHour
+        val periodMapper = build(periodBlockHeightDp)
+        return FullDayMapper(
+            topExtensionDp = topExtensionDp,
+            periodBlockHeightDp = periodBlockHeightDp,
+            bottomExtensionDp = bottomExtensionDp,
+            periodMapper = periodMapper,
+        )
+    }
 }

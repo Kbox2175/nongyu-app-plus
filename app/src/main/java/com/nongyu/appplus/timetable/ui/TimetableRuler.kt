@@ -22,11 +22,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -95,18 +97,20 @@ fun TimetableRuler(
     onDragStateChange: (Boolean) -> Unit = {},
     /** 手指位置比例上报（供外层在置顶层画时间文字）。null = 松手了。 */
     onFocusFractionChange: (Float?) -> Unit = {},
+    /** 课表全天纵向滚动偏移（px），用于让刻度尺随课表上下滚动同步。 */
+    scrollOffsetPxProvider: () -> Float = { 0f },
 ) {
     val colors = NongyuTheme.colors
+    val density = LocalDensity.current
     var focusFraction by remember { mutableStateOf<Float?>(null) }
 
     BoxWithConstraints(modifier = modifier) {
         val fullHeight = maxHeight
         // 提前取出来：嵌套 Box 作用域里 maxWidth 的隐式接收者会冲突
         val fullWidth = maxWidth
-        // 课表几何映射：按本控件真实高度构建，于是「比例」与右侧课程行严格对齐。
-        // 只在换算（时间文字、松手节次）时用；刻度画法仍是等距的，不受影响。
-        val geometry = remember(fullHeight) {
-            TimetableGeometry.build(totalHeightDp = fullHeight.value)
+        // 课表几何映射：按本控件真实高度构建全天映射，于是「比例」与右侧滚动后的课程行严格对齐。
+        val fullGeo = remember(fullHeight) {
+            TimetableGeometry.buildFullDay(periodBlockHeightDp = fullHeight.value)
         }
         Box(
             modifier = Modifier
@@ -134,48 +138,60 @@ fun TimetableRuler(
                     )
                 },
         ) {
-            Canvas(modifier = Modifier.fillMaxWidth().fillMaxHeight()) {
+            Canvas(modifier = Modifier.fillMaxWidth().fillMaxHeight().clipToBounds()) {
                 val columnRight = size.width * boxWidthRatio
                 val h = size.height
-                val totalMin = TimetableAxis.totalMinutes
+                val totalMin = TimetableAxis.totalMinutes.coerceAtLeast(1)
                 val focus = focusFraction
+                val topExtPx = fullGeo.topExtensionDp.dp.toPx()
+                val bottomExtPx = fullGeo.bottomExtensionDp.dp.toPx()
+                val scrollOffsetPx = scrollOffsetPxProvider()
 
                 // **不画竖基准线**（维护者 2026-11-11 明确要求"不要竖线"）。
                 // 只保留长短不一的横刻度，左端统一顶死屏幕最左边缘，
                 // 靠长度差（长/短两档）形成尺子感。
-                val railX = 0f
 
                 // ---- 刻度横线：尺子节奏「4 短 1 长」----
                 //
                 // 维护者 2026-11-11 定形：像尺子那样 4 根短刻度 + 1 根长刻度循环。
-                // 每 5 分钟一格，第 5 格（25 分钟整）为长刻度。
-                //
-                // 纵向范围：头部对齐第 1 节课开始时间（08:10），
-                // 尾部对齐最后一节课结束时间（21:10），
-                // 由调用方把高度裁到这一段（见 TimetableGrid 的 modifier）。
+                // 每 5 分钟一格，以 08:10 为基准保持节奏一致，覆盖全天 00:00..24:00 并随课表滚动。
                 val tickColor = colors.surface.colorText.copy(alpha = 0.32f)
-                var index = 0
+                val periodStart = TimetableGeometry.PERIOD_START_MINUTE
+                val periodEnd = TimetableGeometry.PERIOD_END_MINUTE
+                val fullDayMin = TimetableGeometry.FULL_DAY_MINUTES
+                val tailSpan = (fullDayMin - periodEnd).coerceAtLeast(1)
+
                 var minute = 0
-                while (minute <= totalMin) {
-                    val frac = minute.toFloat() / totalMin.toFloat()
-                    val y = h * frac
-                    // 4 短 1 长：index % 5 == 4 为长刻度
-                    val isLong = index % 5 == 4
-                    val baseLen = if (isLong) columnRight * 0.95f else columnRight * 0.55f
-                    val scale = if (focus == null) 1f else {
-                        val d = (abs(frac - focus) / FALLOFF_FRACTION).coerceIn(0f, 1f)
-                        1f + (PEAK_SCALE - 1f) * (0.5f + 0.5f * cos(d * PI.toFloat()))
+                while (minute <= fullDayMin) {
+                    val yInFullDay = when {
+                        minute <= periodStart ->
+                            (minute.toFloat() / periodStart.toFloat()) * topExtPx
+                        minute <= periodEnd ->
+                            topExtPx + ((minute - periodStart).toFloat() / totalMin.toFloat()) * h
+                        else ->
+                            topExtPx + h + ((minute - periodEnd).toFloat() / tailSpan.toFloat()) * bottomExtPx
                     }
-                    val len = (baseLen * scale).coerceAtMost(columnRight)
-                    val near = focus != null && abs(frac - focus) < 0.010f
-                    drawLine(
-                        color = if (near) colors.brand.colorBrand else tickColor,
-                        start = Offset(0f, y),
-                        end = Offset(len, y),
-                        strokeWidth = if (isLong) 1.6.dp.toPx() else 1.dp.toPx(),
-                        cap = StrokeCap.Round,
-                    )
-                    index++
+                    val y = yInFullDay - scrollOffsetPx
+                    if (y >= -2f && y <= h + 2f) {
+                        val frac = if (h > 0f) y / h else 0f
+                        // 4 短 1 长：以 08:10 为第 0 格，保持原有长短节奏
+                        val index = (minute - periodStart) / TICK_MINUTES
+                        val isLong = Math.floorMod(index, 5) == 4
+                        val baseLen = if (isLong) columnRight * 0.95f else columnRight * 0.55f
+                        val scale = if (focus == null) 1f else {
+                            val d = (abs(frac - focus) / FALLOFF_FRACTION).coerceIn(0f, 1f)
+                            1f + (PEAK_SCALE - 1f) * (0.5f + 0.5f * cos(d * PI.toFloat()))
+                        }
+                        val len = (baseLen * scale).coerceAtMost(columnRight)
+                        val near = focus != null && abs(frac - focus) < 0.010f
+                        drawLine(
+                            color = if (near) colors.brand.colorBrand else tickColor,
+                            start = Offset(0f, y),
+                            end = Offset(len, y),
+                            strokeWidth = if (isLong) 1.6.dp.toPx() else 1.dp.toPx(),
+                            cap = StrokeCap.Round,
+                        )
+                    }
                     minute += TICK_MINUTES
                 }
 
@@ -190,7 +206,9 @@ fun TimetableRuler(
             // 且松手后要跨层清状态、容易清不掉（维护者实测反馈这两点）。
             // 在这里画：位置天然精确，松手 focusFraction=null 就自动消失。
             focusFraction?.let { f ->
-                val label = formatHhMm(geometry.timeAtFraction(f))
+                val scrollOffsetDp = with(density) { scrollOffsetPxProvider().toDp() }.value
+                val yInFullDayDp = (fullHeight.value * f) + scrollOffsetDp
+                val label = formatHhMm(fullGeo.timeAtYDp(yInFullDayDp))
                 Box(
                     modifier = Modifier
                         // 关键：刻度条只有 8dp 宽，直接放文字会被父约束挤成一条竖线

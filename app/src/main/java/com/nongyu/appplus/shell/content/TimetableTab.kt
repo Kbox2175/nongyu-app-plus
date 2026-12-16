@@ -43,8 +43,10 @@ fun TimetableTab(
     detailState: CourseDetailState,
     scheduleForm: ScheduleFormState,
     hasDetailCourse: Boolean,
+    isBarMorphed: Boolean,
     reloadSignal: Int,
     gearRotation: Float,
+    onDismissMorphedBar: () -> Unit,
     onSettings: () -> Unit,
     onGearCenterChange: (androidx.compose.ui.geometry.Offset?) -> Unit,
     onUpdateSchedule: () -> Unit,
@@ -52,6 +54,7 @@ fun TimetableTab(
     onToggleScheduleDetail: (id: String) -> Unit,
     onRulerDragStateChange: (Boolean) -> Unit,
     onPeriodColumnBounds: (top: Float, height: Float) -> Unit,
+    onGridScrollOffsetChange: (Float) -> Unit,
     onRulerFocusChange: (Float?) -> Unit,
     onIntent: (ClickIntent) -> Unit,
 ) {
@@ -66,6 +69,8 @@ fun TimetableTab(
         reloadSignal = reloadSignal,
         deletedIds = detailState.deletedIds,
         schedules = scheduleForm.addedSchedules,
+        isBarMorphed = isBarMorphed,
+        onDismissMorphedBar = onDismissMorphedBar,
         onCourseClick = { course ->
             onIntent(resolveCourseClick(openCard, course))
         },
@@ -85,6 +90,7 @@ fun TimetableTab(
         onScheduleClick = { sc -> onToggleScheduleDetail(sc.id) },
         onRulerDragStateChange = onRulerDragStateChange,
         onPeriodColumnBounds = onPeriodColumnBounds,
+        onGridScrollOffsetChange = onGridScrollOffsetChange,
         onRulerFocusChange = onRulerFocusChange,
     )
 }

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  纵向归位到课表默认视图（08:10–21:10）：上下双向箭头汇聚到中间横线。
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+
+    <!-- 中间基准横线 -->
+    <path
+        android:pathData="M4.5,12 L19.5,12"
+        android:strokeColor="#000000"
+        android:strokeWidth="2.04"
+        android:strokeLineCap="round" />
+
+    <!-- 上方向下箭头 -->
+    <path
+        android:pathData="M12,3.5 L12,9 M9,6.5 L12,9.2 L15,6.5"
+        android:strokeColor="#000000"
+        android:strokeWidth="2.04"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+
+    <!-- 下方向上箭头 -->
+    <path
+        android:pathData="M12,20.5 L12,15 M9,17.5 L12,14.8 L15,17.5"
+        android:strokeColor="#000000"
+        android:strokeWidth="2.04"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

@@ -53,6 +53,7 @@ import com.nongyu.appplus.shell.intent.cardActionOf
 import com.nongyu.appplus.shell.intent.CardAction
 import com.nongyu.appplus.shell.intent.currentOpenCard
 import com.nongyu.appplus.shell.model.AppPageId
+import com.nongyu.appplus.shell.model.BarMode
 import com.nongyu.appplus.shell.model.OrbMode
 import com.nongyu.appplus.shell.model.Page
 import com.nongyu.appplus.shell.model.PageCodec
@@ -280,8 +281,19 @@ fun MainShell() {
             barMorph.requestCollapse(hasActiveDetail = hasActiveDetail)
         }
 
-        BackHandler(enabled = hasActiveDetail && mode == OrbMode.Idle) {
-            collapseDetail()
+        val isBarMorphed = barMode != BarMode.Normal && barMode != BarMode.Input
+
+        /** 统一退出所有底栏变形态（课程详情 / 个人字段详情 / 日程详情 / 添加日程）。 */
+        fun dismissMorphedBar() {
+            detailCourse = null
+            detailProfileField = null
+            scheduleForm.cancelAdd()
+            scheduleForm.closeDetail()
+            barMorph.isCollapsing = false
+        }
+
+        BackHandler(enabled = isBarMorphed && mode == OrbMode.Idle) {
+            if (hasActiveDetail) collapseDetail() else dismissMorphedBar()
         }
 
         /** 点击意图落地：判定在 `shell/intent/CardIntent.kt`（纯函数、可测），这里只写状态。 */
@@ -296,12 +308,11 @@ fun MainShell() {
                 CardAction.CloseScheduleDetail -> scheduleForm.closeDetail()
                 // 点课程盒子退详情：走收拢动画（高度跑完再切内容）
                 CardAction.CollapseDetail -> collapseDetail()
-                CardAction.ClearDetail -> {
-                    detailCourse = null
-                    barMorph.isCollapsing = false
-                }
+                CardAction.ClearDetail -> dismissMorphedBar()
                 null -> when (intent) {
                     is ClickIntent.OpenDetail -> {
+                        scheduleForm.cancelAdd()
+                        scheduleForm.closeDetail()
                         detailCourse = intent.course
                         barMorph.isCollapsing = false
                     }
@@ -323,7 +334,7 @@ fun MainShell() {
             settingsState = settingsState,
             reloadSignal = updateTimetable.reloadKey,
             gearRotation = settingsState.progress.value * SETTINGS_GEAR_DEGREES,
-            onCollapseDetail = ::collapseDetail,
+            onDismissMorphedBar = ::dismissMorphedBar,
             onSettings = {
                 settingsState.sectionKey = SettingsSectionKey.Timetable
                 settingsState.open = true
@@ -331,7 +342,12 @@ fun MainShell() {
             onGearCenterChange = { settingsState.gearCenterPx = it },
             onUpdateSchedule = { updateOnce() },
             onOpenFromToolbar = { week, day -> scheduleForm.openFromToolbar(week, day) },
-            onToggleScheduleDetail = { id -> scheduleForm.toggleDetail(id) },
+            onToggleScheduleDetail = { id ->
+                detailCourse = null
+                detailProfileField = null
+                scheduleForm.cancelAdd()
+                scheduleForm.toggleDetail(id)
+            },
             onPeriodColumnBounds = { top, h -> rulerState.onPeriodColumnBounds(top, h) },
             onIntent = ::applyIntent,
             onExitInputMode = { mode = OrbMode.Idle },
@@ -371,10 +387,7 @@ fun MainShell() {
                         }
                     },
                     onFieldOutsideClick = {
-                        if (detailProfileField != null) {
-                            detailProfileField = null
-                            barMorph.isCollapsing = false
-                        }
+                        if (isBarMorphed) dismissMorphedBar()
                     },
                 )
             },
@@ -458,10 +471,7 @@ fun MainShell() {
             },
             onCollapse = ::collapseDetail,
             // 详情卡「立即退出」：不走收拢动画，只清数据（与原版 onDismiss 一致）
-            onDismissImmediately = {
-                detailCourse = null
-                detailProfileField = null
-            },
+            onDismissImmediately = ::dismissMorphedBar,
             onCancelCollapse = { barMorph.isCollapsing = false },
             onWeekEdit = { dialogToggles.weekEdit = true },
             onLocationEdit = { dialogToggles.locationEdit = true },

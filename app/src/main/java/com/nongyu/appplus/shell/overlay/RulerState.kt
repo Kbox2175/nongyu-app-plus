@@ -39,6 +39,9 @@ class RulerState {
     var periodHeightPx by mutableFloatStateOf(0f)
         private set
 
+    /** 课表全天纵向滚动偏移（px，由 TimetableScreen 实时上报）。 */
+    var gridScrollOffsetPx by mutableFloatStateOf(0f)
+
     /** 时间条是否正在拖动（驱动全屏遮罩 `design/ModalScrim`）。 */
     var dragging by mutableStateOf(false)
 

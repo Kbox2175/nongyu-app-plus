@@ -40,7 +40,7 @@ fun ShellContentArea(
     settingsState: SettingsPanelState,
     reloadSignal: Int,
     gearRotation: Float,
-    onCollapseDetail: () -> Unit,
+    onDismissMorphedBar: () -> Unit,
     onSettings: () -> Unit,
     onGearCenterChange: (Offset?) -> Unit,
     onUpdateSchedule: () -> Unit,
@@ -65,9 +65,9 @@ fun ShellContentArea(
         // 详见 §8.1 B：卡片外退出层必须是「全屏 + 声明在底栏之前」
         CardDismissLayer(
             onDismiss = when (dismissTargetOf(barMode)) {
-                DismissTarget.Detail -> ({ onCollapseDetail() })
-                DismissTarget.ScheduleDetail -> ({ scheduleForm.closeDetail() })
-                DismissTarget.AddSchedule -> ({ scheduleForm.cancelAdd() })
+                DismissTarget.Detail,
+                DismissTarget.ScheduleDetail,
+                DismissTarget.AddSchedule -> onDismissMorphedBar
                 DismissTarget.None -> null
             },
         )
@@ -79,8 +79,10 @@ fun ShellContentArea(
                 detailState = detailState,
                 scheduleForm = scheduleForm,
                 hasDetailCourse = detailCourse != null,
+                isBarMorphed = barMode != BarMode.Normal && barMode != BarMode.Input,
                 reloadSignal = reloadSignal,
                 gearRotation = gearRotation,
+                onDismissMorphedBar = onDismissMorphedBar,
                 onSettings = onSettings,
                 onGearCenterChange = onGearCenterChange,
                 onUpdateSchedule = onUpdateSchedule,
@@ -88,6 +90,7 @@ fun ShellContentArea(
                 onToggleScheduleDetail = onToggleScheduleDetail,
                 onRulerDragStateChange = { rulerState.dragging = it },
                 onPeriodColumnBounds = onPeriodColumnBounds,
+                onGridScrollOffsetChange = { rulerState.gridScrollOffsetPx = it },
                 onRulerFocusChange = { rulerState.focus = it },
                 onIntent = onIntent,
             )

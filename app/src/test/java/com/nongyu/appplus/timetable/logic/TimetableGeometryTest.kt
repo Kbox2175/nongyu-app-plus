@@ -101,4 +101,37 @@ class TimetableGeometryTest {
         assertEquals(LocalTime.of(21, 10), mapper.timeAtFraction(5f))
         assertEquals(PERIOD_COUNT, mapper.periodAtFraction(1f))
     }
+
+    @Test
+    fun `全天几何在 00_00 到 24_00 单调递增且在 08_10 与 21_10 连续衔接`() {
+        val full = TimetableGeometry.buildFullDay(periodBlockHeightDp = 800f)
+        assertEquals(0f, full.yDpAtMinute(0), 0.01f)
+        assertEquals(full.topExtensionDp, full.yDpAtMinute(TimetableGeometry.PERIOD_START_MINUTE), 0.01f)
+        assertEquals(
+            full.topExtensionDp + 800f,
+            full.yDpAtMinute(TimetableGeometry.PERIOD_END_MINUTE),
+            0.01f,
+        )
+        assertEquals(full.totalHeightDp, full.yDpAtMinute(TimetableGeometry.FULL_DAY_MINUTES), 0.01f)
+
+        var prev = -1f
+        for (m in 0..1440 step 15) {
+            val y = full.yDpAtMinute(m)
+            assertTrue("minute=$m y=$y 应单调不减 (prev=$prev)", y >= prev)
+            prev = y
+        }
+    }
+
+    @Test
+    fun `全天几何 timeAtYDp 与 periodAtYDp 在早中晚三段逆映射正确`() {
+        val full = TimetableGeometry.buildFullDay(periodBlockHeightDp = 800f)
+        assertEquals(LocalTime.of(0, 0), full.timeAtYDp(0f))
+        assertEquals(LocalTime.of(8, 10), full.timeAtYDp(full.topExtensionDp))
+        assertEquals(LocalTime.of(21, 10), full.timeAtYDp(full.topExtensionDp + 800f))
+        assertEquals(LocalTime.of(23, 59), full.timeAtYDp(full.totalHeightDp))
+
+        assertEquals(1, full.periodAtYDp(0f))
+        assertEquals(1, full.periodAtYDp(full.topExtensionDp + 1f))
+        assertEquals(PERIOD_COUNT, full.periodAtYDp(full.totalHeightDp))
+    }
 }

@@ -52,20 +52,23 @@ fun TimetableRulerOverlay(
         val rulerHeight = with(density) { rulerState.periodHeightPx.toDp() }
         // 课表几何映射：滑动时间 / 松手节次 / 流水位置全部走它，
         // 于是与右侧课程行严格对齐（密度不均匀：45 分钟一节课 vs 150 分钟午休）。
-        val geometry = remember(rulerHeight) {
-            TimetableGeometry.build(totalHeightDp = rulerHeight.value)
+        val fullGeo = remember(rulerHeight) {
+            TimetableGeometry.buildFullDay(periodBlockHeightDp = rulerHeight.value)
         }
         TimetableRuler(
             uiScale = uiScale,
             boxWidthRatio = 1f,
-            waterFraction = geometry.fractionAtTime(rulerState.nowMinute),
+            waterFraction = 0f,
             tiltDegrees = rememberWaterTilt(),
             onRelease = { fraction ->
-                val period = geometry.periodAtFraction(fraction)
+                val scrollOffsetDp = with(density) { rulerState.gridScrollOffsetPx.toDp() }.value
+                val yInFullDayDp = (rulerHeight.value * fraction) + scrollOffsetDp
+                val period = fullGeo.periodAtYDp(yInFullDayDp)
                 val today = LocalDate.now()
                 onPickPeriod(today.dayOfWeek.value - 1, period, weekOfTerm(today))
             },
             onDragStateChange = onDragStateChange,
+            scrollOffsetPxProvider = { rulerState.gridScrollOffsetPx },
             modifier = modifier
                 .padding(top = rulerTop)
                 .width(shellDp(8.dp))

@@ -10,8 +10,11 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -193,6 +196,11 @@ fun TimetableGrid(
     courses: List<CourseEntry> = emptyList(),
     /** 非 null = 按天模式，只渲染这一天（0..6），该列占满课程区宽度。 */
     onlyDay: Int? = null,
+    /** 纵向滚动状态（支持脱离 08:10–21:10 上下滑动查看全天 00:00–24:00）。 */
+    scrollState: ScrollState = rememberScrollState(),
+    /** 底栏是否处于变形态；为 true 时空白槽、扩展带与表头点击仅退出变形态且无水波纹。 */
+    isBarMorphed: Boolean = false,
+    onDismissMorphedBar: () -> Unit = {},
     /** 用户新增的日程（画成与课程卡类似的卡片）。 */
     schedules: List<ScheduleEntry> = emptyList(),
     onCourseClick: (CourseEntry) -> Unit = {},
@@ -320,8 +328,11 @@ fun TimetableGrid(
                     .fillMaxHeight()
                     .clip(RoundedCornerShape(headerCorner))
                     .background(timeColStart)
-                    // 点「第N周 / 共N周」打开日历快速跳转
-                    .clickable(onClick = onWeekHeaderClick),
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = if (isBarMorphed) onDismissMorphedBar else onWeekHeaderClick,
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
                 Column(
@@ -432,26 +443,50 @@ fun TimetableGrid(
         //
         // 两侧如何对齐：课程区用与时间列**完全相同的行结构**（10 个 weight(1f)
         // + 同样的三档间距），所以第 n 行的上下边界在两侧一致，卡片才能正对节次。
-        Column(
+        BoxWithConstraints(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .padding(start = outerPadding, end = outerPadding),
+                .padding(start = outerPadding, end = outerPadding)
+                .onGloballyPositioned { coords ->
+                    val topLeft = coords.localToRoot(androidx.compose.ui.geometry.Offset.Zero)
+                    onPeriodColumnBounds(topLeft.y, coords.size.height.toFloat())
+                },
         ) {
-            Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                // -------- 左：节次时间列（逐行）--------
-                Column(
-                    modifier = Modifier
-                        .width(leftColumnWidth)
-                        // 把节次行的真实屏幕范围报出去（时间条据此对齐，不再手算）
-                        //
-                        // 本仓的 Compose 版本没有 boundsInRoot/positionInRoot，
-                        // 用 localToRoot(Offset.Zero) 取左上角绝对坐标，高度用 size.height。
-                        .onGloballyPositioned { coords ->
-                            val topLeft = coords.localToRoot(androidx.compose.ui.geometry.Offset.Zero)
-                            onPeriodColumnBounds(topLeft.y, coords.size.height.toFloat())
-                        },
-                ) {
+            val periodBlockHeight = maxHeight
+            val fullDayGeo = remember(periodBlockHeight.value) {
+                com.nongyu.appplus.timetable.logic.TimetableGeometry.buildFullDay(
+                    periodBlockHeightDp = periodBlockHeight.value,
+                )
+            }
+            val topExtDp = fullDayGeo.topExtensionDp.dp
+            val bottomExtDp = fullDayGeo.bottomExtensionDp.dp
+
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(scrollState),
+            ) {
+                // ---- 早间扩展区（00:00 ~ 08:10）----
+                ExtensionTimeBand(
+                    startMinute = 0,
+                    endMinute = com.nongyu.appplus.timetable.logic.TimetableGeometry.PERIOD_START_MINUTE,
+                    hourMarks = listOf(0, 2, 4, 6),
+                    bandHeight = topExtDp,
+                    leftColumnWidth = leftColumnWidth,
+                    gap = gap,
+                    uiScale = uiScale,
+                    dayCount = if (onlyDay != null) 1 else WEEKDAY_LABELS.size,
+                    labelColor = colors.surface.colorTextSecondary.copy(alpha = 0.65f),
+                    lineColor = colors.surface.colorOutline.copy(alpha = 0.35f),
+                    onTap = if (isBarMorphed) onDismissMorphedBar else null,
+                )
+
+                Row(modifier = Modifier.fillMaxWidth().height(periodBlockHeight)) {
+                    // -------- 左：节次时间列（逐行）--------
+                    Column(
+                        modifier = Modifier.width(leftColumnWidth),
+                    ) {
                     for (period in 1..PERIOD_COUNT) {
                         val time = COURSE_TIMES[period - 1]
                         val rowRatio = (period - 1).toFloat() / (PERIOD_COUNT - 1).toFloat()
@@ -538,7 +573,10 @@ fun TimetableGrid(
                                 cardCorner = cellCorner,
                                 schedules = schedules.filter { it.day == day },
                                 onCourseClick = onCourseClick,
-                                onBlankSlotClick = { period -> onBlankSlotClick(day, period) },
+                                onBlankSlotClick = { period ->
+                                    if (isBarMorphed) onDismissMorphedBar()
+                                    else onBlankSlotClick(day, period)
+                                },
                                 onScheduleClick = onScheduleClick,
                                 cardAppear = cardAppear,
                                 slotOf = { name ->
@@ -549,6 +587,22 @@ fun TimetableGrid(
                         }
                     }
                 }
+            }
+
+            // ---- 夜间扩展区（21:10 ~ 24:00）----
+            ExtensionTimeBand(
+                startMinute = com.nongyu.appplus.timetable.logic.TimetableGeometry.PERIOD_END_MINUTE,
+                endMinute = com.nongyu.appplus.timetable.logic.TimetableGeometry.FULL_DAY_MINUTES,
+                hourMarks = listOf(22, 23, 24),
+                bandHeight = bottomExtDp,
+                leftColumnWidth = leftColumnWidth,
+                gap = gap,
+                uiScale = uiScale,
+                dayCount = if (onlyDay != null) 1 else WEEKDAY_LABELS.size,
+                labelColor = colors.surface.colorTextSecondary.copy(alpha = 0.65f),
+                lineColor = colors.surface.colorOutline.copy(alpha = 0.35f),
+                onTap = if (isBarMorphed) onDismissMorphedBar else null,
+            )
             }
         }
 
@@ -674,14 +728,12 @@ private fun CourseDayColumn(
                                 // 点击水波纹必须是圆角矩形（与课程卡同一套 cardCorner）。
                                 // 默认 Ripple 只在 clip 之后才会被裁圆；所以先 clip 再挂 indication，
                                 // 并且 interactionSource 要 remember，否则每次重组都新建、波纹会断。
-                                val rippleSource = remember { MutableInteractionSource() }
+                                val blankSource = remember { MutableInteractionSource() }
                                 Modifier
                                     .clip(RoundedCornerShape(cardCorner))
                                     .clickable(
-                                        interactionSource = rippleSource,
-                                        indication = androidx.compose.material3.ripple(
-                                            bounded = true,
-                                        ),
+                                        interactionSource = blankSource,
+                                        indication = null,
                                     ) { onBlankSlotClick(period) }
                             } else {
                                 Modifier
@@ -957,6 +1009,96 @@ private fun CourseCard(
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * 08:10 之前（早间）与 21:10 之后（夜间）的全天扩展带：
+ * 左侧标出整点时刻，右侧按天保留淡淡的整点分割线。
+ */
+@Composable
+private fun ExtensionTimeBand(
+    startMinute: Int,
+    endMinute: Int,
+    hourMarks: List<Int>,
+    bandHeight: Dp,
+    leftColumnWidth: Dp,
+    gap: Dp,
+    uiScale: Float,
+    dayCount: Int,
+    labelColor: Color,
+    lineColor: Color,
+    onTap: (() -> Unit)? = null,
+) {
+    val span = (endMinute - startMinute).coerceAtLeast(1)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(bandHeight)
+            .then(
+                if (onTap != null) {
+                    Modifier.clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = onTap,
+                    )
+                } else {
+                    Modifier
+                },
+            ),
+    ) {
+        Box(
+            modifier = Modifier
+                .width(leftColumnWidth)
+                .fillMaxHeight(),
+        ) {
+            hourMarks.forEach { hour ->
+                val minute = hour * 60
+                if (minute in startMinute..endMinute) {
+                    val frac = (minute - startMinute).toFloat() / span.toFloat()
+                    val yOffset = bandHeight * frac - (6f * uiScale).dp
+                    Text(
+                        text = "%02d:00".format(hour % 24),
+                        color = labelColor,
+                        fontSize = (7f * uiScale).sp,
+                        fontWeight = FontWeight.Medium,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .offset(y = yOffset.coerceIn(0.dp, (bandHeight - (12f * uiScale).dp).coerceAtLeast(0.dp))),
+                    )
+                }
+            }
+        }
+
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .padding(start = gap),
+        ) {
+            hourMarks.forEach { hour ->
+                val minute = hour * 60
+                if (minute in (startMinute + 1) until endMinute) {
+                    val frac = (minute - startMinute).toFloat() / span.toFloat()
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .offset(y = bandHeight * frac)
+                            .height(0.5.dp)
+                            .background(lineColor),
+                    )
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxSize(),
+                horizontalArrangement = Arrangement.spacedBy(gap),
+            ) {
+                repeat(dayCount) {
+                    Box(modifier = Modifier.weight(1f).fillMaxHeight())
                 }
             }
         }

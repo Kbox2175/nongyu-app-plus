@@ -114,13 +114,23 @@ data class ScheduleEntry(
     val colorIndex: Int? = null,
     val createdAt: String,
     val updatedAt: String,
+    /** 特定时间段起点（一天中的第几分钟，0..1439）；为 null 时按 [startPeriod]..[endPeriod] 排课。 */
+    val startMinute: Int? = null,
+    /** 特定时间段终点（一天中的第几分钟，1..1440）；为 null 时按 [startPeriod]..[endPeriod] 排课。 */
+    val endMinute: Int? = null,
 ) {
     init {
         require(day in 0..6) { "day 必须在 0..6，实际 $day" }
         require(startPeriod in 1..PERIOD_COUNT)
         require(endPeriod in startPeriod..PERIOD_COUNT)
         require(title.isNotBlank()) { "日程标题不能为空" }
+        if (startMinute != null && endMinute != null) {
+            require(startMinute in 0 until 1440) { "startMinute 必须在 0..1439，实际 $startMinute" }
+            require(endMinute in (startMinute + 1)..1440) { "endMinute 必须在 ${startMinute + 1}..1440，实际 $endMinute" }
+        }
     }
+
+    val isExactTime: Boolean get() = startMinute != null && endMinute != null
 
     val spanRows: Int get() = endPeriod - startPeriod + 1
 
