@@ -359,7 +359,7 @@ object ActivitySettings {
             SettingsActionEntry(
                 key = Keys.RefreshSecondClass,
                 title = "立刻刷新二课",
-                subtitle = "请求后端取最新配方并回灌活动列表到内容流",
+                subtitle = "获取最新的二课",
             ),
             SettingsActionEntry(
                 key = Keys.Feedback,
