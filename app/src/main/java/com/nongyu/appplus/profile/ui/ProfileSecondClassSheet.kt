@@ -1,5 +1,9 @@
 package com.nongyu.appplus.profile.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -331,6 +335,7 @@ private fun SecondClassActivityDetailSheet(
     val titleColor = if (isNight) Color(0xFFF2F5F3) else colors.surface.colorText
     val subColor = if (isNight) Color(0xFFA7B5AC) else colors.surface.colorTextSecondary
     val brandColor = colors.brand.colorBrand
+    val context = LocalContext.current
 
     var loading by remember(item?.id) { mutableStateOf(false) }
     var detail by remember(item?.id) { mutableStateOf<SecondClassActivityDetail?>(null) }
@@ -447,10 +452,14 @@ private fun SecondClassActivityDetailSheet(
                         DetailInfoLine("学时", "$it 学时", titleColor, subColor, uiScale)
                     }
                     detail?.signUpType?.let {
-                        DetailInfoLine("报名方式", it, titleColor, subColor, uiScale)
+                        SecondClassActivityParser.signUpTypeLabel(it)?.let { label ->
+                            DetailInfoLine("报名方式", label, titleColor, subColor, uiScale)
+                        }
                     }
                     detail?.signWay?.let {
-                        DetailInfoLine("签到方式", it, titleColor, subColor, uiScale)
+                        SecondClassActivityParser.signWayLabel(it)?.let { label ->
+                            DetailInfoLine("签到方式", label, titleColor, subColor, uiScale)
+                        }
                     }
                 }
 
@@ -508,13 +517,6 @@ private fun SecondClassActivityDetailSheet(
                                 )
                             }
                         }
-                        detail?.tagNames?.takeIf { it.isNotEmpty() }?.let { tags ->
-                            Text(
-                                text = tags.joinToString("  ") { "#$it" },
-                                color = subColor,
-                                fontSize = (11f * uiScale).sp,
-                            )
-                        }
                     }
                 }
 
@@ -524,7 +526,11 @@ private fun SecondClassActivityDetailSheet(
                         d.evaluationScore != null || d.canJoin != null || d.collectFlag != null
                     if (hasUserState) {
                         SecondClassDetailCard("我的参与记录", titleColor, panelBg, panelBorder, uiScale) {
-                            d.currentUserIdentity?.let { DetailInfoLine("我的身份", it, titleColor, subColor, uiScale) }
+                            d.currentUserIdentity?.let { raw ->
+                                SecondClassActivityParser.userIdentityLabel(raw)?.let { label ->
+                                    DetailInfoLine("我的身份", label, titleColor, subColor, uiScale)
+                                }
+                            }
                             d.collectFlag?.let { DetailInfoLine("收藏", if (it == "1") "已收藏" else "未收藏", titleColor, subColor, uiScale) }
                             d.signInTime?.let { DetailInfoLine("签到时间", it, titleColor, subColor, uiScale) }
                             d.signBackTime?.let { DetailInfoLine("签退时间", it, titleColor, subColor, uiScale) }
@@ -535,7 +541,22 @@ private fun SecondClassActivityDetailSheet(
 
                 // 简介
                 detail?.description?.takeIf { it.isNotBlank() }?.let { desc ->
-                    SecondClassDetailCard("活动简介", titleColor, panelBg, panelBorder, uiScale) {
+                    SecondClassDetailCard(
+                        title = "活动简介",
+                        titleColor = titleColor,
+                        panelBg = panelBg,
+                        panelBorder = panelBorder,
+                        uiScale = uiScale,
+                        action = {
+                            CopyTextChip(
+                                text = "复制",
+                                onClick = { copyToClipboard(context, "活动简介", desc) },
+                                subColor = subColor,
+                                panelBorder = panelBorder,
+                                uiScale = uiScale,
+                            )
+                        },
+                    ) {
                         Text(desc, color = subColor, fontSize = (12f * uiScale).sp, lineHeight = (18f * uiScale).sp)
                     }
                 }
@@ -761,6 +782,7 @@ private fun SecondClassDetailCard(
     panelBg: Color,
     panelBorder: Color,
     uiScale: Float,
+    action: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(
@@ -772,18 +794,51 @@ private fun SecondClassDetailCard(
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Box(
-                modifier = Modifier
-                    .width(3.dp)
-                    .height(12.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(NongyuTheme.colors.brand.colorBrand),
-            )
-            Text(title, color = titleColor, fontSize = (14f * uiScale).sp, fontWeight = FontWeight.Bold)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Box(
+                    modifier = Modifier
+                        .width(3.dp)
+                        .height(12.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(NongyuTheme.colors.brand.colorBrand),
+                )
+                Text(title, color = titleColor, fontSize = (14f * uiScale).sp, fontWeight = FontWeight.Bold)
+            }
+            action?.invoke()
         }
         content()
     }
+}
+
+/** 卡片标题栏右侧的小动作按钮（如「复制」）。 */
+@Composable
+private fun CopyTextChip(
+    text: String,
+    onClick: () -> Unit,
+    subColor: Color,
+    panelBorder: Color,
+    uiScale: Float,
+) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(999.dp))
+            .border(1.dp, panelBorder, RoundedCornerShape(999.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+    ) {
+        Text(text, color = subColor, fontSize = (11f * uiScale).sp)
+    }
+}
+
+private fun copyToClipboard(context: Context, label: String, text: String) {
+    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
+    cm.setPrimaryClip(ClipData.newPlainText(label, text))
+    Toast.makeText(context, "已复制活动简介", Toast.LENGTH_SHORT).show()
 }
 
 /** 详情页顶部横幅。 */

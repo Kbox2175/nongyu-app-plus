@@ -216,4 +216,36 @@ class SecondClassActivityParserTest {
         assertEquals(1, SecondClassActivityParser.filterActivities(list, "", "美育").size)
         assertEquals(0, SecondClassActivityParser.filterActivities(list, "十教", "美育").size)
     }
+
+    @Test
+    fun `signUpTypeLabel 码值映射报名方式`() {
+        // 码值来自 APK activity_launchedcampaign_three 布局 + LaunchedCampaignThreeActivity 字节码
+        assertEquals("报名制", SecondClassActivityParser.signUpTypeLabel("1"))
+        assertEquals("审核制", SecondClassActivityParser.signUpTypeLabel("2"))
+        assertEquals("无需报名", SecondClassActivityParser.signUpTypeLabel("3"))
+        // 未知码值原样返回，不猜
+        assertEquals("9", SecondClassActivityParser.signUpTypeLabel("9"))
+        assertNull(SecondClassActivityParser.signUpTypeLabel(null))
+        assertNull(SecondClassActivityParser.signUpTypeLabel(""))
+    }
+
+    @Test
+    fun `signWayLabel 码值映射签到方式`() {
+        // 码值来自 APK ActDetailVo.getSignWayText() 字节码
+        assertEquals("扫码签到", SecondClassActivityParser.signWayLabel("1"))
+        assertEquals("定位签到", SecondClassActivityParser.signWayLabel("2"))
+        assertEquals("活动码签到", SecondClassActivityParser.signWayLabel("3"))
+        assertEquals("7", SecondClassActivityParser.signWayLabel("7"))
+        assertNull(SecondClassActivityParser.signWayLabel(null))
+    }
+
+    @Test
+    fun `userIdentityLabel 已知语义映射未知码值原样返回`() {
+        // APK 里没有完整身份码表，只确认了 1(活动负责人) / 4(未参加) 两处语义判断
+        assertEquals("活动负责人", SecondClassActivityParser.userIdentityLabel("1"))
+        assertEquals("未参加", SecondClassActivityParser.userIdentityLabel("4"))
+        // 3 等未知码值保持原样
+        assertEquals("3", SecondClassActivityParser.userIdentityLabel("3"))
+        assertNull(SecondClassActivityParser.userIdentityLabel(null))
+    }
 }

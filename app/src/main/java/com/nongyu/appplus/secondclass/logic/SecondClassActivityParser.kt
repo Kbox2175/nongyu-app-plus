@@ -204,6 +204,64 @@ object SecondClassActivityParser {
         }
     }
 
+    /**
+     * 报名方式码值 → 文案。
+     *
+     * 来源：APK 布局 `activity_launchedcampaign_three.xml` 选项顺序 + 字节码
+     * `LaunchedCampaignThreeActivity.lambda$initActivity$2` 的 packed-switch 映射
+     * （RadioButton id 2131297169/170/171 → 1/2/3）：
+     * - `1` 报名制（报名不需要审核，人满截止）
+     * - `2` 审核制（先报名后审核，可导入报名）
+     * - `3` 无需报名
+     * 未知码值原样返回，不猜。
+     */
+    fun signUpTypeLabel(code: String?): String? {
+        val c = code?.trim().orEmpty()
+        return when (c) {
+            "" -> null
+            "1" -> "报名制"
+            "2" -> "审核制"
+            "3" -> "无需报名"
+            else -> c
+        }
+    }
+
+    /**
+     * 签到方式码值 → 文案。
+     *
+     * 来源：APK `ActDetailVo.getSignWayText()` 字节码（`"1"→扫码签到`、
+     * `"2"→定位签到`、`"3"→活动码签到`）。未知码值原样返回。
+     */
+    fun signWayLabel(code: String?): String? {
+        val c = code?.trim().orEmpty()
+        return when (c) {
+            "" -> null
+            "1" -> "扫码签到"
+            "2" -> "定位签到"
+            "3" -> "活动码签到"
+            else -> c
+        }
+    }
+
+    /**
+     * 我的身份码值 → 文案。
+     *
+     * APK 里**没有**身份码的中文码表（只有语义判断：`4` 用于「您还未参加该活动，
+     * 没有权限」，`1` 显示活动管理入口）。已知语义：
+     * - `4` 未参加（不可评价/发花絮）
+     * - `1` 活动负责人（可管理活动）
+     * 其余码值原样返回，不猜。
+     */
+    fun userIdentityLabel(code: String?): String? {
+        val c = code?.trim().orEmpty()
+        return when (c) {
+            "" -> null
+            "1" -> "活动负责人"
+            "4" -> "未参加"
+            else -> c
+        }
+    }
+
     private fun JsonObject.str(key: String): String? {
         val el = this[key] ?: return null
         if (el is JsonNull) return null
