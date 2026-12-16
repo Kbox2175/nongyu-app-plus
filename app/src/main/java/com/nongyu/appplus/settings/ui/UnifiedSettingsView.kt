@@ -27,6 +27,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -1230,6 +1232,7 @@ private fun SettingsEntryRow(
         is SettingsInfoEntry, is SettingsGroupHeader -> true
     }
     val rowClickable = entryEnabled && entry !is SettingsInfoEntry && entry !is SettingsChoiceEntry
+    var choiceExpanded by remember(entry.key) { mutableStateOf(false) }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1261,19 +1264,75 @@ private fun SettingsEntryRow(
 
         when (entry) {
             is SettingsSwitchEntry -> SettingsSwitchDot(on = entry.isOn, s = s)
-            is SettingsChoiceEntry -> SettingsChoiceChips(
-                entry = entry,
-                uiScale = uiScale,
-                s = s,
-                enabled = entryEnabled,
-                onSelected = onChoiceSelected,
-            )
+            is SettingsChoiceEntry -> Box {
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(s(8.dp)))
+                        .clickable(enabled = entryEnabled) { choiceExpanded = true }
+                        .padding(horizontal = s(4.dp), vertical = s(2.dp)),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(s(2.dp)),
+                ) {
+                    Text(
+                        text = entry.options.getOrElse(entry.selectedIndex) { "" },
+                        color = if (entryEnabled) colors.brand.colorBrand else subColor,
+                        fontSize = (12.5f * uiScale).sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    SettingsChevronDown(size = s(12.dp), tint = subColor)
+                }
+                DropdownMenu(
+                    expanded = choiceExpanded,
+                    onDismissRequest = { choiceExpanded = false },
+                    containerColor = colors.surface.colorCard,
+                ) {
+                    entry.options.forEachIndexed { i, label ->
+                        val active = i == entry.selectedIndex
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    text = label,
+                                    color = if (active) colors.brand.colorBrand else titleColor,
+                                    fontSize = (13f * uiScale).sp,
+                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
+                                )
+                            },
+                            trailingIcon = if (active) {
+                                {
+                                    Text(
+                                        text = "✓",
+                                        color = colors.brand.colorBrand,
+                                        fontSize = (13f * uiScale).sp,
+                                    )
+                                }
+                            } else {
+                                null
+                            },
+                            onClick = {
+                                choiceExpanded = false
+                                onChoiceSelected(i)
+                            },
+                        )
+                    }
+                }
+            }
             is SettingsActionEntry -> SettingsChevronRight(
                 size = s(14.dp),
                 tint = subColor,
             )
             is SettingsInfoEntry, is SettingsGroupHeader -> Unit
         }
+    }
+}
+
+@Composable
+private fun SettingsChevronDown(size: Dp, tint: Color) {
+    Canvas(modifier = Modifier.size(size)) {
+        val w = this.size.width
+        val h = this.size.height
+        val sw = w * 0.13f
+        drawLine(tint, Offset(w * 0.2f, h * 0.35f), Offset(w * 0.5f, h * 0.68f), sw, StrokeCap.Round)
+        drawLine(tint, Offset(w * 0.5f, h * 0.68f), Offset(w * 0.8f, h * 0.35f), sw, StrokeCap.Round)
     }
 }
 
@@ -1298,39 +1357,6 @@ private fun SettingsSwitchDot(on: Boolean, s: (Dp) -> Dp) {
                     if (on) colors.brand.colorOnBrand else colors.surface.colorTextSecondary,
                 ),
         )
-    }
-}
-
-@Composable
-private fun SettingsChoiceChips(
-    entry: SettingsChoiceEntry,
-    uiScale: Float,
-    s: (Dp) -> Dp,
-    enabled: Boolean,
-    onSelected: (Int) -> Unit,
-) {
-    val colors = NongyuTheme.colors
-    Row(horizontalArrangement = Arrangement.spacedBy(s(6.dp))) {
-        entry.options.forEachIndexed { i, label ->
-            val active = i == entry.selectedIndex
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(s(8.dp)))
-                    .background(if (active) colors.brand.colorBrand else colors.surface.colorText.copy(alpha = 0.06f))
-                    .then(if (enabled) Modifier.clickable { onSelected(i) } else Modifier)
-                    .padding(horizontal = s(9.dp), vertical = s(5.dp)),
-            ) {
-                Text(
-                    text = label,
-                    color = if (active) {
-                        colors.brand.colorOnBrand
-                    } else {
-                        colors.surface.colorTextSecondary
-                    },
-                    fontSize = (11f * uiScale).sp,
-                )
-            }
-        }
     }
 }
 
