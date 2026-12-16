@@ -9,6 +9,7 @@ import com.nongyu.appplus.settings.model.SettingsSnapshot
 import com.nongyu.appplus.settings.model.TimetableAlertMode
 import com.nongyu.appplus.timetable.data.DEFAULT_TERM_START
 import com.nongyu.appplus.timetable.data.LocalCourseReader
+import com.nongyu.appplus.timetable.data.ScheduleLocalStore
 import com.nongyu.appplus.timetable.logic.CourseReminderLogic
 import com.nongyu.appplus.timetable.logic.UpcomingCourseReminder
 import java.time.Instant
@@ -40,23 +41,33 @@ object CourseReminderScheduler {
         cancelPreviousAlarms(appCtx, alarmManager)
 
         val enabled = snapshot.alertMode != TimetableAlertMode.NONE || snapshot.notifyBeforeEvent
-        if (!enabled) return emptyList()
-
-        val courses = LocalCourseReader.read(appCtx)
         val termStart = if (snapshot.termStartEpochDay == 0L) {
             DEFAULT_TERM_START
         } else {
             LocalDate.ofEpochDay(snapshot.termStartEpochDay)
         }
-        val upcoming = CourseReminderLogic.findUpcomingReminders(
-            courses = courses,
+        // 课程提醒受全局开关控制；自定义日程提醒只看该条目自己的 reminderEnabled
+        val courseUpcoming = if (enabled) {
+            CourseReminderLogic.findUpcomingReminders(
+                courses = LocalCourseReader.read(appCtx),
+                termStart = termStart,
+                nowMillis = System.currentTimeMillis(),
+                zoneId = ZoneId.systemDefault(),
+                enabled = true,
+                leadMinutes = snapshot.reminderLeadMinutes,
+                mutedCourseNames = snapshot.mutedCourseNames,
+            )
+        } else emptyList()
+        val scheduleUpcoming = CourseReminderLogic.findUpcomingScheduleReminders(
+            schedules = ScheduleLocalStore(appCtx).load(),
             termStart = termStart,
             nowMillis = System.currentTimeMillis(),
             zoneId = ZoneId.systemDefault(),
             enabled = true,
             leadMinutes = snapshot.reminderLeadMinutes,
-            mutedCourseNames = snapshot.mutedCourseNames,
+            mutedNames = snapshot.mutedCourseNames,
         )
+        val upcoming = courseUpcoming + scheduleUpcoming
         if (upcoming.isEmpty()) return emptyList()
 
         val scheduledCodes = mutableSetOf<String>()
@@ -156,6 +167,7 @@ object CourseReminderScheduler {
             putExtra(CourseReminderReceiver.EXTRA_ROOM, item.room)
             putExtra(CourseReminderReceiver.EXTRA_PERIOD_RANGE, item.periodRange)
             putExtra(CourseReminderReceiver.EXTRA_START_TIME, item.startTimeText)
+            putExtra(CourseReminderReceiver.EXTRA_IS_SCHEDULE, item.isSchedule)
         }
         return PendingIntent.getBroadcast(
             context,

@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -37,15 +38,19 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nongyu.appplus.R
 import com.nongyu.appplus.design.NongyuTheme
+import com.nongyu.appplus.design.showTextToast
 import com.nongyu.appplus.profile.ui.ProfileSubpageScaffold
 import com.nongyu.appplus.secondclass.data.SecondClassActivityRepository
 import com.nongyu.appplus.secondclass.logic.SecondClassActivityParser
+import com.nongyu.appplus.secondclass.logic.SecondClassScheduleLogic
 import com.nongyu.appplus.secondclass.model.SecondClassActivityContact
 import com.nongyu.appplus.secondclass.model.SecondClassActivityDetail
 import com.nongyu.appplus.secondclass.model.SecondClassActivityEval
@@ -326,6 +331,10 @@ fun SecondClassActivityDetailSheet(
     var evals by remember(actId) { mutableStateOf<List<SecondClassActivityEval>>(emptyList()) }
     var trivias by remember(actId) { mutableStateOf<List<SecondClassActivityTrivia>>(emptyList()) }
     var listLoading by remember(actId) { mutableStateOf(false) }
+    // 添加到日程：报名时间临近弹窗 + 添加日程弹窗
+    var showNearbyDialog by remember(actId) { mutableStateOf(false) }
+    var showScheduleDialog by remember(actId) { mutableStateOf(false) }
+    var nearbySignupStart by remember(actId) { mutableStateOf<String?>(null) }
 
     // 详情 + 联系方式一起拉：联系方式失败不影响详情（无群号是正常态）
     LaunchedEffect(actId) {
@@ -380,6 +389,21 @@ fun SecondClassActivityDetailSheet(
                 SecondClassDetailHero(
                     detail = detail, item = item, uiScale = uiScale,
                     isNight = isNight, brandColor = brandColor,
+                    onAddSchedule = {
+                        val signupStart = detail?.signupStartTime
+                        if (signupStart.isNullOrBlank()) {
+                            showTextToast(context, "该活动暂无报名时间，无法添加日程", uiScale)
+                        } else if (SecondClassScheduleLogic.isSignupNearby(
+                                signupStartTime = signupStart,
+                                now = java.time.LocalDateTime.now(),
+                            )
+                        ) {
+                            nearbySignupStart = signupStart
+                            showNearbyDialog = true
+                        } else {
+                            showScheduleDialog = true
+                        }
+                    },
                 )
 
                 if (loading) {
@@ -570,6 +594,40 @@ fun SecondClassActivityDetailSheet(
                 }
             }
         }
+    }
+
+    // 报名时间临近提示（点头部按钮时判断：距报名开始 0~20 分钟）
+    if (showNearbyDialog && nearbySignupStart != null) {
+        SecondClassSignupNearbyDialog(
+            signupStartTime = nearbySignupStart.orEmpty(),
+            groupNo = contact.primaryGroupNo,
+            uiScale = uiScale,
+            onContinue = {
+                showNearbyDialog = false
+                showScheduleDialog = true
+            },
+            onDismiss = {
+                showNearbyDialog = false
+                nearbySignupStart = null
+            },
+        )
+    }
+
+    // 添加到课表日程弹窗
+    if (showScheduleDialog) {
+        SecondClassAddScheduleDialog(
+            actId = actId,
+            title = detail?.title ?: placeholder.title,
+            address = detail?.addr ?: placeholder.addr,
+            signupStartTime = detail?.signupStartTime ?: placeholder.signUpTime,
+            signupEndTime = detail?.signupEndTime ?: placeholder.signOutTime,
+            uiScale = uiScale,
+            onDismiss = { showScheduleDialog = false },
+            onSaved = {
+                showScheduleDialog = false
+                showNearbyDialog = false
+            },
+        )
     }
 }
 
@@ -818,7 +876,7 @@ private fun copyToClipboard(context: Context, label: String, text: String) {
     Toast.makeText(context, "已复制活动简介", Toast.LENGTH_SHORT).show()
 }
 
-/** 详情页顶部横幅。 */
+/** 详情页顶部横幅（右侧白色按钮：添加到课表日程）。 */
 @Composable
 private fun SecondClassDetailHero(
     detail: SecondClassActivityDetail?,
@@ -826,48 +884,72 @@ private fun SecondClassDetailHero(
     uiScale: Float,
     isNight: Boolean,
     brandColor: Color,
+    onAddSchedule: () -> Unit,
 ) {
-    Column(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
             .background(brandColor)
             .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOfNotNull(
-                detail?.typeName ?: item.typeName,
-                detail?.levelName,
-                detail?.statusName ?: item.statusName,
-            ).filter { it.isNotBlank() }.forEach { tag ->
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOfNotNull(
+                    detail?.typeName ?: item.typeName,
+                    detail?.levelName,
+                    detail?.statusName ?: item.statusName,
+                ).filter { it.isNotBlank() }.forEach { tag ->
+                    Text(
+                        text = tag,
+                        color = Color.White,
+                        fontSize = (10f * uiScale).sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(Color(0x38FFFFFF))
+                            .padding(horizontal = 8.dp, vertical = 3.dp),
+                    )
+                }
+            }
+            // 标题：有真实标题才显示（深链直达时标题为空，不写假占位）
+            (detail?.title ?: item.title).takeIf { it.isNotBlank() }?.let { titleText ->
                 Text(
-                    text = tag,
+                    text = titleText,
                     color = Color.White,
-                    fontSize = (10f * uiScale).sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(Color(0x38FFFFFF))
-                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                    fontSize = (17f * uiScale).sp,
+                    fontWeight = FontWeight.ExtraBold,
                 )
             }
+            val timeRange = listOfNotNull(
+                detail?.startTime ?: item.startTime,
+                detail?.endTime ?: item.endTime,
+            ).joinToString(" ~ ")
+            if (timeRange.isNotBlank()) {
+                Text(timeRange, color = Color(0xEBFFFFFF), fontSize = (11f * uiScale).sp)
+            }
         }
-        // 标题：有真实标题才显示（深链直达时标题为空，不写假占位）
-        (detail?.title ?: item.title).takeIf { it.isNotBlank() }?.let { titleText ->
-            Text(
-                text = titleText,
-                color = Color.White,
-                fontSize = (17f * uiScale).sp,
-                fontWeight = FontWeight.ExtraBold,
+
+        // 右侧白色按钮：报名时间添加到课表日程（整块横幅的右侧，上下居中）
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(12.dp))
+                .background(Color.White)
+                .clickable(onClick = onAddSchedule)
+                .padding(8.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_secondclass_schedule),
+                contentDescription = "添加到日程",
+                tint = brandColor,
+                modifier = Modifier.size(20.dp),
             )
-        }
-        val timeRange = listOfNotNull(
-            detail?.startTime ?: item.startTime,
-            detail?.endTime ?: item.endTime,
-        ).joinToString(" ~ ")
-        if (timeRange.isNotBlank()) {
-            Text(timeRange, color = Color(0xEBFFFFFF), fontSize = (11f * uiScale).sp)
         }
     }
 }

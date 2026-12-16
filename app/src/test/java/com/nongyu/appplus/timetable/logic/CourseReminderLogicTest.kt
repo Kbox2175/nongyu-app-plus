@@ -86,4 +86,42 @@ class CourseReminderLogicTest {
         assertEquals(expectedTrigger, first.triggerAtMillis)
         assertTrue(result.any { it.courseName == "体育" })
     }
+
+    @Test
+    fun `schedule reminders only include entries with reminderEnabled`() {
+        val now = LocalDate.of(2026, 9, 7).atTime(7, 0).atZone(zone).toInstant().toEpochMilli()
+        val enabled = com.nongyu.appplus.timetable.model.ScheduleEntry(
+            id = "s1",
+            title = "二课报名",
+            content = "",
+            location = "线上",
+            day = 0,
+            startPeriod = 1,
+            endPeriod = 1,
+            weeksList = listOf(1),
+            createdAt = "2026-09-01T00:00:00",
+            updatedAt = "2026-09-01T00:00:00",
+            startMinute = 9 * 60,
+            endMinute = 10 * 60,
+            reminderEnabled = true,
+        )
+        val disabled = enabled.copy(id = "s2", title = "不提醒", reminderEnabled = false)
+        val result = CourseReminderLogic.findUpcomingScheduleReminders(
+            schedules = listOf(enabled, disabled),
+            termStart = termStart,
+            nowMillis = now,
+            zoneId = zone,
+            enabled = true,
+            leadMinutes = 15,
+            mutedNames = emptySet(),
+            horizonDays = 2,
+        )
+        assertEquals(1, result.size)
+        assertTrue(result[0].isSchedule)
+        assertEquals("二课报名", result[0].courseName)
+        assertEquals("09:00", result[0].startTimeText)
+        // 08:45 触发
+        val expected = LocalDate.of(2026, 9, 7).atTime(LocalTime.of(8, 45)).atZone(zone).toInstant().toEpochMilli()
+        assertEquals(expected, result[0].triggerAtMillis)
+    }
 }

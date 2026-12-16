@@ -106,6 +106,12 @@ private fun copy(context: Context, text: String) {
     cm.setPrimaryClip(ClipData.newPlainText("活动群号", text))
 }
 
+/** 复制活动群号并尝试拉起 QQ 加群页（供「报名时间临近」弹窗复用同一行为）。 */
+fun copyAndOpenQqGroup(context: Context, groupNo: String) {
+    copy(context, groupNo)
+    openQqGroup(context, groupNo)
+}
+
 /**
  * 拉起 QQ 加群页；失败时逐级回落。
  *

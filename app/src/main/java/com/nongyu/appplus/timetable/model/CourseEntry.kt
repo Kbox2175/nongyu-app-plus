@@ -118,6 +118,8 @@ data class ScheduleEntry(
     val startMinute: Int? = null,
     /** 特定时间段终点（一天中的第几分钟，1..1440）；为 null 时按 [startPeriod]..[endPeriod] 排课。 */
     val endMinute: Int? = null,
+    /** 是否为这条日程开启开始前提醒（独立于全局提醒开关；默认关）。 */
+    val reminderEnabled: Boolean = false,
 ) {
     init {
         require(day in 0..6) { "day 必须在 0..6，实际 $day" }

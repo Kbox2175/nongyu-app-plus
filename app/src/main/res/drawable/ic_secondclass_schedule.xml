@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  二课活动详情页 · 添加到日程：圆角方形日历（圆角矩形外框 + 顶部挂钉 + 横线 + 十字加号）。
+  与 ic_nav_calendar 同一笔画风格（stroke 2.04，24dp 网格）。
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+
+    <!-- 圆角矩形外框 -->
+    <path
+        android:pathData="M7,3 H17 A4,4 0 0 1 21,7 V17 A4,4 0 0 1 17,21 H7 A4,4 0 0 1 3,17 V7 A4,4 0 0 1 7,3 Z"
+        android:strokeColor="#000000"
+        android:strokeWidth="2.04"
+        android:strokeLineJoin="round" />
+    <!-- 顶部两个挂钉 -->
+    <path
+        android:pathData="M8.4,1.8 L8.4,6.2 M15.6,1.8 L15.6,6.2"
+        android:strokeColor="#000000"
+        android:strokeWidth="2.04"
+        android:strokeLineCap="round" />
+    <!-- 横向分隔线 -->
+    <path
+        android:pathData="M3,9.2 L21,9.2"
+        android:strokeColor="#000000"
+        android:strokeWidth="2.04"
+        android:strokeLineCap="round" />
+    <!-- 十字加号（添加到日程） -->
+    <path
+        android:pathData="M12,12.3 L12,17.4 M9.45,14.85 L14.55,14.85"
+        android:strokeColor="#000000"
+        android:strokeWidth="2.04"
+        android:strokeLineCap="round" />
+</vector>

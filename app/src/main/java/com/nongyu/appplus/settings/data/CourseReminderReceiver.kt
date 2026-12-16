@@ -42,8 +42,13 @@ class CourseReminderReceiver : BroadcastReceiver() {
                 val room = intent.getStringExtra(EXTRA_ROOM).orEmpty()
                 val periodRange = intent.getStringExtra(EXTRA_PERIOD_RANGE).orEmpty()
                 val startTime = intent.getStringExtra(EXTRA_START_TIME).orEmpty()
+                val isSchedule = intent.getBooleanExtra(EXTRA_IS_SCHEDULE, false)
                 val snapshot = SettingsStore(context).read()
-                if (snapshot.alertMode == TimetableAlertMode.NONE && !snapshot.notifyBeforeEvent) {
+                // 课程提醒受全局开关约束；自定义日程提醒只看该条日程自己的 reminderEnabled
+                if (!isSchedule &&
+                    snapshot.alertMode == TimetableAlertMode.NONE &&
+                    !snapshot.notifyBeforeEvent
+                ) {
                     return
                 }
                 if (courseName in snapshot.mutedCourseNames) {
@@ -56,6 +61,7 @@ class CourseReminderReceiver : BroadcastReceiver() {
                     room = room,
                     periodRange = periodRange,
                     startTime = startTime,
+                    isSchedule = isSchedule,
                 )
             }
         }
@@ -68,6 +74,7 @@ class CourseReminderReceiver : BroadcastReceiver() {
         const val EXTRA_ROOM = "room"
         const val EXTRA_PERIOD_RANGE = "period_range"
         const val EXTRA_START_TIME = "start_time"
+        const val EXTRA_IS_SCHEDULE = "is_schedule"
     }
 }
 
@@ -90,6 +97,7 @@ object CourseReminderExecutor {
         room: String,
         periodRange: String,
         startTime: String,
+        isSchedule: Boolean = false,
     ) {
         postNotification(
             context = context,
@@ -99,9 +107,28 @@ object CourseReminderExecutor {
             startTime = startTime,
             leadMinutes = snapshot.reminderLeadMinutes,
             showStopAction = snapshot.alertMode != TimetableAlertMode.NONE,
+            isSchedule = isSchedule,
         )
         when (snapshot.alertMode) {
-            TimetableAlertMode.NONE -> Unit
+            TimetableAlertMode.NONE -> {
+                // 自定义日程提醒在全局 alertMode=NONE 时仍要能震动/响铃，
+                // 否则「给这条日程开提醒」的开关就形同虚设。
+                if (isSchedule) {
+                    triggerVibration(
+                        context = context,
+                        frequency = snapshot.vibrationFrequency,
+                        intensity = snapshot.vibrationIntensity,
+                    )
+                    playRingtone(
+                        context = context,
+                        option = snapshot.ringtoneOption,
+                        customUri = snapshot.customRingtoneUri,
+                        volumePercent = snapshot.ringtoneVolumePercent,
+                        gradual = snapshot.ringtoneGradualIncrease,
+                        durationMs = 20_000L,
+                    )
+                }
+            }
             TimetableAlertMode.VIBRATION -> {
                 triggerVibration(
                     context = context,
@@ -183,6 +210,7 @@ object CourseReminderExecutor {
         startTime: String,
         leadMinutes: Int,
         showStopAction: Boolean,
+        isSchedule: Boolean = false,
     ) {
         if (Build.VERSION.SDK_INT >= 33) {
             val granted = ContextCompat.checkSelfPermission(
@@ -222,7 +250,7 @@ object CourseReminderExecutor {
         }
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle("上课提醒：$courseName")
+            .setContentTitle("${if (isSchedule) "日程提醒" else "上课提醒"}：$courseName")
             .setContentText(detailParts.joinToString(" · ").ifBlank { "课程即将开始" })
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
