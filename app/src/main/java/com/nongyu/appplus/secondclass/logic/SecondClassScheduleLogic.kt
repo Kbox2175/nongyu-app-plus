@@ -76,4 +76,8 @@ object SecondClassScheduleLogic {
     /** 日程条目 id：按活动 + 报名日期稳定生成，重复添加走 upsert 更新而不是新增。 */
     fun scheduleEntryId(actId: String, signupStart: LocalDateTime): String =
         "secondclass_${actId}_${signupStart.toLocalDate()}_${signupStart.hour}${signupStart.minute}"
+
+    /** 报名截止日程 id：与报名开始日程分开，避免同一活动的两个日程互相覆盖。 */
+    fun signupEndScheduleEntryId(actId: String, signupEnd: LocalDateTime): String =
+        "secondclass_${actId}_end_${signupEnd.toLocalDate()}_${signupEnd.hour}${signupEnd.minute}"
 }

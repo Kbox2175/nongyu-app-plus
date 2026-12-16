@@ -189,4 +189,38 @@ data class SettingsSnapshot(
     val useSystemBrowserForPartialOps: Boolean = false,
     /** 学期首日（开学日期）的 epochDay；0 表示沿用默认锚点 DEFAULT_TERM_START。 */
     val termStartEpochDay: Long = 0L,
+
+    // ---- 活动（第二课堂）设置 ----
+    /** 报名开始前提醒。 */
+    val activitySignupStartReminder: Boolean = true,
+    /** 报名开始提醒提前量（分钟）。 */
+    val activitySignupStartLeadMinutes: Int = 15,
+    /** 报名临近弹窗阈值（分钟）。 */
+    val activityNearbyWindowMinutes: Int = 20,
+    /** 报名截止前提醒。 */
+    val activitySignupEndReminder: Boolean = true,
+    /** 报名截止提醒提前量（分钟）。 */
+    val activitySignupEndLeadMinutes: Int = 60,
+    /** 添加日程时同时写入报名开始与报名截止两个日程。 */
+    val activityScheduleBothSignupTimes: Boolean = false,
+    /** 添加日程时与已有课程/日程冲突则提示。 */
+    val activityScheduleConflictWarn: Boolean = true,
+    /** 活动结束后自动清理对应日程。 */
+    val activityScheduleAutoCleanup: Boolean = false,
+    /** 日程颜色按活动类型自动分配。 */
+    val activityScheduleColorByType: Boolean = false,
+    /** 日程标题加「二课：」前缀。 */
+    val activityScheduleTitlePrefix: Boolean = true,
+    /** 日程备注带活动 ID。 */
+    val activityScheduleNoteActId: Boolean = true,
+    /** 默认时长：0 = 取活动时长，1 = 固定 1 小时。 */
+    val activityScheduleDurationMode: Int = 0,
+    /** 活动列表默认排序：0 报名开始、1 活动开始、2 最近发布。 */
+    val activityDefaultSort: Int = 0,
+    /** 记住上次活动筛选条件。 */
+    val activityRememberFilter: Boolean = true,
+    /** 展示个性化广告（关闭后探索列表过滤推广条目）。 */
+    val showPersonalizedAds: Boolean = true,
+    /** 开启用户画像（关闭后不上报点击/互动信号）。 */
+    val userProfilingEnabled: Boolean = true,
 )

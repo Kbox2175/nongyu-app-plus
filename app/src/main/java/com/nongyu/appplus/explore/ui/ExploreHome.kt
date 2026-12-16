@@ -129,6 +129,7 @@ fun ExploreHome(
     pendingNavigation: com.nongyu.appplus.shell.model.PageNavigationRequest? = null,
     onConsumeNavigation: (Long) -> Unit = {},
     onSubpageChange: (String?) -> Unit = {},
+    onOpenSettings: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -861,7 +862,7 @@ fun ExploreHome(
                                     .clip(CircleShape)
                                     .background(cardBg)
                                     .border(1.dp, cardBorder, CircleShape)
-                                    .clickable { showTextToast(context, "探索与活动设置页（下一步接入）") },
+                                    .clickable { onOpenSettings() },
                                 contentAlignment = Alignment.Center,
                             ) {
                                 SettingsGlyph(tint = subColor, modifier = Modifier.size(14.dp))

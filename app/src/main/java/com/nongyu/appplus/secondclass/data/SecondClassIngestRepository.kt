@@ -53,6 +53,37 @@ class SecondClassIngestRepository(
         submitActivities(token, payload)
     }
 
+    /**
+     * 「立刻刷新二课」：走 `GET /school/secondclass/cache/actList`。
+     *
+     * 命中缓存 → 提示数据已是最新；cache_miss → load 内部已按配方抓取并回灌内容流，
+     * 这里只把结果翻成用户可读文案（调用方负责 toast）。
+     */
+    suspend fun refreshSecondClass(
+        cacheRepo: SecondClassCacheRepository,
+        tokenHeld: Boolean,
+    ): String =
+        withContext(Dispatchers.IO) {
+            if (!tokenHeld) {
+                return@withContext "需先登录 i川农，请点上方「登录爱川农」"
+            }
+            when (val loaded = cacheRepo.load(
+                dataType = com.nongyu.appplus.net.model.SecondClassDataType.ACT_LIST,
+                tokenHeld = true,
+                formFields = mapOf("page" to "1", "sortType" to "2"),
+                skipSubmit = false,
+            )) {
+                is SecondClassCacheRepository.Loaded.Hit ->
+                    if (loaded.ingestToken.isNullOrBlank()) {
+                        "二课缓存已是最新"
+                    } else {
+                        "已刷新二课数据并回灌内容流"
+                    }
+
+                is SecondClassCacheRepository.Loaded.Miss -> "刷新二课失败：${loaded.reason}"
+            }
+        }
+
     /** 提交列表回灌数据；返回是否提交成功。 */
     suspend fun submitActivities(ingestToken: String, payload: JsonElement?): Boolean =
         withContext(Dispatchers.IO) {

@@ -134,9 +134,11 @@ fun SecondClassAddScheduleDialog(
 ) {
     val context = LocalContext.current
     val colors = NongyuTheme.colors
-    val leadMinutes = remember { SettingsStore(context).read().reminderLeadMinutes }
+    val settings = remember { SettingsStore(context).read() }
+    val leadMinutes = remember { settings.reminderLeadMinutes }
 
     val defaultStart = remember { SecondClassScheduleLogic.parseDateTime(signupStartTime) }
+    val defaultEnd = remember { SecondClassScheduleLogic.parseDateTime(signupEndTime) }
     var date by remember {
         mutableStateOf(defaultStart?.toLocalDate() ?: LocalDate.now())
     }
@@ -148,11 +150,15 @@ fun SecondClassAddScheduleDialog(
     }
     var endMinute by remember {
         mutableIntStateOf(
-            SecondClassScheduleLogic.defaultEndMinute(
-                startMinute = startMinute,
-                signupEndTime = signupEndTime,
-                startDate = date,
-            ),
+            if (settings.activityScheduleDurationMode == 1) {
+                (startMinute + 60).coerceIn(startMinute + 15, 24 * 60)
+            } else {
+                SecondClassScheduleLogic.defaultEndMinute(
+                    startMinute = startMinute,
+                    signupEndTime = signupEndTime,
+                    startDate = date,
+                )
+            },
         )
     }
     var reminderEnabled by remember { mutableStateOf(true) }
@@ -314,24 +320,56 @@ fun SecondClassAddScheduleDialog(
                         }
                         val week = SecondClassScheduleLogic.termWeekOf(date, TermStartHolder.current)
                         val now = LocalDateTime.now().toString()
+                        val startAt = date.atTime(startMinute / 60, startMinute % 60)
+                        val titleText = if (settings.activityScheduleTitlePrefix) {
+                            "二课：${title.ifBlank { "活动报名" }}"
+                        } else {
+                            title.ifBlank { "二课活动报名" }
+                        }
+                        val contentText = buildString {
+                            append("二课活动报名")
+                            val range = listOfNotNull(signupStartTime, signupEndTime)
+                                .filter { it.isNotBlank() }
+                                .joinToString(" ~ ")
+                            if (range.isNotBlank()) append("\n报名时间：$range")
+                            if (settings.activityScheduleNoteActId) append("\n活动 ID：$actId")
+                        }
                         val built = ScheduleTimeHelper.buildEntry(
-                            id = SecondClassScheduleLogic.scheduleEntryId(actId, date.atTime(startMinute / 60, startMinute % 60)),
-                            title = title.ifBlank { "二课活动报名" },
-                            content = buildString {
-                                append("二课活动报名")
-                                val range = listOfNotNull(signupStartTime, signupEndTime)
-                                    .filter { it.isNotBlank() }
-                                    .joinToString(" ~ ")
-                                if (range.isNotBlank()) append("\n报名时间：$range")
-                            },
+                            id = SecondClassScheduleLogic.scheduleEntryId(actId, startAt),
+                            title = titleText,
+                            content = contentText,
                             location = address.orEmpty(),
                             day = date.dayOfWeek.value - 1,
                             week = week,
-                            colorIndex = 0,
+                            colorIndex = if (settings.activityScheduleColorByType) 1 else 0,
                             timeSpec = ScheduleTimeSpec.ExactMinutes(startMinute, endMinute),
                             nowIso = now,
                         ).copy(reminderEnabled = reminderEnabled)
-                        api.upsertAll(listOf(built))
+                        val entries = mutableListOf(built)
+                        // 同时写入报名截止日程（若报名截止时间可解析且晚于当前日期）。
+                        if (settings.activityScheduleBothSignupTimes && defaultEnd != null) {
+                            val endDate = defaultEnd.toLocalDate()
+                            val endStart = defaultEnd.hour * 60 + defaultEnd.minute
+                            val endWeek = SecondClassScheduleLogic.termWeekOf(endDate, TermStartHolder.current)
+                            entries += ScheduleTimeHelper.buildEntry(
+                                id = SecondClassScheduleLogic.signupEndScheduleEntryId(actId, defaultEnd),
+                                title = "二课：${title.ifBlank { "活动" }} 报名截止",
+                                content = buildString {
+                                    append("二课活动报名截止")
+                                    if (settings.activityScheduleNoteActId) append("\n活动 ID：$actId")
+                                },
+                                location = address.orEmpty(),
+                                day = endDate.dayOfWeek.value - 1,
+                                week = endWeek,
+                                colorIndex = if (settings.activityScheduleColorByType) 2 else 0,
+                                timeSpec = ScheduleTimeSpec.ExactMinutes(
+                                    endStart,
+                                    (endStart + 30).coerceAtMost(24 * 60),
+                                ),
+                                nowIso = now,
+                            ).copy(reminderEnabled = reminderEnabled)
+                        }
+                        api.upsertAll(entries)
                         // 日程有独立的 per-entry 提醒，写入后立即按最新日程重排提醒
                         CourseReminderScheduler.reschedule(context, SettingsStore(context).read())
                         showTextToast(context, "已添加到课表日程", uiScale)

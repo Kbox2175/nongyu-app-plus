@@ -323,6 +323,9 @@ fun SecondClassActivityDetailSheet(
 ) {
     val context = LocalContext.current
     val repo = remember(context) { SecondClassActivityRepository.from(context) }
+    val activitySettings = remember(context) {
+        com.nongyu.appplus.settings.data.SettingsStore(context).read()
+    }
     val colors = NongyuTheme.colors
     val panelBg = if (isNight) Color(0xFF232A25) else Color(0xFFF4F8F6)
     val panelBorder = if (isNight) Color(0xFF2E3831) else colors.surface.colorOutline
@@ -423,6 +426,7 @@ fun SecondClassActivityDetailSheet(
                         } else if (SecondClassScheduleLogic.isSignupNearby(
                                 signupStartTime = signupStart,
                                 now = java.time.LocalDateTime.now(),
+                                windowMinutes = activitySettings.activityNearbyWindowMinutes,
                             )
                         ) {
                             nearbySignupStart = signupStart

@@ -47,6 +47,22 @@ class SettingsStore(
             disableWebVpn = prefs.getBoolean(KEY_DISABLE_WEBVPN, false),
             useSystemBrowserForPartialOps = prefs.getBoolean(KEY_USE_SYSTEM_BROWSER, false),
             termStartEpochDay = prefs.getLong(KEY_TERM_START_EPOCH_DAY, 0L),
+            activitySignupStartReminder = prefs.getBoolean(KEY_ACT_SIGNUP_START_REMINDER, true),
+            activitySignupStartLeadMinutes = prefs.getInt(KEY_ACT_SIGNUP_START_LEAD, 15).coerceIn(5, 120),
+            activityNearbyWindowMinutes = prefs.getInt(KEY_ACT_NEARBY_WINDOW, 20).coerceIn(5, 60),
+            activitySignupEndReminder = prefs.getBoolean(KEY_ACT_SIGNUP_END_REMINDER, true),
+            activitySignupEndLeadMinutes = prefs.getInt(KEY_ACT_SIGNUP_END_LEAD, 60).coerceIn(5, 24 * 60),
+            activityScheduleBothSignupTimes = prefs.getBoolean(KEY_ACT_SCHEDULE_BOTH, false),
+            activityScheduleConflictWarn = prefs.getBoolean(KEY_ACT_SCHEDULE_CONFLICT, true),
+            activityScheduleAutoCleanup = prefs.getBoolean(KEY_ACT_SCHEDULE_CLEANUP, false),
+            activityScheduleColorByType = prefs.getBoolean(KEY_ACT_SCHEDULE_COLOR_BY_TYPE, false),
+            activityScheduleTitlePrefix = prefs.getBoolean(KEY_ACT_SCHEDULE_TITLE_PREFIX, true),
+            activityScheduleNoteActId = prefs.getBoolean(KEY_ACT_SCHEDULE_NOTE_ACT_ID, true),
+            activityScheduleDurationMode = prefs.getInt(KEY_ACT_SCHEDULE_DURATION, 0).coerceIn(0, 1),
+            activityDefaultSort = prefs.getInt(KEY_ACT_DEFAULT_SORT, 0).coerceIn(0, 2),
+            activityRememberFilter = prefs.getBoolean(KEY_ACT_REMEMBER_FILTER, true),
+            showPersonalizedAds = prefs.getBoolean(KEY_SHOW_PERSONALIZED_ADS, true),
+            userProfilingEnabled = prefs.getBoolean(KEY_USER_PROFILING_ENABLED, true),
         ),
     )
 
@@ -78,6 +94,22 @@ class SettingsStore(
             .putBoolean(KEY_DISABLE_WEBVPN, clean.disableWebVpn)
             .putBoolean(KEY_USE_SYSTEM_BROWSER, clean.useSystemBrowserForPartialOps)
             .putLong(KEY_TERM_START_EPOCH_DAY, clean.termStartEpochDay)
+            .putBoolean(KEY_ACT_SIGNUP_START_REMINDER, clean.activitySignupStartReminder)
+            .putInt(KEY_ACT_SIGNUP_START_LEAD, clean.activitySignupStartLeadMinutes)
+            .putInt(KEY_ACT_NEARBY_WINDOW, clean.activityNearbyWindowMinutes)
+            .putBoolean(KEY_ACT_SIGNUP_END_REMINDER, clean.activitySignupEndReminder)
+            .putInt(KEY_ACT_SIGNUP_END_LEAD, clean.activitySignupEndLeadMinutes)
+            .putBoolean(KEY_ACT_SCHEDULE_BOTH, clean.activityScheduleBothSignupTimes)
+            .putBoolean(KEY_ACT_SCHEDULE_CONFLICT, clean.activityScheduleConflictWarn)
+            .putBoolean(KEY_ACT_SCHEDULE_CLEANUP, clean.activityScheduleAutoCleanup)
+            .putBoolean(KEY_ACT_SCHEDULE_COLOR_BY_TYPE, clean.activityScheduleColorByType)
+            .putBoolean(KEY_ACT_SCHEDULE_TITLE_PREFIX, clean.activityScheduleTitlePrefix)
+            .putBoolean(KEY_ACT_SCHEDULE_NOTE_ACT_ID, clean.activityScheduleNoteActId)
+            .putInt(KEY_ACT_SCHEDULE_DURATION, clean.activityScheduleDurationMode)
+            .putInt(KEY_ACT_DEFAULT_SORT, clean.activityDefaultSort)
+            .putBoolean(KEY_ACT_REMEMBER_FILTER, clean.activityRememberFilter)
+            .putBoolean(KEY_SHOW_PERSONALIZED_ADS, clean.showPersonalizedAds)
+            .putBoolean(KEY_USER_PROFILING_ENABLED, clean.userProfilingEnabled)
             .apply()
     }
 
@@ -112,5 +144,23 @@ class SettingsStore(
         const val KEY_DISABLE_WEBVPN = "browser.disableWebVpn"
         const val KEY_USE_SYSTEM_BROWSER = "browser.useSystemBrowser"
         const val KEY_TERM_START_EPOCH_DAY = "timetable.termStartEpochDay"
+
+        // 活动（第二课堂）设置
+        const val KEY_ACT_SIGNUP_START_REMINDER = "activity.signupStartReminder"
+        const val KEY_ACT_SIGNUP_START_LEAD = "activity.signupStartLeadMinutes"
+        const val KEY_ACT_NEARBY_WINDOW = "activity.nearbyWindowMinutes"
+        const val KEY_ACT_SIGNUP_END_REMINDER = "activity.signupEndReminder"
+        const val KEY_ACT_SIGNUP_END_LEAD = "activity.signupEndLeadMinutes"
+        const val KEY_ACT_SCHEDULE_BOTH = "activity.scheduleBothSignupTimes"
+        const val KEY_ACT_SCHEDULE_CONFLICT = "activity.scheduleConflictWarn"
+        const val KEY_ACT_SCHEDULE_CLEANUP = "activity.scheduleAutoCleanup"
+        const val KEY_ACT_SCHEDULE_COLOR_BY_TYPE = "activity.scheduleColorByType"
+        const val KEY_ACT_SCHEDULE_TITLE_PREFIX = "activity.scheduleTitlePrefix"
+        const val KEY_ACT_SCHEDULE_NOTE_ACT_ID = "activity.scheduleNoteActId"
+        const val KEY_ACT_SCHEDULE_DURATION = "activity.scheduleDurationMode"
+        const val KEY_ACT_DEFAULT_SORT = "activity.defaultSort"
+        const val KEY_ACT_REMEMBER_FILTER = "activity.rememberFilter"
+        const val KEY_SHOW_PERSONALIZED_ADS = "activity.showPersonalizedAds"
+        const val KEY_USER_PROFILING_ENABLED = "activity.userProfilingEnabled"
     }
 }

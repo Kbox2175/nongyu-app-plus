@@ -142,7 +142,6 @@ fun rememberUnifiedSettingsController(
     var safetyDialog by remember { mutableStateOf<AccountSafetyDialog?>(null) }
     var activeSubpage by remember { mutableStateOf<SettingsSubpage?>(null) }
     var showTermStartDateDialog by remember { mutableStateOf(false) }
-    var showMyQrDialog by remember { mutableStateOf(false) }
 
     fun performCalendarSync() {
         scope.launch {
@@ -370,14 +369,6 @@ fun rememberUnifiedSettingsController(
         termStartSummary = settingsState.termStart.toString(),
     )
 
-    if (showMyQrDialog) {
-        com.nongyu.appplus.explore.ui.ExploreMeQrDialog(
-            uiScale = uiScale,
-            isNight = NongyuTheme.colors.surface.colorCard.red < 0.5f,
-            onDismiss = { showMyQrDialog = false },
-        )
-    }
-
     return UnifiedSettingsController(
         content = content,
         activeSubpage = activeSubpage,
@@ -486,6 +477,89 @@ fun rememberUnifiedSettingsController(
                 // 2. 活动
                 ActivitySettings.Keys.PuLogin -> {
                     PuLoginDialogScheduler.request(PuLoginTrigger.MANUAL)
+                }
+                ActivitySettings.Keys.SignupStartReminder -> {
+                    settingsState.updateSnapshot {
+                        copy(activitySignupStartReminder = !activitySignupStartReminder)
+                    }
+                }
+                ActivitySettings.Keys.SignupEndReminder -> {
+                    settingsState.updateSnapshot {
+                        copy(activitySignupEndReminder = !activitySignupEndReminder)
+                    }
+                }
+                ActivitySettings.Keys.ScheduleBoth -> {
+                    settingsState.updateSnapshot {
+                        copy(activityScheduleBothSignupTimes = !activityScheduleBothSignupTimes)
+                    }
+                }
+                ActivitySettings.Keys.ScheduleConflictWarn -> {
+                    settingsState.updateSnapshot {
+                        copy(activityScheduleConflictWarn = !activityScheduleConflictWarn)
+                    }
+                }
+                ActivitySettings.Keys.ScheduleAutoCleanup -> {
+                    settingsState.updateSnapshot {
+                        copy(activityScheduleAutoCleanup = !activityScheduleAutoCleanup)
+                    }
+                }
+                ActivitySettings.Keys.ScheduleColorByType -> {
+                    settingsState.updateSnapshot {
+                        copy(activityScheduleColorByType = !activityScheduleColorByType)
+                    }
+                }
+                ActivitySettings.Keys.ScheduleTitlePrefix -> {
+                    settingsState.updateSnapshot {
+                        copy(activityScheduleTitlePrefix = !activityScheduleTitlePrefix)
+                    }
+                }
+                ActivitySettings.Keys.ScheduleNoteActId -> {
+                    settingsState.updateSnapshot {
+                        copy(activityScheduleNoteActId = !activityScheduleNoteActId)
+                    }
+                }
+                ActivitySettings.Keys.RememberFilter -> {
+                    settingsState.updateSnapshot {
+                        copy(activityRememberFilter = !activityRememberFilter)
+                    }
+                }
+                ActivitySettings.Keys.ShowPersonalizedAds -> {
+                    settingsState.updateSnapshot {
+                        copy(showPersonalizedAds = !showPersonalizedAds)
+                    }
+                }
+                ActivitySettings.Keys.UserProfiling -> {
+                    settingsState.updateSnapshot {
+                        copy(userProfilingEnabled = !userProfilingEnabled)
+                    }
+                }
+                ActivitySettings.Keys.RefreshSecondClass -> {
+                    scope.launch {
+                        val msg = withContext(Dispatchers.IO) {
+                            val repo = com.nongyu.appplus.secondclass.data.SecondClassIngestRepository(
+                                NetHolder.feed(context),
+                            )
+                            val cacheRepo =
+                                com.nongyu.appplus.secondclass.data.SecondClassCacheRepository.from(context)
+                            val tokenHeld =
+                                com.nongyu.appplus.secondclass.data.SecondClassSessionRepository(context)
+                                    .isHeld()
+                            repo.refreshSecondClass(cacheRepo, tokenHeld)
+                        }
+                        showTextToast(context, msg, uiScale = uiScale)
+                    }
+                }
+                ActivitySettings.Keys.GoTimetableReminder -> {
+                    activeSubpage = SettingsSubpage.TimetableReminder
+                }
+                ActivitySettings.Keys.GoCustomSchedules -> {
+                    activeSubpage = SettingsSubpage.TimetableSchedules
+                }
+                ActivitySettings.Keys.GoPermissionChecker -> {
+                    activeSubpage = SettingsSubpage.PermissionChecker
+                }
+                ActivitySettings.Keys.Feedback -> {
+                    activeSubpage = SettingsSubpage.Feedback("活动")
                 }
 
                 // 3. 浏览器
@@ -639,26 +713,8 @@ fun rememberUnifiedSettingsController(
                 UserSettings.Keys.PostManage -> {
                     activeSubpage = SettingsSubpage.UserPostManage
                 }
-                UserSettings.Keys.MessageManage,
-                UserSettings.Keys.GoProfileMe,
-                UserSettings.Keys.GoExploreMe,
-                UserSettings.Keys.GoExploreFriends,
-                UserSettings.Keys.GoExploreMessages -> {
-                    val target = when (key) {
-                        UserSettings.Keys.MessageManage -> AppPageId.PROFILE_INBOX
-                        UserSettings.Keys.GoProfileMe -> AppPageId.PROFILE_ME
-                        UserSettings.Keys.GoExploreMe -> AppPageId.EXPLORE_ME
-                        UserSettings.Keys.GoExploreFriends -> AppPageId.EXPLORE_ME_FRIENDS
-                        else -> AppPageId.EXPLORE_ME_MESSAGES
-                    }
-                    val src = CurrentPageHolder.current.takeIf { it.startsWith(AppPageId.PROFILE_SETTING) }
-                        ?: AppPageId.PROFILE_SETTING_USER
-                    settingsState.open = false
-                    onDismissHost()
-                    PageNavigator.navigateTo(target, sourcePage = src)
-                }
-                UserSettings.Keys.GoExploreQr -> {
-                    showMyQrDialog = true
+                UserSettings.Keys.MessageManage -> {
+                    PageNavigator.navigateTo(AppPageId.PROFILE_INBOX)
                 }
                 UserSettings.Keys.Logout -> {
                     safetyDialog = AccountSafetyDialog.LOGOUT
@@ -710,6 +766,34 @@ fun rememberUnifiedSettingsController(
                 AppSettings.Keys.StartupTab -> {
                     settingsState.updateSnapshot {
                         SettingsLinkage.setStartupTab(this, index)
+                    }
+                }
+                ActivitySettings.Keys.SignupStartLead -> {
+                    val minutes = listOf(5, 10, 15, 30, 60).getOrElse(index) { 15 }
+                    settingsState.updateSnapshot {
+                        copy(activitySignupStartLeadMinutes = minutes)
+                    }
+                }
+                ActivitySettings.Keys.NearbyWindow -> {
+                    val minutes = listOf(5, 10, 20, 30).getOrElse(index) { 20 }
+                    settingsState.updateSnapshot {
+                        copy(activityNearbyWindowMinutes = minutes)
+                    }
+                }
+                ActivitySettings.Keys.SignupEndLead -> {
+                    val minutes = listOf(30, 60, 360, 1440).getOrElse(index) { 60 }
+                    settingsState.updateSnapshot {
+                        copy(activitySignupEndLeadMinutes = minutes)
+                    }
+                }
+                ActivitySettings.Keys.ScheduleDuration -> {
+                    settingsState.updateSnapshot {
+                        copy(activityScheduleDurationMode = index.coerceIn(0, 1))
+                    }
+                }
+                ActivitySettings.Keys.DefaultSort -> {
+                    settingsState.updateSnapshot {
+                        copy(activityDefaultSort = index.coerceIn(0, 2))
                     }
                 }
                 else -> {

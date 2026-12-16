@@ -179,16 +179,48 @@ object TimetableSettings {
 }
 
 /**
- * 2. 活动设置（含第二课堂入口与后续活动偏好）。
+ * 2. 活动设置（第二课堂登录 + 活动偏好 + 数据与反馈）。
+ *
+ * 跳转项（第二课堂列表 / 探索校园）不单开分组，直接放在相关分组里用 subtitle 说明去向。
  */
 object ActivitySettings {
     object Keys {
         val GroupSecondClass = SettingsEntryKey("activity.group.secondClass")
         val PuLogin = SettingsEntryKey("activity.puLogin")
-        val Placeholder = SettingsEntryKey("activity.placeholder")
+
+        val GroupSignup = SettingsEntryKey("activity.group.signup")
+        val SignupStartReminder = SettingsEntryKey("activity.signupStartReminder")
+        val SignupStartLead = SettingsEntryKey("activity.signupStartLead")
+        val NearbyWindow = SettingsEntryKey("activity.nearbyWindow")
+        val SignupEndReminder = SettingsEntryKey("activity.signupEndReminder")
+        val SignupEndLead = SettingsEntryKey("activity.signupEndLead")
+        val GoTimetableReminder = SettingsEntryKey("activity.goTimetableReminder")
+
+        val GroupSchedule = SettingsEntryKey("activity.group.schedule")
+        val ScheduleBoth = SettingsEntryKey("activity.scheduleBoth")
+        val ScheduleConflictWarn = SettingsEntryKey("activity.scheduleConflictWarn")
+        val ScheduleAutoCleanup = SettingsEntryKey("activity.scheduleAutoCleanup")
+        val ScheduleColorByType = SettingsEntryKey("activity.scheduleColorByType")
+        val ScheduleTitlePrefix = SettingsEntryKey("activity.scheduleTitlePrefix")
+        val ScheduleNoteActId = SettingsEntryKey("activity.scheduleNoteActId")
+        val ScheduleDuration = SettingsEntryKey("activity.scheduleDuration")
+        val GoCustomSchedules = SettingsEntryKey("activity.goCustomSchedules")
+
+        val GroupList = SettingsEntryKey("activity.group.list")
+        val DefaultSort = SettingsEntryKey("activity.defaultSort")
+        val RememberFilter = SettingsEntryKey("activity.rememberFilter")
+
+        val GroupPrivacy = SettingsEntryKey("activity.group.privacy")
+        val ShowPersonalizedAds = SettingsEntryKey("activity.showPersonalizedAds")
+        val UserProfiling = SettingsEntryKey("activity.userProfiling")
+        val GoPermissionChecker = SettingsEntryKey("activity.goPermissionChecker")
+
+        val GroupData = SettingsEntryKey("activity.group.data")
+        val RefreshSecondClass = SettingsEntryKey("activity.refreshSecondClass")
+        val Feedback = SettingsEntryKey("activity.feedback")
     }
 
-    fun build(): SettingsSection = SettingsSection(
+    fun build(snapshot: SettingsSnapshot): SettingsSection = SettingsSection(
         key = SettingsSectionKey.Activity,
         title = "活动设置",
         entries = listOf(
@@ -198,13 +230,157 @@ object ActivitySettings {
                 title = "登录爱川农",
                 subtitle = "绑定或刷新 i川农 账号，同步第二课堂学分与活动",
             ),
-            SettingsInfoEntry(
-                key = Keys.Placeholder,
-                title = "更多活动偏好即将上线",
-                subtitle = "后续版本将补充活动订阅、提醒与展示设置",
+
+            SettingsGroupHeader(Keys.GroupSignup, "报名与提醒"),
+            SettingsSwitchEntry(
+                key = Keys.SignupStartReminder,
+                title = "报名开始前提醒",
+                subtitle = "活动报名开始前发送通知提醒",
+                isOn = snapshot.activitySignupStartReminder,
+            ),
+            SettingsChoiceEntry(
+                key = Keys.SignupStartLead,
+                title = "报名开始提醒提前量",
+                subtitle = "当前：提前 ${snapshot.activitySignupStartLeadMinutes} 分钟",
+                options = listOf("5 分钟", "10 分钟", "15 分钟", "30 分钟", "60 分钟"),
+                selectedIndex = leadIndex(snapshot.activitySignupStartLeadMinutes, SIGNUP_START_LEADS),
+            ),
+            SettingsChoiceEntry(
+                key = Keys.NearbyWindow,
+                title = "报名临近弹窗阈值",
+                subtitle = "距离报名开始多久内点详情先弹临近提示（当前 ${snapshot.activityNearbyWindowMinutes} 分钟）",
+                options = listOf("5 分钟", "10 分钟", "20 分钟", "30 分钟"),
+                selectedIndex = leadIndex(snapshot.activityNearbyWindowMinutes, NEARBY_WINDOWS),
+            ),
+            SettingsSwitchEntry(
+                key = Keys.SignupEndReminder,
+                title = "报名截止前提醒",
+                subtitle = "活动报名即将截止时发送通知提醒",
+                isOn = snapshot.activitySignupEndReminder,
+            ),
+            SettingsChoiceEntry(
+                key = Keys.SignupEndLead,
+                title = "报名截止提醒提前量",
+                subtitle = "当前：提前 ${leadText(snapshot.activitySignupEndLeadMinutes)}",
+                options = listOf("30 分钟", "1 小时", "6 小时", "1 天"),
+                selectedIndex = leadIndex(snapshot.activitySignupEndLeadMinutes, SIGNUP_END_LEADS),
+            ),
+            SettingsActionEntry(
+                key = Keys.GoTimetableReminder,
+                title = "课程提醒与铃声",
+                subtitle = "点击前往课程表 → 课程提醒设置（提前量、震动与铃声）",
+            ),
+
+            SettingsGroupHeader(Keys.GroupSchedule, "日程联动"),
+            SettingsSwitchEntry(
+                key = Keys.ScheduleBoth,
+                title = "同时写入报名开始与报名截止两个日程",
+                subtitle = "关闭时只写入报名开始日程",
+                isOn = snapshot.activityScheduleBothSignupTimes,
+            ),
+            SettingsSwitchEntry(
+                key = Keys.ScheduleConflictWarn,
+                title = "时间冲突时提示",
+                subtitle = "与已有课程或日程时间重叠时给出提示",
+                isOn = snapshot.activityScheduleConflictWarn,
+            ),
+            SettingsSwitchEntry(
+                key = Keys.ScheduleAutoCleanup,
+                title = "活动结束后自动清理日程",
+                subtitle = "活动结束或报名截止后移除对应课表日程",
+                isOn = snapshot.activityScheduleAutoCleanup,
+            ),
+            SettingsSwitchEntry(
+                key = Keys.ScheduleColorByType,
+                title = "日程按活动类型配色",
+                subtitle = "根据活动类型自动选择日程颜色",
+                isOn = snapshot.activityScheduleColorByType,
+            ),
+            SettingsSwitchEntry(
+                key = Keys.ScheduleTitlePrefix,
+                title = "日程标题加「二课：」前缀",
+                subtitle = "便于在课表中与课程区分",
+                isOn = snapshot.activityScheduleTitlePrefix,
+            ),
+            SettingsSwitchEntry(
+                key = Keys.ScheduleNoteActId,
+                title = "日程备注带活动 ID",
+                subtitle = "在日程内容里附上活动 ID，便于回查",
+                isOn = snapshot.activityScheduleNoteActId,
+            ),
+            SettingsChoiceEntry(
+                key = Keys.ScheduleDuration,
+                title = "默认日程时长",
+                subtitle = "添加日程时自动填入的时长",
+                options = listOf("取活动时长", "固定 1 小时"),
+                selectedIndex = snapshot.activityScheduleDurationMode.coerceIn(0, 1),
+            ),
+            SettingsActionEntry(
+                key = Keys.GoCustomSchedules,
+                title = "全部自定义日程",
+                subtitle = "点击前往课程表 → 全部自定义日程（查看、编辑与删除）",
+            ),
+
+            SettingsGroupHeader(Keys.GroupList, "列表与展示"),
+            SettingsChoiceEntry(
+                key = Keys.DefaultSort,
+                title = "活动列表默认排序",
+                subtitle = "进入活动列表时使用的排序方式",
+                options = listOf("报名开始", "活动开始", "最近发布"),
+                selectedIndex = snapshot.activityDefaultSort.coerceIn(0, 2),
+            ),
+            SettingsSwitchEntry(
+                key = Keys.RememberFilter,
+                title = "记住上次筛选条件",
+                subtitle = "下次进入活动列表恢复上次的筛选与排序",
+                isOn = snapshot.activityRememberFilter,
+            ),
+
+            SettingsGroupHeader(Keys.GroupPrivacy, "隐私与个性化"),
+            SettingsSwitchEntry(
+                key = Keys.ShowPersonalizedAds,
+                title = "展示个性化广告",
+                subtitle = "关闭后探索列表不展示推广条目",
+                isOn = snapshot.showPersonalizedAds,
+            ),
+            SettingsSwitchEntry(
+                key = Keys.UserProfiling,
+                title = "开启用户画像",
+                subtitle = "关闭后不再上报点击与互动信号用于个性化推荐",
+                isOn = snapshot.userProfilingEnabled,
+            ),
+            SettingsActionEntry(
+                key = Keys.GoPermissionChecker,
+                title = "权限检测",
+                subtitle = "点击前往权限与协议 → 检测权限（通知、定位与日历）",
+            ),
+
+            SettingsGroupHeader(Keys.GroupData, "数据与反馈"),
+            SettingsActionEntry(
+                key = Keys.RefreshSecondClass,
+                title = "立刻刷新二课",
+                subtitle = "请求后端取最新配方并回灌活动列表到内容流",
+            ),
+            SettingsActionEntry(
+                key = Keys.Feedback,
+                title = "活动问题反馈",
+                subtitle = "反馈活动信息、报名时间或展示异常",
             ),
         ),
     )
+
+    private val SIGNUP_START_LEADS = listOf(5, 10, 15, 30, 60)
+    private val NEARBY_WINDOWS = listOf(5, 10, 20, 30)
+    private val SIGNUP_END_LEADS = listOf(30, 60, 360, 1440)
+
+    private fun leadIndex(value: Int, options: List<Int>): Int =
+        options.indexOf(value).takeIf { it >= 0 } ?: options.indexOfFirst { it >= value }.takeIf { it >= 0 } ?: 0
+
+    private fun leadText(minutes: Int): String = when {
+        minutes >= 1440 -> "${minutes / 1440} 天"
+        minutes >= 60 -> "${minutes / 60} 小时"
+        else -> "$minutes 分钟"
+    }
 }
 
 /**
@@ -415,13 +591,6 @@ object UserSettings {
         val PostManage = SettingsEntryKey("user.postManage")
         val MessageManage = SettingsEntryKey("user.messageManage")
 
-        val GroupJump = SettingsEntryKey("user.group.jump")
-        val GoProfileMe = SettingsEntryKey("user.goProfileMe")
-        val GoExploreMe = SettingsEntryKey("user.goExploreMe")
-        val GoExploreFriends = SettingsEntryKey("user.goExploreFriends")
-        val GoExploreMessages = SettingsEntryKey("user.goExploreMessages")
-        val GoExploreQr = SettingsEntryKey("user.goExploreQr")
-
         val GroupSecurity = SettingsEntryKey("user.group.security")
         val Logout = SettingsEntryKey("user.logout")
         val FreezeAccount = SettingsEntryKey("user.freezeAccount")
@@ -483,33 +652,6 @@ object UserSettings {
                 key = Keys.MessageManage,
                 title = "信息管理",
                 subtitle = "查看校内通知与系统消息",
-            ),
-
-            SettingsGroupHeader(Keys.GroupJump, "快捷跳转"),
-            SettingsActionEntry(
-                key = Keys.GoProfileMe,
-                title = "个人中心（我）",
-                subtitle = "查看学校档案、农屿信息与公开资料配置",
-            ),
-            SettingsActionEntry(
-                key = Keys.GoExploreMe,
-                title = "探索 · 我的主页",
-                subtitle = "查看发帖、点赞、收藏与浏览记录",
-            ),
-            SettingsActionEntry(
-                key = Keys.GoExploreFriends,
-                title = "朋友与群聊",
-                subtitle = "搜索好友、管理新朋友申请与群聊",
-            ),
-            SettingsActionEntry(
-                key = Keys.GoExploreMessages,
-                title = "社交信息",
-                subtitle = "查看农屿社区互动与系统通知",
-            ),
-            SettingsActionEntry(
-                key = Keys.GoExploreQr,
-                title = "我的二维码",
-                subtitle = "展示或刷新加好友二维码",
             ),
         )
 
@@ -651,7 +793,7 @@ object SettingsBuilders {
                 lastSyncSummary = lastSyncSummary,
                 termStartSummary = termStartSummary,
             ),
-            ActivitySettings.build(),
+            ActivitySettings.build(snapshot = snapshot),
             BrowserSettings.build(snapshot = snapshot),
             AppSettings.build(
                 snapshot = snapshot,

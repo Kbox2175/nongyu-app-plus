@@ -36,9 +36,14 @@ object ExploreRepository {
 
         if (feedResp != null && feedResp.isSuccessful) {
             val body = feedResp.body()
-            val items = body?.items.orEmpty().mapIndexed { idx, dto ->
-                mapFeedItem(dto, idx)
-            }
+            val showAds = com.nongyu.appplus.settings.data.SettingsStore(appCtx)
+                .read()
+                .showPersonalizedAds
+            val items = body?.items.orEmpty()
+                .filter { dto -> showAds || !dto.sponsored }
+                .mapIndexed { idx, dto ->
+                    mapFeedItem(dto, idx)
+                }
             return@withContext ExploreFeedSnapshot(
                 items = items,
                 nextCursor = body?.next?.takeIf { it.isNotBlank() },

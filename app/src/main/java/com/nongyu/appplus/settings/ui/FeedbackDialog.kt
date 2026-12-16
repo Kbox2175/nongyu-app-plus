@@ -63,6 +63,7 @@ internal fun resolveFeedbackCategoryKey(rawCategory: String): String = when (raw
     "课程表", "timetable" -> "timetable"
     "浏览器", "browser" -> "browser"
     "软件", "app" -> "app"
+    "活动", "activity" -> "activity"
     else -> "other"
 }
 
@@ -94,6 +95,7 @@ fun FeedbackDialog(
     val categories = remember {
         listOf(
             "timetable" to "课程表",
+            "activity" to "活动",
             "browser" to "浏览器",
             "app" to "软件",
             "other" to "其他",

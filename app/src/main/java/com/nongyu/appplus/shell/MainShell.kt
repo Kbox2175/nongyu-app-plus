@@ -375,6 +375,11 @@ fun MainShell() {
                         PageNavigator.consumePending(navId)
                     },
                     onSubpageChange = { exploreSubpage = it },
+                    onOpenSettings = {
+                        settingsState.sectionKey = SettingsSectionKey.Activity
+                        settingsState.gearCenterPx = null
+                        settingsState.open = true
+                    },
                 )
             },
             profile = {

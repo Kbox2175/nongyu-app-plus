@@ -66,6 +66,7 @@ object SettingsLinkage {
         TIMETABLE_REMINDER("课程提醒与闹钟", "震动/闹钟模式、提前时间、震动/铃声设置、单课开关、系统日历同步"),
         BROWSER_WEBVPN("浏览器与 WebVPN", "WebVPN 开关、保存凭据、退出清理、默认 UA、系统浏览器打开"),
         APP_APPEARANCE("软件与外观", "启动默认页面、个人页夜间氛围"),
+        ACTIVITY("活动与二课", "报名提醒、日程联动、列表排序、个性化广告与用户画像"),
     }
 
     fun resetAll(snapshot: SettingsSnapshot): SettingsSnapshot =
@@ -116,6 +117,26 @@ object SettingsLinkage {
             next = next.copy(
                 startupTab = defaults.startupTab,
                 profileNightMode = defaults.profileNightMode,
+            )
+        }
+        if (ResetScope.ACTIVITY in scopes) {
+            next = next.copy(
+                activitySignupStartReminder = defaults.activitySignupStartReminder,
+                activitySignupStartLeadMinutes = defaults.activitySignupStartLeadMinutes,
+                activityNearbyWindowMinutes = defaults.activityNearbyWindowMinutes,
+                activitySignupEndReminder = defaults.activitySignupEndReminder,
+                activitySignupEndLeadMinutes = defaults.activitySignupEndLeadMinutes,
+                activityScheduleBothSignupTimes = defaults.activityScheduleBothSignupTimes,
+                activityScheduleConflictWarn = defaults.activityScheduleConflictWarn,
+                activityScheduleAutoCleanup = defaults.activityScheduleAutoCleanup,
+                activityScheduleColorByType = defaults.activityScheduleColorByType,
+                activityScheduleTitlePrefix = defaults.activityScheduleTitlePrefix,
+                activityScheduleNoteActId = defaults.activityScheduleNoteActId,
+                activityScheduleDurationMode = defaults.activityScheduleDurationMode,
+                activityDefaultSort = defaults.activityDefaultSort,
+                activityRememberFilter = defaults.activityRememberFilter,
+                showPersonalizedAds = defaults.showPersonalizedAds,
+                userProfilingEnabled = defaults.userProfilingEnabled,
             )
         }
         return normalize(next)
