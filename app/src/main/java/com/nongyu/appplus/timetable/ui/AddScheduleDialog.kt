@@ -1,8 +1,12 @@
 package com.nongyu.appplus.timetable.ui
 
+import android.app.TimePickerDialog
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -22,6 +26,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -39,7 +44,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nongyu.appplus.design.NongyuTheme
 import java.time.LocalDateTime
+import com.nongyu.appplus.timetable.data.TermStartHolder
+import com.nongyu.appplus.timetable.data.weekOfTerm
 import com.nongyu.appplus.timetable.model.PERIOD_COUNT
+import com.nongyu.appplus.timetable.model.TOTAL_WEEKS
+import com.nongyu.appplus.timetable.logic.ScheduleDraft
+import com.nongyu.appplus.timetable.logic.ScheduleTimeHelper
+import com.nongyu.appplus.timetable.logic.ScheduleTimeSpec
 import com.nongyu.appplus.timetable.logic.WEEKDAY_LABELS
 import com.nongyu.appplus.timetable.model.ScheduleEntry
 
@@ -58,9 +69,7 @@ import com.nongyu.appplus.timetable.model.ScheduleEntry
  */
 @Composable
 fun ScheduleFormContent(
-    initialDay: Int,
-    initialPeriod: Int,
-    week: Int,
+    draft: ScheduleDraft,
     uiScale: Float,
     onSave: (ScheduleEntry) -> Unit,
     onCancel: () -> Unit,
@@ -68,19 +77,46 @@ fun ScheduleFormContent(
     /** 下拉横杠时向 Shell 回报位移（dp，正数=向下），用于跟手 / 关闭判定。 */
     onHandleDrag: (deltaDp: Float) -> Unit = {},
     onHandleDragEnd: () -> Unit = {},
+    onMeasureHeight: (Dp) -> Unit = {},
 ) {
     val colors = NongyuTheme.colors
     fun s(dp: Dp): Dp = (dp.value * uiScale).dp
     val density = LocalDensity.current
+    val context = LocalContext.current
 
-    var title by remember { mutableStateOf("") }
-    var content by remember { mutableStateOf("") }
-    var location by remember { mutableStateOf("") }
-    var startPeriod by remember { mutableIntStateOf(initialPeriod) }
-    var spanPeriods by remember { mutableIntStateOf(1) }
-    var colorIndex by remember { mutableIntStateOf(0) }
-    // 星期本期沿用触发时的那天（工具条入口 = 今天，空白格入口 = 该列）
-    val day = initialDay
+    var headerPx by remember { mutableIntStateOf(0) }
+    var bodyPx by remember { mutableIntStateOf(0) }
+    var footerPx by remember { mutableIntStateOf(0) }
+    val verticalPadPx = with(density) { (s(4.dp) * 2).roundToPx() }
+    val totalMeasuredPx = headerPx + bodyPx + footerPx + verticalPadPx
+    LaunchedEffect(headerPx, bodyPx, footerPx) {
+        if (headerPx > 0 && bodyPx > 0 && footerPx > 0) {
+            onMeasureHeight(with(density) { totalMeasuredPx.toDp() })
+        }
+    }
+
+    var day by remember(draft) { mutableIntStateOf(draft.day.coerceIn(0, 6)) }
+    var week by remember(draft) { mutableIntStateOf(draft.week.coerceIn(1, TOTAL_WEEKS)) }
+    var allWeeks by remember(draft) { mutableStateOf(false) }
+    var showWeekPicker by remember { mutableStateOf(false) }
+    var title by remember(draft) { mutableStateOf(draft.title) }
+    var content by remember(draft) { mutableStateOf(draft.content) }
+    var location by remember(draft) { mutableStateOf(draft.location) }
+    var startPeriod by remember(draft) { mutableIntStateOf(draft.initialPeriod.coerceIn(1, PERIOD_COUNT)) }
+    var spanPeriods by remember(draft) { mutableIntStateOf(1) }
+    var useExactTime by remember(draft) {
+        mutableStateOf(draft.initialStartMinute != null && draft.initialEndMinute != null)
+    }
+    val defaultRange = remember(draft) {
+        ScheduleTimeHelper.periodDefaultMinutes(draft.initialPeriod, draft.initialPeriod)
+    }
+    var startMinute by remember(draft) {
+        mutableIntStateOf(draft.initialStartMinute ?: defaultRange.first)
+    }
+    var endMinute by remember(draft) {
+        mutableIntStateOf(draft.initialEndMinute ?: defaultRange.second)
+    }
+    var colorIndex by remember(draft) { mutableIntStateOf(draft.colorIndex) }
 
     Column(
         modifier = modifier
@@ -90,65 +126,95 @@ fun ScheduleFormContent(
                 indication = null,
                 interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
             ) { }
-            .padding(horizontal = s(16.dp), vertical = s(2.dp)),
+            .padding(horizontal = s(16.dp), vertical = s(4.dp)),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        // ---- 可拖拽的横杠（命中区 56×18，视觉 40×4），与课程详情卡同一套 ----
-        // 拖到最底 = 关闭表单（与详情卡退出同一手感）
-        Box(
+        Column(
             modifier = Modifier
-                .width(s(56.dp))
-                .height(s(18.dp))
-                .pointerInput(Unit) {
-                    detectVerticalDragGestures(
-                        onVerticalDrag = { _, dy -> onHandleDrag(dy / density.density) },
-                        onDragEnd = onHandleDragEnd,
-                        onDragCancel = onHandleDragEnd,
-                    )
-                },
-            contentAlignment = Alignment.Center,
+                .fillMaxWidth()
+                .onSizeChanged { headerPx = it.height },
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            // ---- 可拖拽的横杠（命中区 56×18，视觉 40×4），与课程详情卡同一套 ----
+            // 拖到最底 = 关闭表单（与详情卡退出同一手感）
             Box(
                 modifier = Modifier
-                    .width(s(40.dp))
-                    .height(s(4.dp))
-                    .clip(RoundedCornerShape(s(2.dp)))
-                    .background(colors.surface.colorOutline.copy(alpha = 0.55f)),
+                    .width(s(56.dp))
+                    .height(s(18.dp))
+                    .pointerInput(Unit) {
+                        detectVerticalDragGestures(
+                            onVerticalDrag = { _, dy -> onHandleDrag(dy / density.density) },
+                            onDragEnd = onHandleDragEnd,
+                            onDragCancel = onHandleDragEnd,
+                        )
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width(s(40.dp))
+                        .height(s(4.dp))
+                        .clip(RoundedCornerShape(s(2.dp)))
+                        .background(colors.surface.colorOutline.copy(alpha = 0.55f)),
+                )
+            }
+
+            // 标题与整体内容下移 10dp（维护者要求「卡片内容整体往下」）
+            Spacer(Modifier.height(s(10.dp)))
+
+            Text(
+                text = "添加日程",
+                color = colors.surface.colorText,
+                // 标题放大到 15sp（与课程详情卡课名同级），原来 12sp 明显偏小
+                fontSize = (15f * uiScale).sp,
+                lineHeight = (18f * uiScale).sp,
+                fontWeight = FontWeight.ExtraBold,
+                textAlign = TextAlign.Center,
             )
+            Spacer(Modifier.height(s(2.dp)))
+            Text(
+                text = "${WEEKDAY_LABELS.getOrNull(day) ?: ""} · 第${week}周",
+                color = colors.brand.colorBrand,
+                fontSize = (8.5f * uiScale).sp,
+                lineHeight = (11f * uiScale).sp,
+                fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.Center,
+            )
+
+            Spacer(Modifier.height(s(6.dp)))
         }
 
-        // 标题与整体内容下移 10dp（维护者要求「卡片内容整体往下」）
-        Spacer(Modifier.height(s(10.dp)))
-
-        Text(
-            text = "添加日程",
-            color = colors.surface.colorText,
-            // 标题放大到 15sp（与课程详情卡课名同级），原来 12sp 明显偏小
-            fontSize = (15f * uiScale).sp,
-            lineHeight = (18f * uiScale).sp,
-            fontWeight = FontWeight.ExtraBold,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.height(s(2.dp)))
-        Text(
-            text = "${WEEKDAY_LABELS.getOrNull(day) ?: ""} · 第${week}周",
-            color = colors.brand.colorBrand,
-            fontSize = (8.5f * uiScale).sp,
-            lineHeight = (11f * uiScale).sp,
-            fontWeight = FontWeight.SemiBold,
-            textAlign = TextAlign.Center,
-        )
-
-        Spacer(Modifier.height(s(6.dp)))
-
-        // ---- 可滚动字段区 ----
+        // ---- 可滚动字段区（内部单列量出自然总高度）----
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f, fill = false)
                 .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(s(6.dp)),
         ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onSizeChanged { bodyPx = it.height },
+                verticalArrangement = Arrangement.spacedBy(s(6.dp)),
+            ) {
+            // 0 星期（单行等宽平铺，手机端绝不换行）
+            FieldLabel("星期", uiScale)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(s(3.dp)),
+            ) {
+                val shortWeekdays = listOf("一", "二", "三", "四", "五", "六", "日")
+                shortWeekdays.forEachIndexed { idx, label ->
+                    ChoiceChip(
+                        label = label,
+                        active = day == idx,
+                        uiScale = uiScale,
+                        modifier = Modifier.weight(1f),
+                        horizontalPadding = 0.dp,
+                    ) { day = idx }
+                }
+            }
+
             // 1 标题
             FieldLabel("标题", uiScale)
             InputBox(uiScale) {
@@ -194,28 +260,176 @@ fun ScheduleFormContent(
                 )
             }
 
-            // 4 起止节次
-            FieldLabel("起止节次（第 $startPeriod 节起，共 $spanPeriods 节）", uiScale)
-            Row(horizontalArrangement = Arrangement.spacedBy(s(5.dp))) {
-                for (n in 1..4) {
-                    ChoiceChip(
-                        label = "$n 节",
-                        active = spanPeriods == n,
+            // 4 时间模式切换（原型风格分段容器：浅灰底槽 + 选中态白底绿字）
+            FieldLabel("时间方式", uiScale)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(s(11.dp)))
+                    .background(colors.surface.colorBackground)
+                    .padding(s(3.dp)),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(s(4.dp)),
+                ) {
+                    SegmentTab(
+                        label = "按节次",
+                        active = !useExactTime,
                         uiScale = uiScale,
-                    ) { spanPeriods = n }
+                        modifier = Modifier.weight(1f),
+                    ) { useExactTime = false }
+                    SegmentTab(
+                        label = "特定时间",
+                        active = useExactTime,
+                        uiScale = uiScale,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        if (!useExactTime) {
+                            val ep = (startPeriod + spanPeriods - 1).coerceAtMost(PERIOD_COUNT)
+                            val (sm, em) = ScheduleTimeHelper.periodDefaultMinutes(startPeriod, ep)
+                            startMinute = sm
+                            endMinute = em
+                        }
+                        useExactTime = true
+                    }
                 }
             }
 
-            // 5 周次（本期：当前周 / 全周）
+            if (!useExactTime) {
+                val endP = (startPeriod + spanPeriods - 1).coerceAtMost(PERIOD_COUNT)
+                FieldLabel("起止节次（第 $startPeriod–$endP 节）", uiScale)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(s(3.dp)),
+                ) {
+                    for (p in 1..PERIOD_COUNT) {
+                        ChoiceChip(
+                            label = p.toString(),
+                            active = startPeriod == p,
+                            uiScale = uiScale,
+                            modifier = Modifier.weight(1f),
+                            horizontalPadding = 0.dp,
+                        ) { startPeriod = p }
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(s(5.dp)),
+                ) {
+                    for (n in 1..4) {
+                        ChoiceChip(
+                            label = "${n}节",
+                            active = spanPeriods == n,
+                            uiScale = uiScale,
+                            modifier = Modifier.weight(1f),
+                        ) { spanPeriods = n }
+                    }
+                }
+            } else {
+                FieldLabel("特定时间段（00:00–24:00）", uiScale)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(s(11.dp)))
+                        .background(colors.surface.colorBackground)
+                        .border(1.dp, colors.surface.colorOutline.copy(alpha = 0.55f), RoundedCornerShape(s(11.dp)))
+                        .padding(horizontal = s(8.dp), vertical = s(6.dp)),
+                    horizontalArrangement = Arrangement.spacedBy(s(8.dp)),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TimePillButton(
+                        label = ScheduleTimeHelper.formatMinutesHhMm(startMinute),
+                        uiScale = uiScale,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        TimePickerDialog(
+                            context,
+                            { _, h, m ->
+                                val nextStart = (h * 60 + m).coerceIn(0, 24 * 60 - 15)
+                                startMinute = nextStart
+                                if (endMinute <= nextStart) {
+                                    endMinute = (nextStart + 60).coerceAtMost(24 * 60)
+                                }
+                            },
+                            startMinute / 60,
+                            startMinute % 60,
+                            true,
+                        ).show()
+                    }
+                    Text(
+                        text = "至",
+                        color = colors.surface.colorTextSecondary,
+                        fontSize = (9f * uiScale).sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                    TimePillButton(
+                        label = ScheduleTimeHelper.formatMinutesHhMm(endMinute),
+                        uiScale = uiScale,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        val initMin = endMinute.coerceAtMost(23 * 60 + 59)
+                        TimePickerDialog(
+                            context,
+                            { _, h, m ->
+                                val picked = h * 60 + m
+                                endMinute = picked.coerceIn(startMinute + 15, 24 * 60)
+                            },
+                            initMin / 60,
+                            initMin % 60,
+                            true,
+                        ).show()
+                    }
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(s(5.dp)),
+                ) {
+                    val presets = listOf(
+                        Triple("早 06:30–07:45", 6 * 60 + 30, 7 * 60 + 45),
+                        Triple("08:30–11:30", 8 * 60 + 30, 11 * 60 + 30),
+                        Triple("晚 21:30–23:00", 21 * 60 + 30, 23 * 60),
+                    )
+                    presets.forEach { (label, ps, pe) ->
+                        ChoiceChip(
+                            label = label,
+                            active = startMinute == ps && endMinute == pe,
+                            uiScale = uiScale,
+                        ) {
+                            startMinute = ps
+                            endMinute = pe
+                        }
+                    }
+                }
+            }
+
+            // 5 周次（复用 JumpToDateDialog 日历挑周/天 + 每周开关）
             FieldLabel("周次", uiScale)
-            Row(horizontalArrangement = Arrangement.spacedBy(s(5.dp))) {
-                ChoiceChip("第${week}周", true, uiScale) {}
-                Text(
-                    text = "（周次多选留给后续迭代）",
-                    color = colors.surface.colorTextSecondary.copy(alpha = 0.6f),
-                    fontSize = (7.5f * uiScale).sp,
-                    lineHeight = (10f * uiScale).sp,
-                )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(s(6.dp)),
+            ) {
+                ChoiceChip(
+                    label = "第${week}周",
+                    active = !allWeeks,
+                    uiScale = uiScale,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    allWeeks = false
+                    showWeekPicker = true
+                }
+                ChoiceChip(
+                    label = "每周",
+                    active = allWeeks,
+                    uiScale = uiScale,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    allWeeks = !allWeeks
+                }
             }
 
             // 6 颜色
@@ -236,37 +450,66 @@ fun ScheduleFormContent(
                     )
                 }
             }
-            Spacer(Modifier.height(s(2.dp)))
+            Spacer(Modifier.height(s(8.dp)))
+            }
         }
 
         // ---- 保存/取消：固定在滚动区之外，避免被裁 ----
-        Spacer(Modifier.height(s(6.dp)))
-        Row(horizontalArrangement = Arrangement.spacedBy(s(8.dp))) {
-            FormButton("取消", uiScale, Modifier.weight(1f), onCancel)
-            FormButton(
-                "保存",
-                uiScale,
-                Modifier.weight(1f),
-                {
-                    val now = LocalDateTime.now().toString()
-                    val end = (startPeriod + spanPeriods - 1).coerceAtMost(PERIOD_COUNT)
-                    onSave(
-                        ScheduleEntry(
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .onSizeChanged { footerPx = it.height },
+        ) {
+            Spacer(Modifier.height(s(8.dp)))
+            Row(horizontalArrangement = Arrangement.spacedBy(s(8.dp))) {
+                FormButton("取消", uiScale, Modifier.weight(1f), onCancel)
+                FormButton(
+                    "保存",
+                    uiScale,
+                    Modifier.weight(1f),
+                    {
+                        val now = LocalDateTime.now().toString()
+                        val timeSpec = if (useExactTime) {
+                            ScheduleTimeSpec.ExactMinutes(startMinute, endMinute)
+                        } else {
+                            val end = (startPeriod + spanPeriods - 1).coerceAtMost(PERIOD_COUNT)
+                            ScheduleTimeSpec.PeriodRange(startPeriod, end)
+                        }
+                        val built = ScheduleTimeHelper.buildEntry(
                             id = "sched-${System.currentTimeMillis()}",
-                            title = title.ifBlank { "新日程" },
+                            title = title,
                             content = content,
                             location = location,
                             day = day,
-                            startPeriod = startPeriod,
-                            endPeriod = end,
-                            weeksList = listOf(week),
+                            week = week,
                             colorIndex = colorIndex,
-                            createdAt = now,
-                            updatedAt = now,
-                        ),
-                    )
+                            timeSpec = timeSpec,
+                            nowIso = now,
+                        )
+                        onSave(if (allWeeks) built.copy(weeksList = emptyList()) else built)
+                    },
+                    primary = true,
+                )
+            }
+            Spacer(Modifier.height(s(6.dp)))
+        }
+
+        if (showWeekPicker) {
+            val currentDate = remember(week, day) {
+                TermStartHolder.current.plusWeeks((week - 1).toLong()).plusDays(day.toLong())
+            }
+            JumpToDateDialog(
+                dayMode = true,
+                currentDate = currentDate,
+                uiScale = uiScale,
+                classDays = emptySet(),
+                onPick = { picked ->
+                    week = weekOfTerm(picked, maxWeek = TOTAL_WEEKS).coerceIn(1, TOTAL_WEEKS)
+                    day = picked.dayOfWeek.value - 1
+                    allWeeks = false
+                    showWeekPicker = false
                 },
-                primary = true,
+                onDismiss = { showWeekPicker = false },
             )
         }
     }
@@ -299,22 +542,99 @@ private fun InputBox(uiScale: Float, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun ChoiceChip(label: String, active: Boolean, uiScale: Float, onClick: () -> Unit) {
+private fun SegmentTab(
+    label: String,
+    active: Boolean,
+    uiScale: Float,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
     val colors = NongyuTheme.colors
     Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape((7f * uiScale).dp))
-            .background(if (active) colors.brand.colorBrand else colors.surface.colorBackground)
+        modifier = modifier
+            .clip(RoundedCornerShape((8.5f * uiScale).dp))
+            .background(if (active) Color.White else Color.Transparent)
+            .then(
+                if (active) Modifier.border(1.dp, colors.surface.colorOutline.copy(alpha = 0.45f), RoundedCornerShape((8.5f * uiScale).dp))
+                else Modifier,
+            )
             .clickable(onClick = onClick)
-            .padding(horizontal = (9f * uiScale).dp, vertical = (4f * uiScale).dp),
+            .padding(vertical = (7f * uiScale).dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = label,
-            color = if (active) colors.brand.colorOnBrand else colors.surface.colorTextSecondary,
-            fontSize = (8f * uiScale).sp,
-            lineHeight = (10f * uiScale).sp,
+            color = if (active) colors.brand.colorBrand else colors.surface.colorTextSecondary,
+            fontSize = (9f * uiScale).sp,
+            lineHeight = (12f * uiScale).sp,
             fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            softWrap = false,
+        )
+    }
+}
+
+@Composable
+private fun TimePillButton(
+    label: String,
+    uiScale: Float,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val colors = NongyuTheme.colors
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape((8.dp * uiScale)))
+            .background(Color.White)
+            .border(1.dp, colors.surface.colorOutline.copy(alpha = 0.65f), RoundedCornerShape((8f * uiScale).dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = (7.5f * uiScale).dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            color = colors.surface.colorText,
+            fontSize = (10f * uiScale).sp,
+            lineHeight = (13f * uiScale).sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            softWrap = false,
+        )
+    }
+}
+
+@Composable
+private fun ChoiceChip(
+    label: String,
+    active: Boolean,
+    uiScale: Float,
+    modifier: Modifier = Modifier,
+    horizontalPadding: Dp = 9.dp,
+    onClick: () -> Unit,
+) {
+    val colors = NongyuTheme.colors
+    val shape = RoundedCornerShape((8f * uiScale).dp)
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(if (active) colors.brand.colorBrand.copy(alpha = 0.13f) else colors.surface.colorBackground)
+            .border(
+                width = 1.dp,
+                color = if (active) colors.brand.colorBrand.copy(alpha = 0.65f) else colors.surface.colorOutline.copy(alpha = 0.45f),
+                shape = shape,
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = (horizontalPadding.value * uiScale).dp, vertical = (6.5f * uiScale).dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            color = if (active) colors.brand.colorBrand else colors.surface.colorTextSecondary,
+            fontSize = (8.5f * uiScale).sp,
+            lineHeight = (11f * uiScale).sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            softWrap = false,
         )
     }
 }
@@ -328,21 +648,28 @@ private fun FormButton(
     primary: Boolean = false,
 ) {
     val colors = NongyuTheme.colors
+    val shape = RoundedCornerShape((10f * uiScale).dp)
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape((9f * uiScale).dp))
+            .clip(shape)
             .background(if (primary) colors.brand.colorBrand else colors.surface.colorBackground)
+            .then(
+                if (!primary) Modifier.border(1.dp, colors.surface.colorOutline.copy(alpha = 0.5f), shape)
+                else Modifier,
+            )
             .clickable(onClick = onClick)
-            .padding(vertical = (7f * uiScale).dp),
+            .padding(vertical = (10f * uiScale).dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = label,
             color = if (primary) colors.brand.colorOnBrand else colors.surface.colorTextSecondary,
-            fontSize = (9f * uiScale).sp,
-            lineHeight = (11f * uiScale).sp,
+            fontSize = (10f * uiScale).sp,
+            lineHeight = (13f * uiScale).sp,
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center,
+            maxLines = 1,
+            softWrap = false,
         )
     }
 }

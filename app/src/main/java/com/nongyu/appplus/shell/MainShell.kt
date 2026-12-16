@@ -247,8 +247,8 @@ fun MainShell() {
             brief = scaledDp(146.dp, uiScale),
             full = scaledDp(380.dp, uiScale),
             fullDelete = scaledDp(424.dp, uiScale),
-            addSchedule = scaledDp(392.dp, uiScale),
-            scheduleDetail = scaledDp(210.dp, uiScale),
+            addSchedule = scaledDp(430.dp, uiScale),
+            scheduleDetail = scaledDp(340.dp, uiScale),
         )
         val barMorph = rememberBarMorphState(
             barMode = barMode,
@@ -257,7 +257,7 @@ fun MainShell() {
             navCorner = scaledDp(20.dp, uiScale),
             cardCorner = scaledDp(26.dp, uiScale),
             barMetrics = barMetrics,
-            maxCardHeight = maxHeight * 0.72f,
+            maxCardHeight = maxHeight * 0.80f,
             onCollapseFinished = {
                 detailCourse = null
                 detailProfileField = null

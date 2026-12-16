@@ -150,17 +150,16 @@ fun BottomBarContent(
 ) {
     when (showing) {
         BarMode.AddSchedule -> {
-            val slot = scheduleForm.adding
-            if (slot != null) {
+            val draft = scheduleForm.adding
+            if (draft != null) {
                 AddScheduleCardContent(
-                    day = slot.first,
-                    startPeriod = slot.second,
-                    week = slot.third,
+                    draft = draft,
                     uiScale = uiScale,
                     onSave = { entry -> scheduleForm.save(entry) },
                     onCancel = { scheduleForm.cancelAdd() },
                     onDrag = { deltaDp -> scheduleForm.onAddDrag(deltaDp) },
                     onDragEnd = { threshold -> scheduleForm.onAddDragEnd(threshold) },
+                    onMeasureHeight = { h -> barMorph.updateAddScheduleHeight(h) },
                 )
             }
         }
@@ -172,7 +171,9 @@ fun BottomBarContent(
                     entry = sc,
                     uiScale = uiScale,
                     onUpdate = { updated -> scheduleForm.updateEntry(updated) },
+                    onDelete = { scheduleForm.removeById(sc.id) },
                     onClose = { scheduleForm.closeDetail() },
+                    onMeasureHeight = { h -> barMorph.updateScheduleDetailHeight(h) },
                 )
             }
         }

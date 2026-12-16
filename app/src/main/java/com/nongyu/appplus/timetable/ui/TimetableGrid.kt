@@ -462,147 +462,137 @@ fun TimetableGrid(
             val topExtDp = fullDayGeo.topExtensionDp.dp
             val bottomExtDp = fullDayGeo.bottomExtensionDp.dp
 
-            Column(
+            Box(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .fillMaxWidth()
                     .verticalScroll(scrollState),
             ) {
-                // ---- 早间扩展区（00:00 ~ 08:10）----
-                ExtensionTimeBand(
-                    startMinute = 0,
-                    endMinute = com.nongyu.appplus.timetable.logic.TimetableGeometry.PERIOD_START_MINUTE,
-                    hourMarks = listOf(0, 2, 4, 6),
-                    bandHeight = topExtDp,
-                    leftColumnWidth = leftColumnWidth,
-                    gap = gap,
-                    uiScale = uiScale,
-                    dayCount = if (onlyDay != null) 1 else WEEKDAY_LABELS.size,
-                    labelColor = colors.surface.colorTextSecondary.copy(alpha = 0.65f),
-                    lineColor = colors.surface.colorOutline.copy(alpha = 0.35f),
-                    onTap = if (isBarMorphed) onDismissMorphedBar else null,
-                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(fullDayGeo.totalHeightDp.dp),
+                ) {
+                    // ---- 背景与左侧时间列（00:00 ~ 24:00）----
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        ExtensionTimeBand(
+                            startMinute = 0,
+                            endMinute = com.nongyu.appplus.timetable.logic.TimetableGeometry.PERIOD_START_MINUTE,
+                            hourMarks = listOf(0, 2, 4, 6),
+                            bandHeight = topExtDp,
+                            leftColumnWidth = leftColumnWidth,
+                            gap = gap,
+                            uiScale = uiScale,
+                            dayCount = if (onlyDay != null) 1 else WEEKDAY_LABELS.size,
+                            labelColor = colors.surface.colorTextSecondary.copy(alpha = 0.65f),
+                            lineColor = colors.surface.colorOutline.copy(alpha = 0.35f),
+                            onTap = if (isBarMorphed) onDismissMorphedBar else null,
+                        )
 
-                Row(modifier = Modifier.fillMaxWidth().height(periodBlockHeight)) {
-                    // -------- 左：节次时间列（逐行）--------
-                    Column(
-                        modifier = Modifier.width(leftColumnWidth),
-                    ) {
-                    for (period in 1..PERIOD_COUNT) {
-                        val time = COURSE_TIMES[period - 1]
-                        val rowRatio = (period - 1).toFloat() / (PERIOD_COUNT - 1).toFloat()
-                        val timeCellColor = blend(timeColStart, timeColEnd, rowRatio)
+                        Row(modifier = Modifier.fillMaxWidth().height(periodBlockHeight)) {
+                            // -------- 左：节次时间列（逐行）--------
+                            Column(
+                                modifier = Modifier.width(leftColumnWidth),
+                            ) {
+                                for (period in 1..PERIOD_COUNT) {
+                                    val time = COURSE_TIMES[period - 1]
+                                    val rowRatio = (period - 1).toFloat() / (PERIOD_COUNT - 1).toFloat()
+                                    val timeCellColor = blend(timeColStart, timeColEnd, rowRatio)
 
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxWidth()
-                                // 时间列**可见盒子**单独收窄，但左侧边缘定住、7 个课程列起点不变。
-                                //
-                                // 用 end padding 而不是改 Column 的宽度：
-                                // 时间列的宽度是右侧课程区的起点基准，真改宽度会让课程列整体左移
-                                // （就是上一轮修好的那个错位）。
-                                // 收窄后外层占用不变，只在视觉上让时间盒变窄、课程往左多一点空间。
-                                .padding(end = leftColumnWidth * (1f - PERIOD_BOX_WIDTH_RATIO))
-                                .clip(RoundedCornerShape(cellCorner))
-                                .background(timeCellColor),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                TimeRowText(time.start, 6.5f, uiScale, colors.surface.colorTextSecondary,
-                                    timeTextStyle, Modifier.weight(1f))
-                                TimeRowText(period.toString(), 11f, uiScale, colors.surface.colorText,
-                                    timeTextStyle, Modifier.weight(1f), extraBold = true)
-                                TimeRowText(time.end, 6.5f, uiScale, colors.surface.colorTextSecondary,
-                                    timeTextStyle, Modifier.weight(1f))
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxWidth()
+                                            .padding(end = leftColumnWidth * (1f - PERIOD_BOX_WIDTH_RATIO))
+                                            .clip(RoundedCornerShape(cellCorner))
+                                            .background(timeCellColor),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                            TimeRowText(time.start, 6.5f, uiScale, colors.surface.colorTextSecondary,
+                                                timeTextStyle, Modifier.weight(1f))
+                                            TimeRowText(period.toString(), 11f, uiScale, colors.surface.colorText,
+                                                timeTextStyle, Modifier.weight(1f), extraBold = true)
+                                            TimeRowText(time.end, 6.5f, uiScale, colors.surface.colorTextSecondary,
+                                                timeTextStyle, Modifier.weight(1f))
+                                        }
+                                    }
+
+                                    if (period < PERIOD_COUNT) {
+                                        Box(modifier = Modifier.height(s(gapAfter(period))))
+                                    }
+                                }
                             }
+
+                            Spacer(modifier = Modifier.weight(1f).fillMaxHeight())
                         }
 
-                        if (period < PERIOD_COUNT) {
-                            Box(modifier = Modifier.height(s(gapAfter(period))))
-                        }
+                        ExtensionTimeBand(
+                            startMinute = com.nongyu.appplus.timetable.logic.TimetableGeometry.PERIOD_END_MINUTE,
+                            endMinute = com.nongyu.appplus.timetable.logic.TimetableGeometry.FULL_DAY_MINUTES,
+                            hourMarks = listOf(22, 23, 24),
+                            bandHeight = bottomExtDp,
+                            leftColumnWidth = leftColumnWidth,
+                            gap = gap,
+                            uiScale = uiScale,
+                            dayCount = if (onlyDay != null) 1 else WEEKDAY_LABELS.size,
+                            labelColor = colors.surface.colorTextSecondary.copy(alpha = 0.65f),
+                            lineColor = colors.surface.colorOutline.copy(alpha = 0.35f),
+                            onTap = if (isBarMorphed) onDismissMorphedBar else null,
+                        )
                     }
-                }
 
-                // -------- 右：课程区（按天分列）--------
-                //
-                // 这里必须补一个 `padding(start = gap)`，否则课程列会比表头列
-                // 整体左移一个 gap、且每列宽一点。
-                //
-                // 原因是两行的「子节点数」不同，而 spacedBy 只在子节点之间插缝：
-                // - 表头行有 8 个子节点（左上角 + 7 天）→ 7 个缝，第一天从 leftColumnWidth + gap 开始；
-                // - 网格行只有 2 个子节点（时间列 + 课程区），课程区内部的 Row 只有 7 个列 → 6 个缝，
-                //   第一天从 leftColumnWidth 开始。
-                // 少掉的那一个缝就是把课程整体往左推出去了。补在这里，两边缝数一致，列宽与起点才相同。
-                //
-                // 时间列单元格**不再**加 `padding(end = gap)`：间距统一由这里给出，
-                // 避免出现「时间列与第一天 = 2×gap、天与天之间 = gap」的不均匀。
-                // 课程区：**只有这一块参与切周滑动**。
-                //
-                // 维护者要求：左侧节次列（1..10 节）与左上角第N周保持不变、
-                // 顶部表头原地换文字，只有右侧 7 列课程区左右滑动。
-                // 所以 AnimatedContent 只包住这 7 列，不含时间列与表头。
-                AnimatedContent(
-                    targetState = pageKey,
-                    transitionSpec = {
-                        val forward = targetState.first > initialState.first ||
-                            (targetState.first == initialState.first && targetState.second > initialState.second)
-                        val dir = if (forward) 1 else -1
-                        (
-                            slideInHorizontally(tween(240)) { full -> dir * full / 3 } + fadeIn(tween(200))
-                            ).togetherWith(
-                            slideOutHorizontally(tween(200)) { full -> -dir * full / 3 } + fadeOut(tween(140)),
-                            )
-                    },
-                    label = "courseArea",
-                    modifier = Modifier.weight(1f).fillMaxHeight(),
-                ) { _ ->
-                    Row(
+                    // -------- 右：全天课程与日程区（00:00 ~ 24:00，按天分列）--------
+                    AnimatedContent(
+                        targetState = pageKey,
+                        transitionSpec = {
+                            val forward = targetState.first > initialState.first ||
+                                (targetState.first == initialState.first && targetState.second > initialState.second)
+                            val dir = if (forward) 1 else -1
+                            (
+                                slideInHorizontally(tween(240)) { full -> dir * full / 3 } + fadeIn(tween(200))
+                                ).togetherWith(
+                                slideOutHorizontally(tween(200)) { full -> -dir * full / 3 } + fadeOut(tween(140)),
+                                )
+                        },
+                        label = "courseArea",
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(start = gap),
-                        horizontalArrangement = Arrangement.spacedBy(gap),
-                    ) {
-                        // 按天模式只渲染选中那一天（该列 weight(1f) 自然占满整宽）
-                        val daysToRender = onlyDay?.let { listOf(it) } ?: WEEKDAY_LABELS.indices.toList()
-                        for (day in daysToRender) {
-                            CourseDayColumn(
-                                courses = coursesByDay[day],
-                                uiScale = uiScale,
-                                gapOf = { gapAfter(it) },
-                                gap = gap,
-                                cardCorner = cellCorner,
-                                schedules = schedules.filter { it.day == day },
-                                onCourseClick = onCourseClick,
-                                onBlankSlotClick = { period ->
-                                    if (isBarMorphed) onDismissMorphedBar()
-                                    else onBlankSlotClick(day, period)
-                                },
-                                onScheduleClick = onScheduleClick,
-                                cardAppear = cardAppear,
-                                slotOf = { name ->
-                                    hueSlots[name] ?: CoursePalette.preferredSlot(name)
-                                },
-                                modifier = Modifier.weight(1f).fillMaxHeight(),
-                            )
+                            .padding(start = leftColumnWidth),
+                    ) { _ ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(start = gap),
+                            horizontalArrangement = Arrangement.spacedBy(gap),
+                        ) {
+                            val daysToRender = onlyDay?.let { listOf(it) } ?: WEEKDAY_LABELS.indices.toList()
+                            for (day in daysToRender) {
+                                CourseDayColumn(
+                                    courses = coursesByDay[day],
+                                    uiScale = uiScale,
+                                    gapOf = { gapAfter(it) },
+                                    gap = gap,
+                                    cardCorner = cellCorner,
+                                    fullDayGeo = fullDayGeo,
+                                    topExtDp = topExtDp,
+                                    periodBlockHeight = periodBlockHeight,
+                                    schedules = schedules.filter { it.day == day },
+                                    onCourseClick = onCourseClick,
+                                    onBlankSlotClick = { period ->
+                                        if (isBarMorphed) onDismissMorphedBar()
+                                        else onBlankSlotClick(day, period)
+                                    },
+                                    onScheduleClick = onScheduleClick,
+                                    cardAppear = cardAppear,
+                                    slotOf = { name ->
+                                        hueSlots[name] ?: CoursePalette.preferredSlot(name)
+                                    },
+                                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                                )
+                            }
                         }
                     }
                 }
-            }
-
-            // ---- 夜间扩展区（21:10 ~ 24:00）----
-            ExtensionTimeBand(
-                startMinute = com.nongyu.appplus.timetable.logic.TimetableGeometry.PERIOD_END_MINUTE,
-                endMinute = com.nongyu.appplus.timetable.logic.TimetableGeometry.FULL_DAY_MINUTES,
-                hourMarks = listOf(22, 23, 24),
-                bandHeight = bottomExtDp,
-                leftColumnWidth = leftColumnWidth,
-                gap = gap,
-                uiScale = uiScale,
-                dayCount = if (onlyDay != null) 1 else WEEKDAY_LABELS.size,
-                labelColor = colors.surface.colorTextSecondary.copy(alpha = 0.65f),
-                lineColor = colors.surface.colorOutline.copy(alpha = 0.35f),
-                onTap = if (isBarMorphed) onDismissMorphedBar else null,
-            )
             }
         }
 
@@ -686,6 +676,9 @@ private fun CourseDayColumn(
     gapOf: (Int) -> Dp,
     gap: Dp,
     cardCorner: Dp,
+    fullDayGeo: com.nongyu.appplus.timetable.logic.TimetableGeometry.FullDayMapper,
+    topExtDp: Dp,
+    periodBlockHeight: Dp,
     slotOf: (String) -> Int,
     /** 该天用户新增的日程（画成与课程卡类似的卡片）。 */
     schedules: List<ScheduleEntry> = emptyList(),
@@ -698,26 +691,51 @@ private fun CourseDayColumn(
     cardAppear: Float = 1f,
     modifier: Modifier = Modifier,
 ) {
-    val colors = NongyuTheme.colors
+    val density = LocalDensity.current
+    val topExtPx = with(density) { topExtDp.toPx() }
 
-    // 记录每个节次槽位在**本列内**的 y 顶/底（像素），用于把卡片精确定位
+    // 记录每个节次槽位在**本列骨架内（08:10..21:10）**的 y 顶/底（像素），用于把按节次排布的卡片精确定位
     val slotTops = remember { FloatArray(PERIOD_COUNT + 1) }
     val slotBottoms = remember { FloatArray(PERIOD_COUNT + 1) }
     var layoutVersion by remember { mutableIntStateOf(0) }
 
-    Box(modifier = modifier) {
-        // 哪些节次已经被课程/日程占据：只有**真空位**才响应「点击添加」，
-        // 否则点课程卡片会同时触发添加（课程卡的 clickable 声明更靠后，
-        // 但这里先从数据层挡掉，行为更确定）。
+    BoxWithConstraints(modifier = modifier) {
+        val colWidthDp = maxWidth
+        val laneGap = (2f * uiScale).dp
+
+        // 哪些节次已经被课程/日程占据：只有**真空位**才响应「点击添加」
         val occupiedPeriods = remember(courses, schedules) {
             buildSet {
                 courses.forEach { c -> (c.startPeriod..c.endPeriod).forEach { add(it) } }
-                schedules.forEach { s -> (s.startPeriod..s.endPeriod).forEach { add(it) } }
+                schedules.forEach { s ->
+                    val sm = s.startMinute
+                    val em = s.endMinute
+                    if (sm != null && em != null && em > sm) {
+                        for (p in 1..PERIOD_COUNT) {
+                            val ps = com.nongyu.appplus.timetable.logic.TimetableGeometry
+                                .hourMinuteToMinutes(COURSE_TIMES[p - 1].start)
+                            val pe = com.nongyu.appplus.timetable.logic.TimetableGeometry
+                                .hourMinuteToMinutes(COURSE_TIMES[p - 1].end)
+                            if (ps < em && pe > sm) add(p)
+                        }
+                    } else {
+                        (s.startPeriod..s.endPeriod).forEach { add(it) }
+                    }
+                }
             }
         }
 
-        // ---- 骨架：与左侧时间列逐行一一对应 ----
-        Column(modifier = Modifier.fillMaxSize()) {
+        val lanes = remember(courses, schedules) {
+            com.nongyu.appplus.timetable.logic.TimetableOverlapLayout.assignLanes(courses, schedules)
+        }
+
+        // ---- 骨架：与左侧时间列逐行一一对应（放在 08:10..21:10 区间）----
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = topExtDp)
+                .height(periodBlockHeight),
+        ) {
             for (period in 1..PERIOD_COUNT) {
                 Box(
                     modifier = Modifier
@@ -725,9 +743,6 @@ private fun CourseDayColumn(
                         .fillMaxWidth()
                         .then(
                             if (period !in occupiedPeriods) {
-                                // 点击水波纹必须是圆角矩形（与课程卡同一套 cardCorner）。
-                                // 默认 Ripple 只在 clip 之后才会被裁圆；所以先 clip 再挂 indication，
-                                // 并且 interactionSource 要 remember，否则每次重组都新建、波纹会断。
                                 val blankSource = remember { MutableInteractionSource() }
                                 Modifier
                                     .clip(RoundedCornerShape(cardCorner))
@@ -743,7 +758,6 @@ private fun CourseDayColumn(
                             val b = coords.boundsInParent()
                             slotTops[period] = b.top
                             slotBottoms[period] = b.bottom
-                            // 最后一节测完后触发一次覆盖层重算
                             if (period == PERIOD_COUNT) layoutVersion++
                         },
                 )
@@ -753,24 +767,29 @@ private fun CourseDayColumn(
             }
         }
 
-        // ---- 覆盖层：把每张卡片放到它覆盖的节次范围内 ----
-        // layoutVersion 变化时重组，保证用上最新的槽位坐标
+        // ---- 覆盖层：把每张课程卡与日程卡放到全天（00:00..24:00）精确位置 + 重叠横向偏移 ----
         if (layoutVersion >= 0) {
+            val fullHeightDp = fullDayGeo.totalHeightDp.coerceAtLeast(1f)
+
             courses.forEach { block ->
                 val top = slotTops[block.startPeriod]
                 val bottom = slotBottoms[block.endPeriod]
                 if (bottom > top) {
-                    // 入场：**水位线扫过就淡入**（维护者 2026-11-11 定案）。
-                    // 注意仍然是 alpha 渐变，不是跳变 —— 水位只决定"这张卡什么时候开始淡入"。
-                    //
-                    // cardAppear 是水位线在本列的纵向比例：1 = 列底，0 = 列顶。
-                    // 水位从底部往上升，漫过某张卡的底边时开始淡入、漫过顶边时完全显示。
-                    // span 用卡片自身高度归一化，避免连堂大课的淡入被拉得过慢。
-                    val columnHeightPx = (slotBottoms[PERIOD_COUNT]).coerceAtLeast(1f)
-                    val cardBottomFrac = (bottom / columnHeightPx).coerceIn(0f, 1f)
-                    val cardTopFrac = (top / columnHeightPx).coerceIn(0f, 1f)
-                    val span = (cardBottomFrac - cardTopFrac).coerceAtLeast(0.06f)
-                    val local = ((cardBottomFrac - cardAppear) / span).coerceIn(0f, 1f)
+                    val yTopDp = with(density) { (topExtPx + top).toDp() }
+                    val yBottomDp = with(density) { (topExtPx + bottom).toDp() }
+                    val bFrac = (yBottomDp.value / fullHeightDp).coerceIn(0.06f, 1f)
+                    val tFrac = (yTopDp.value / fullHeightDp).coerceIn(0f, bFrac - 0.01f)
+                    val span = (bFrac - tFrac).coerceAtLeast(0.06f)
+                    val local = if (cardAppear <= -0.15f) 1f else ((bFrac - cardAppear) / span).coerceIn(0f, 1f)
+
+                    val placement = lanes[com.nongyu.appplus.timetable.logic.TimetableOverlapLayout.Kind.COURSE to block.id]
+                    val laneCount = placement?.laneCount ?: 1
+                    val laneIndex = placement?.laneIndex ?: 0
+                    val laneWidthDp = if (laneCount <= 1) colWidthDp
+                    else ((colWidthDp - laneGap * (laneCount - 1)) / laneCount).coerceAtLeast(12.dp)
+                    val laneOffsetXDp = if (laneCount <= 1) 0.dp
+                    else (laneWidthDp + laneGap) * laneIndex
+
                     CourseCard(
                         block = block,
                         slot = slotOf(block.name),
@@ -778,35 +797,54 @@ private fun CourseDayColumn(
                         uiScale = uiScale,
                         corner = cardCorner,
                         modifier = Modifier
-                            .fillMaxWidth()
+                            .width(laneWidthDp)
                             .graphicsLayer { alpha = local }
-                            .height(with(LocalDensity.current) { (bottom - top).toDp() })
-                            // 用 offset 而非 padding：偏移量是像素算出来的绝对位置
-                            .offset(y = with(LocalDensity.current) { top.toDp() }),
+                            .height((yBottomDp - yTopDp).coerceAtLeast(14.dp))
+                            .offset(x = laneOffsetXDp, y = yTopDp),
                     )
                 }
             }
-            // 用户新增的日程：与课程卡同一套定位，样式近似但用虚线感底色区分
+
             schedules.forEach { sc ->
-                val top = slotTops[sc.startPeriod]
-                val bottom = slotBottoms[sc.endPeriod]
-                if (bottom > top) {
-                    // 日程卡与课程卡同一套水位线淡入规则
-                    val colH = slotBottoms[PERIOD_COUNT].coerceAtLeast(1f)
-                    val bFrac = (bottom / colH).coerceIn(0f, 1f)
-                    val tFrac = (top / colH).coerceIn(0f, 1f)
+                val sm = sc.startMinute
+                val em = sc.endMinute
+                val (yTopDp, yBottomDp) = if (sm != null && em != null && em > sm) {
+                    val t = fullDayGeo.yDpAtMinute(sm).dp
+                    val b = fullDayGeo.yDpAtMinute(em).dp
+                    t to b
+                } else {
+                    val top = slotTops[sc.startPeriod]
+                    val bottom = slotBottoms[sc.endPeriod]
+                    if (bottom > top) {
+                        with(density) { (topExtPx + top).toDp() } to with(density) { (topExtPx + bottom).toDp() }
+                    } else {
+                        0.dp to 0.dp
+                    }
+                }
+                if (yBottomDp > yTopDp) {
+                    val bFrac = (yBottomDp.value / fullHeightDp).coerceIn(0.06f, 1f)
+                    val tFrac = (yTopDp.value / fullHeightDp).coerceIn(0f, bFrac - 0.01f)
                     val scSpan = (bFrac - tFrac).coerceAtLeast(0.06f)
-                    val scLocal = ((bFrac - cardAppear) / scSpan).coerceIn(0f, 1f)
+                    val scLocal = if (cardAppear <= -0.15f) 1f else ((bFrac - cardAppear) / scSpan).coerceIn(0f, 1f)
+
+                    val placement = lanes[com.nongyu.appplus.timetable.logic.TimetableOverlapLayout.Kind.SCHEDULE to sc.id]
+                    val laneCount = placement?.laneCount ?: 1
+                    val laneIndex = placement?.laneIndex ?: 0
+                    val laneWidthDp = if (laneCount <= 1) colWidthDp
+                    else ((colWidthDp - laneGap * (laneCount - 1)) / laneCount).coerceAtLeast(12.dp)
+                    val laneOffsetXDp = if (laneCount <= 1) 0.dp
+                    else (laneWidthDp + laneGap) * laneIndex
+
                     ScheduleCard(
                         entry = sc,
                         uiScale = uiScale,
                         corner = cardCorner,
                         onClick = { onScheduleClick(sc) },
                         modifier = Modifier
-                            .fillMaxWidth()
+                            .width(laneWidthDp)
                             .graphicsLayer { alpha = scLocal }
-                            .height(with(LocalDensity.current) { (bottom - top).toDp() })
-                            .offset(y = with(LocalDensity.current) { top.toDp() }),
+                            .height((yBottomDp - yTopDp).coerceAtLeast(14.dp))
+                            .offset(x = laneOffsetXDp, y = yTopDp),
                     )
                 }
             }

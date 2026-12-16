@@ -1,7 +1,9 @@
 package com.nongyu.appplus.timetable.ui
 
+import android.app.TimePickerDialog
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,7 +20,9 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -27,6 +31,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -34,6 +41,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nongyu.appplus.design.NongyuTheme
+import com.nongyu.appplus.timetable.logic.ScheduleTimeHelper
 import com.nongyu.appplus.timetable.logic.WEEKDAY_LABELS
 import com.nongyu.appplus.timetable.model.ScheduleEntry
 
@@ -58,10 +66,41 @@ fun ScheduleDetailContent(
     /** 下拉横杠：拖到底即关闭。 */
     onHandleDragDown: () -> Unit,
     modifier: Modifier = Modifier,
+    onDelete: () -> Unit = {},
+    onMeasureHeight: (Dp) -> Unit = {},
 ) {
     val colors = NongyuTheme.colors
+    val context = LocalContext.current
+    val density = LocalDensity.current
     fun s(dp: Dp): Dp = (dp.value * uiScale).dp
     fun t(size: Float) = (size * uiScale).sp
+
+    var headerPx by remember { mutableIntStateOf(0) }
+    var bodyPx by remember { mutableIntStateOf(0) }
+    var footerPx by remember { mutableIntStateOf(0) }
+
+    var editTitle by remember(entry.id) { mutableStateOf(entry.title) }
+    var editLocation by remember(entry.id) { mutableStateOf(entry.location) }
+    var editContent by remember(entry.id) { mutableStateOf(entry.content) }
+    var editIsExact by remember(entry.id) {
+        mutableStateOf(entry.startMinute != null && entry.endMinute != null && entry.endMinute > entry.startMinute)
+    }
+    val initialExactRange = remember(entry.id) {
+        if (entry.startMinute != null && entry.endMinute != null && entry.endMinute > entry.startMinute) {
+            entry.startMinute to entry.endMinute
+        } else {
+            ScheduleTimeHelper.periodDefaultMinutes(entry.startPeriod, entry.endPeriod)
+        }
+    }
+    var editStartMinute by remember(entry.id) { mutableIntStateOf(initialExactRange.first) }
+    var editEndMinute by remember(entry.id) { mutableIntStateOf(initialExactRange.second) }
+    val verticalPadPx = with(density) { (s(4.dp) * 2).roundToPx() }
+    val totalMeasuredPx = headerPx + bodyPx + footerPx + verticalPadPx
+    LaunchedEffect(headerPx, bodyPx, footerPx) {
+        if (headerPx > 0 && bodyPx > 0) {
+            onMeasureHeight(with(density) { totalMeasuredPx.toDp() })
+        }
+    }
 
     Column(
         modifier = modifier
@@ -74,100 +113,275 @@ fun ScheduleDetailContent(
             .padding(horizontal = s(18.dp), vertical = s(4.dp)),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        // ---- 可拖拽的横杠（命中区 56×18，视觉 40×4），与课程详情卡同一套 ----
-        Box(
+        Column(
             modifier = Modifier
-                .width(s(56.dp))
-                .height(s(18.dp))
-                .pointerInput(entry.id) {
-                    var acc = 0f
-                    detectVerticalDragGestures(
-                        onDragStart = { acc = 0f },
-                        onVerticalDrag = { _, dy -> acc += dy },
-                        onDragEnd = {
-                            if (acc > 40.dp.toPx()) onHandleDragDown()
-                        },
-                        onDragCancel = { },
-                    )
-                },
-            contentAlignment = Alignment.Center,
+                .fillMaxWidth()
+                .onSizeChanged { headerPx = it.height },
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            // ---- 可拖拽的横杠（命中区 56×18，视觉 40×4），与课程详情卡同一套 ----
             Box(
                 modifier = Modifier
-                    .width(s(40.dp))
-                    .height(s(4.dp))
-                    .clip(RoundedCornerShape(s(2.dp)))
-                    .background(colors.surface.colorOutline.copy(alpha = 0.55f)),
-            )
-        }
+                    .width(s(56.dp))
+                    .height(s(18.dp))
+                    .pointerInput(entry.id) {
+                        var acc = 0f
+                        detectVerticalDragGestures(
+                            onDragStart = { acc = 0f },
+                            onVerticalDrag = { _, dy -> acc += dy },
+                            onDragEnd = {
+                                if (acc > 40.dp.toPx()) onHandleDragDown()
+                            },
+                            onDragCancel = { },
+                        )
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width(s(40.dp))
+                        .height(s(4.dp))
+                        .clip(RoundedCornerShape(s(2.dp)))
+                        .background(colors.surface.colorOutline.copy(alpha = 0.55f)),
+                )
+            }
 
-        Spacer(Modifier.height(s(6.dp)))
+            Spacer(Modifier.height(s(6.dp)))
+        }
 
         val isExam = entry.id.startsWith("exam_") || entry.title.startsWith("考试 · ")
         if (isExam) {
-            ExamDetailBody(
-                entry = entry,
-                uiScale = uiScale,
-                onRemove = {
-                    com.nongyu.appplus.shell.state.CurrentSchedulesHolder.removeById(entry.id)
-                    onClose()
-                },
-            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onSizeChanged { bodyPx = it.height; footerPx = 0 },
+            ) {
+                ExamDetailBody(
+                    entry = entry,
+                    uiScale = uiScale,
+                    onRemove = {
+                        com.nongyu.appplus.shell.state.CurrentSchedulesHolder.removeById(entry.id)
+                        onClose()
+                    },
+                )
+            }
         } else {
-            // 可编辑字段区（卡片矮，内容多了能滚）
+            // 可编辑字段区（内部单列量出自然高度；底部操作行固定在滚动区外）
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .weight(1f, fill = false)
                     .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(s(4.dp)),
             ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onSizeChanged { bodyPx = it.height },
+                    verticalArrangement = Arrangement.spacedBy(s(4.dp)),
+                ) {
                 // 标题：大一号，直接改
                 EditField(
-                    value = entry.title,
+                    value = editTitle,
                     placeholder = "标题",
                     uiScale = uiScale,
                     fontSize = 13f,
                     bold = true,
-                    onValueChange = { v ->
-                        // 标题不能为空（ScheduleEntry 有 require）
-                        if (v.isNotBlank()) onUpdate(entry.copy(title = v))
-                    },
+                    onValueChange = { editTitle = it },
                 )
 
-                val timeText = "${WEEKDAY_LABELS.getOrNull(entry.day) ?: ""} " +
-                    "第${entry.startPeriod}" +
-                    if (entry.endPeriod > entry.startPeriod) "-${entry.endPeriod} 节" else " 节"
+                val dayName = WEEKDAY_LABELS.getOrNull(entry.day) ?: ""
+                val timeText = if (editIsExact) {
+                    "$dayName ${ScheduleTimeHelper.formatMinutesHhMm(editStartMinute)}–" +
+                        ScheduleTimeHelper.formatMinutesHhMm(editEndMinute)
+                } else {
+                    "$dayName 第${entry.startPeriod}" +
+                        if (entry.endPeriod > entry.startPeriod) "-${entry.endPeriod} 节" else " 节"
+                }
                 ReadOnlyRow("时间", timeText, uiScale)
 
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(s(11.dp)))
+                        .background(colors.surface.colorBackground)
+                        .padding(s(3.dp)),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(s(4.dp)),
+                    ) {
+                        DetailSegmentTab(
+                            label = "按节次",
+                            active = !editIsExact,
+                            uiScale = uiScale,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            editIsExact = false
+                        }
+                        DetailSegmentTab(
+                            label = "特定时间",
+                            active = editIsExact,
+                            uiScale = uiScale,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            editIsExact = true
+                        }
+                    }
+                }
+
+                if (editIsExact) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(s(11.dp)))
+                            .background(colors.surface.colorBackground)
+                            .border(1.dp, colors.surface.colorOutline.copy(alpha = 0.55f), RoundedCornerShape(s(11.dp)))
+                            .padding(horizontal = s(8.dp), vertical = s(6.dp)),
+                        horizontalArrangement = Arrangement.spacedBy(s(8.dp)),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        DetailTimePill(
+                            label = ScheduleTimeHelper.formatMinutesHhMm(editStartMinute),
+                            uiScale = uiScale,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            TimePickerDialog(
+                                context,
+                                { _, h, m ->
+                                    val nextS = (h * 60 + m).coerceIn(0, 24 * 60 - 15)
+                                    editStartMinute = nextS
+                                    if (editEndMinute <= nextS) {
+                                        editEndMinute = (nextS + 15).coerceAtMost(24 * 60)
+                                    }
+                                },
+                                editStartMinute / 60,
+                                editStartMinute % 60,
+                                true,
+                            ).show()
+                        }
+                        Text(
+                            text = "至",
+                            color = colors.surface.colorTextSecondary,
+                            fontSize = t(9f),
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                        DetailTimePill(
+                            label = ScheduleTimeHelper.formatMinutesHhMm(editEndMinute),
+                            uiScale = uiScale,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            val initMin = editEndMinute.coerceAtMost(23 * 60 + 59)
+                            TimePickerDialog(
+                                context,
+                                { _, h, m ->
+                                    editEndMinute = (h * 60 + m).coerceIn(editStartMinute + 15, 24 * 60)
+                                },
+                                initMin / 60,
+                                initMin % 60,
+                                true,
+                            ).show()
+                        }
+                    }
+                }
+
                 EditField(
-                    value = entry.location,
+                    value = editLocation,
                     placeholder = "地点（点此填写）",
                     uiScale = uiScale,
                     fontSize = 9f,
                     label = "地点",
-                    onValueChange = { v -> onUpdate(entry.copy(location = v)) },
+                    onValueChange = { editLocation = it },
                 )
 
                 EditField(
-                    value = entry.content,
+                    value = editContent,
                     placeholder = "内容（点此填写）",
                     uiScale = uiScale,
                     fontSize = 9f,
                     label = "内容",
                     singleLine = false,
-                    onValueChange = { v -> onUpdate(entry.copy(content = v)) },
+                    onValueChange = { editContent = it },
                 )
+                }
             }
 
-            Spacer(Modifier.height(s(4.dp)))
-            Text(
-                text = "点卡片外收起 · 字段可直接修改",
-                color = colors.surface.colorTextSecondary.copy(alpha = 0.55f),
-                fontSize = t(7.5f),
-                lineHeight = t(10f),
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth(),
-            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onSizeChanged { footerPx = it.height },
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Spacer(Modifier.height(s(8.dp)))
+                val dangerColor = Color(0xFFD94848)
+                val btnShape = RoundedCornerShape(s(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(s(8.dp)),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(btnShape)
+                            .background(dangerColor)
+                            .clickable(onClick = onDelete)
+                            .padding(vertical = s(10.dp)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = "删除",
+                            color = Color.White,
+                            fontSize = t(10f),
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(btnShape)
+                            .background(colors.brand.colorBrand)
+                            .clickable {
+                                val updated = if (editIsExact) {
+                                    val (sp, ep) = ScheduleTimeHelper.coveringPeriodRange(editStartMinute, editEndMinute)
+                                    entry.copy(
+                                        title = editTitle.ifBlank { entry.title },
+                                        location = editLocation,
+                                        content = editContent,
+                                        startPeriod = sp,
+                                        endPeriod = ep,
+                                        startMinute = editStartMinute,
+                                        endMinute = editEndMinute,
+                                    )
+                                } else {
+                                    entry.copy(
+                                        title = editTitle.ifBlank { entry.title },
+                                        location = editLocation,
+                                        content = editContent,
+                                        startMinute = null,
+                                        endMinute = null,
+                                    )
+                                }
+                                onUpdate(updated)
+                                onClose()
+                            }
+                            .padding(vertical = s(10.dp)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = "保存",
+                            color = colors.brand.colorOnBrand,
+                            fontSize = t(10f),
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                    }
+                }
+                Spacer(Modifier.height(s(6.dp)))
+            }
         }
     }
 }
@@ -361,5 +575,69 @@ private fun ExamDetailBody(
                 ReadOnlyRow("方式", methodLine, uiScale)
             }
         }
+    }
+}
+
+@Composable
+private fun DetailSegmentTab(
+    label: String,
+    active: Boolean,
+    uiScale: Float,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val colors = NongyuTheme.colors
+    val shape = RoundedCornerShape((8.5f * uiScale).dp)
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(if (active) Color.White else Color.Transparent)
+            .then(
+                if (active) Modifier.border(1.dp, colors.surface.colorOutline.copy(alpha = 0.45f), shape)
+                else Modifier,
+            )
+            .clickable(onClick = onClick)
+            .padding(vertical = (7f * uiScale).dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            color = if (active) colors.brand.colorBrand else colors.surface.colorTextSecondary,
+            fontSize = (9f * uiScale).sp,
+            lineHeight = (12f * uiScale).sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            softWrap = false,
+        )
+    }
+}
+
+@Composable
+private fun DetailTimePill(
+    label: String,
+    uiScale: Float,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val colors = NongyuTheme.colors
+    val shape = RoundedCornerShape((8f * uiScale).dp)
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(Color.White)
+            .border(1.dp, colors.surface.colorOutline.copy(alpha = 0.65f), shape)
+            .clickable(onClick = onClick)
+            .padding(vertical = (7.5f * uiScale).dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            color = colors.surface.colorText,
+            fontSize = (10f * uiScale).sp,
+            lineHeight = (13f * uiScale).sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            softWrap = false,
+        )
     }
 }

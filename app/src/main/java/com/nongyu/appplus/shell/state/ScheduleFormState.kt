@@ -9,6 +9,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.nongyu.appplus.timetable.data.ScheduleLocalStore
+import com.nongyu.appplus.timetable.logic.ScheduleDraft
+import com.nongyu.appplus.timetable.logic.TimetableScheduleApi
 import com.nongyu.appplus.timetable.model.ScheduleEntry
 
 /** 当前会话内用户创建的真实自定义日程快照（供设置子页读取，避免使用 mock 数据）。 */
@@ -49,7 +51,7 @@ object CurrentSchedulesHolder {
  * - [addedSchedules] 点空白格添加的日程（#18 第 6 项）。本期内存态、不持久化。
  * - [dragDp] 表单横杠下拉累计位移（dp，正 = 向下），松手超阈值即关表单。
  */
-class ScheduleFormState(private val localStore: ScheduleLocalStore? = null) {
+class ScheduleFormState(private val localStore: ScheduleLocalStore? = null) : TimetableScheduleApi {
     val addedSchedules = mutableStateListOf<ScheduleEntry>().apply {
         localStore?.load()?.let { addAll(it) }
     }
@@ -62,20 +64,24 @@ class ScheduleFormState(private val localStore: ScheduleLocalStore? = null) {
 
     var detailId by mutableStateOf<String?>(null)
 
-    var adding by mutableStateOf<Triple<Int, Int, Int>?>(null)
+    var adding by mutableStateOf<ScheduleDraft?>(null)
+
+    override fun openAdd(draft: ScheduleDraft) {
+        adding = draft
+    }
 
     /** 工具条入口：预填今天、第 1 节。 */
     fun openFromToolbar(week: Int, day: Int) {
-        adding = Triple(day, 1, week)
+        openAdd(ScheduleDraft(day = day, week = week, initialPeriod = 1))
     }
 
     /** 空白格 / 时间条入口：用被点的那格。 */
     fun openAt(day: Int, period: Int, week: Int) {
-        adding = Triple(day, period, week)
+        openAdd(ScheduleDraft(day = day, week = week, initialPeriod = period))
     }
 
     /** 点日程卡：只有开/关两态，点同一条即关（toggle）。 */
-    fun toggleDetail(id: String) {
+    override fun toggleDetail(id: String) {
         detailId = if (detailId == id) null else id
     }
 
@@ -86,7 +92,7 @@ class ScheduleFormState(private val localStore: ScheduleLocalStore? = null) {
      * `onSave` 回调里，导致 `AnimatedContent` 的 targetState 没有及时重算、
      * 表单保存后不关闭（实测）。
      */
-    fun save(entry: ScheduleEntry) {
+    override fun save(entry: ScheduleEntry) {
         adding = null
         addedSchedules.add(entry)
         localStore?.save(addedSchedules)
@@ -110,7 +116,7 @@ class ScheduleFormState(private val localStore: ScheduleLocalStore? = null) {
     }
 
     /** 明细卡行内编辑即时落库：替换列表里同 id 那条；detailId 不变，卡片不闪。 */
-    fun updateEntry(updated: ScheduleEntry) {
+    override fun updateEntry(updated: ScheduleEntry) {
         val idx = addedSchedules.indexOfFirst { it.id == updated.id }
         if (idx >= 0) {
             addedSchedules[idx] = updated
@@ -120,7 +126,7 @@ class ScheduleFormState(private val localStore: ScheduleLocalStore? = null) {
     }
 
     /** 批量导入/更新日程（按 id 去重，返回新增或更新条数）。 */
-    fun upsertAll(entries: List<ScheduleEntry>): Int {
+    override fun upsertAll(entries: List<ScheduleEntry>): Int {
         var changed = 0
         for (entry in entries) {
             val idx = addedSchedules.indexOfFirst { it.id == entry.id }
@@ -142,7 +148,7 @@ class ScheduleFormState(private val localStore: ScheduleLocalStore? = null) {
     }
 
     /** 按 id 删除日程（如移除已导入的考试）。 */
-    fun removeById(id: String) {
+    override fun removeById(id: String) {
         val removed = addedSchedules.removeAll { it.id == id }
         if (removed) {
             if (detailId == id) detailId = null

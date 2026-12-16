@@ -3,6 +3,7 @@ package com.nongyu.appplus.shell.bar
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import com.nongyu.appplus.timetable.logic.ScheduleDraft
 import com.nongyu.appplus.timetable.model.ScheduleEntry
 import com.nongyu.appplus.timetable.ui.ScheduleDetailContent
 import com.nongyu.appplus.timetable.ui.ScheduleFormContent
@@ -19,19 +20,16 @@ import com.nongyu.appplus.timetable.ui.ScheduleFormContent
  */
 @Composable
 fun AddScheduleCardContent(
-    day: Int,
-    startPeriod: Int,
-    week: Int,
+    draft: ScheduleDraft,
     uiScale: Float,
     onSave: (ScheduleEntry) -> Unit,
     onCancel: () -> Unit,
     onDrag: (Float) -> Unit,
     onDragEnd: (Float) -> Unit,
+    onMeasureHeight: (androidx.compose.ui.unit.Dp) -> Unit = {},
 ) {
     ScheduleFormContent(
-        initialDay = day,
-        initialPeriod = startPeriod,
-        week = week,
+        draft = draft,
         uiScale = uiScale,
         onSave = onSave,
         onCancel = onCancel,
@@ -39,6 +37,7 @@ fun AddScheduleCardContent(
         onHandleDragEnd = {
             onDragEnd(72f * uiScale)
         },
+        onMeasureHeight = onMeasureHeight,
         modifier = Modifier.fillMaxSize(),
     )
 }
@@ -55,14 +54,18 @@ fun ScheduleDetailCardContent(
     entry: ScheduleEntry,
     uiScale: Float,
     onUpdate: (ScheduleEntry) -> Unit,
+    onDelete: () -> Unit,
     onClose: () -> Unit,
+    onMeasureHeight: (androidx.compose.ui.unit.Dp) -> Unit = {},
 ) {
     ScheduleDetailContent(
         entry = entry,
         uiScale = uiScale,
         onUpdate = onUpdate,
+        onDelete = onDelete,
         onClose = onClose,
         onHandleDragDown = onClose,
+        onMeasureHeight = onMeasureHeight,
         modifier = Modifier.fillMaxSize(),
     )
 }

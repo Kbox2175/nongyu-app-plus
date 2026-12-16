@@ -78,6 +78,14 @@ class BarMorphState internal constructor(
     var dynamicFullHeight by mutableStateOf<Dp?>(null)
         internal set
 
+    /** 动态实测的添加日程表单高度（null 时回落 [barMetrics.addSchedule]）。 */
+    var dynamicAddScheduleHeight by mutableStateOf<Dp?>(null)
+        internal set
+
+    /** 动态实测的日程明细卡高度（null 时回落 [barMetrics.scheduleDetail]）。 */
+    var dynamicScheduleDetailHeight by mutableStateOf<Dp?>(null)
+        internal set
+
     /** 允许卡片上升的最大高度（由壳按屏幕可用高度注入）。 */
     var maxCardHeight by mutableStateOf(560.dp)
         internal set
@@ -114,6 +122,20 @@ class BarMorphState internal constructor(
         }
     }
 
+    /** 由添加日程表单实测自然高度后上报（允许随模式切换动态伸缩，上限 maxCardHeight）。 */
+    fun updateAddScheduleHeight(heightDp: Dp) {
+        if (isCollapsing) return
+        val clamped = heightDp.value.coerceIn(navHeight.value, maxCardHeight.value).dp
+        dynamicAddScheduleHeight = clamped
+    }
+
+    /** 由日程明细卡实测自然高度后上报（允许随模式切换/编辑动态伸缩，上限 maxCardHeight）。 */
+    fun updateScheduleDetailHeight(heightDp: Dp) {
+        if (isCollapsing) return
+        val clamped = heightDp.value.coerceIn(navHeight.value, maxCardHeight.value).dp
+        dynamicScheduleDetailHeight = clamped
+    }
+
     /** 当前生效的各档高度（优先使用已锁定的动态实测高度，否则回落 [barMetrics]）。 */
     internal fun effectiveMetrics(): BarMetrics {
         val effectiveBrief = dynamicBriefHeight ?: barMetrics.brief
@@ -127,6 +149,8 @@ class BarMorphState internal constructor(
             brief = effectiveBrief,
             full = effectiveFull,
             fullDelete = effectiveFullDelete,
+            addSchedule = dynamicAddScheduleHeight ?: barMetrics.addSchedule,
+            scheduleDetail = dynamicScheduleDetailHeight ?: barMetrics.scheduleDetail,
         )
     }
 
@@ -216,9 +240,16 @@ fun rememberBarMorphState(
         }
     }
 
+    LaunchedEffect(barMode) {
+        if (barMode != BarMode.AddSchedule) state.dynamicAddScheduleHeight = null
+        if (barMode != BarMode.ScheduleDetail) state.dynamicScheduleDetailHeight = null
+    }
+
     val effectiveMetrics = state.effectiveMetrics()
     val effectiveBrief = effectiveMetrics.brief
     val effectiveFull = effectiveMetrics.full
+    val effectiveAddSchedule = effectiveMetrics.addSchedule
+    val effectiveScheduleDetail = effectiveMetrics.scheduleDetail
 
     val targetDetailHeight = barTargetHeight(
         barMode = barMode,
@@ -233,7 +264,16 @@ fun rememberBarMorphState(
     val barHeightPx = remember { Animatable(with(density) { navHeight.toPx() }) }
 
     // 形态切换 / 吸附 / 退出收拢：走弹簧动画（拖拽中除外；不把 targetPx 放进 key，避免拖动中触发动画回弹）
-    LaunchedEffect(barMode, state.isCollapsing, state.detailStage, state.isDragging, effectiveBrief, effectiveFull) {
+    LaunchedEffect(
+        barMode,
+        state.isCollapsing,
+        state.detailStage,
+        state.isDragging,
+        effectiveBrief,
+        effectiveFull,
+        effectiveAddSchedule,
+        effectiveScheduleDetail,
+    ) {
         if (!state.isDragging) {
             barHeightPx.animateTo(
                 targetValue = targetPx,

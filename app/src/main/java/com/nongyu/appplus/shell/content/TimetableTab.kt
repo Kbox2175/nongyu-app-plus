@@ -68,7 +68,7 @@ fun TimetableTab(
         navOccupiedPx = barMorph.navOccupiedHeightPx,
         reloadSignal = reloadSignal,
         deletedIds = detailState.deletedIds,
-        schedules = scheduleForm.addedSchedules,
+        schedules = scheduleForm.addedSchedules.toList(),
         isBarMorphed = isBarMorphed,
         onDismissMorphedBar = onDismissMorphedBar,
         onCourseClick = { course ->

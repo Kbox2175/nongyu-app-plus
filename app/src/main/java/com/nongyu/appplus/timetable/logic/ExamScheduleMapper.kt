@@ -42,6 +42,7 @@ object ExamScheduleMapper {
             ?: return null
 
         val (periodRange, hasExactPeriod) = parsePeriodRange(timeText)
+        val minuteRange = parseTimeRangeMinutes(timeText)
         val startPeriod = periodRange.first.coerceIn(1, PERIOD_COUNT)
         val endPeriod = periodRange.second.coerceIn(startPeriod, PERIOD_COUNT)
         val weeksList = if (week != null) listOf(week) else emptyList()
@@ -73,6 +74,8 @@ object ExamScheduleMapper {
             colorIndex = 4,
             createdAt = nowIso,
             updatedAt = nowIso,
+            startMinute = minuteRange?.first,
+            endMinute = minuteRange?.second,
         )
 
         val weekLabel = week?.let { "第${it}周 " }.orEmpty()
@@ -146,6 +149,17 @@ object ExamScheduleMapper {
             text.contains("晚上") || text.contains("晚间") -> (9 to 10) to false
             else -> (1 to 2) to false
         }
+    }
+
+    private fun parseTimeRangeMinutes(text: String): Pair<Int, Int>? {
+        val m = TIME_RANGE_REGEX.find(text) ?: return null
+        val sh = m.groupValues[1].toIntOrNull() ?: return null
+        val sm = m.groupValues[2].toIntOrNull() ?: return null
+        val eh = m.groupValues[3].toIntOrNull() ?: return null
+        val em = m.groupValues[4].toIntOrNull() ?: return null
+        val startMin = (sh * 60 + sm).coerceIn(0, 23 * 60 + 59)
+        val endMin = (eh * 60 + em).coerceIn(startMin + 1, 24 * 60)
+        return startMin to endMin
     }
 
     private fun toMinutes(hhmm: String): Int {
