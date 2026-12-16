@@ -167,10 +167,35 @@ class SecondClassApiTest {
     }
 
     @Test
+    fun `get 把 params 放进 query（后端按参数分缓存键）`() = runTest {
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"schemaVersion":1}"""))
+        api.get(SecondClassDataType.ACT_DETAIL, params = mapOf("actId" to "100378622"))
+        val path = server.takeRequest().path!!
+        assertTrue("路径应带 actId，实际 $path", path.contains("actId=100378622"))
+    }
+
+    @Test
+    fun `submit 把 params 放进 query`() = runTest {
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"schemaVersion":1}"""))
+        val body = """{"payload":[]}""".toRequestBody("application/json".toMediaType())
+        api.submit(SecondClassDataType.ACT_MEMBER_LIST, mapOf("actId" to "100378622"), body)
+        val path = server.takeRequest().path!!
+        assertTrue("路径应带 actId，实际 $path", path.contains("actId=100378622"))
+    }
+
+    @Test
+    fun `invalidate 把 params 放进 query`() = runTest {
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"schemaVersion":1}"""))
+        api.invalidate(SecondClassDataType.ACT_DETAIL, mapOf("actId" to "100378622"))
+        val path = server.takeRequest().path!!
+        assertTrue("路径应带 actId，实际 $path", path.contains("actId=100378622"))
+    }
+
+    @Test
     fun `submit 是 POST 且带 JSON`() = runTest {
         server.enqueue(MockResponse().setResponseCode(200).setBody("""{"schemaVersion":1}"""))
         val body = """{"payload":[]}""".toRequestBody("application/json".toMediaType())
-        api.submit(SecondClassDataType.ACT_LIST, body)
+        api.submit(SecondClassDataType.ACT_LIST, emptyMap(), body)
         val req = server.takeRequest()
         assertEquals("POST", req.method)
         assertEquals("/school/secondclass/cache/actList", req.path)

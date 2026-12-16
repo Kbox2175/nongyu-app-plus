@@ -11,6 +11,7 @@ import retrofit2.http.GET
 import retrofit2.http.POST
 import retrofit2.http.Path
 import retrofit2.http.Query
+import retrofit2.http.QueryMap
 
 /**
  * 二课（第二课堂）缓存与配方（后端 `internal/school/secondclass/`，2026-11-23 接入）。
@@ -38,11 +39,19 @@ interface SecondClassApi {
      * 成功响应是**并集容器**（[SecondClassCacheResponse]）：有 `code` 表示未命中/错误，
      * 无 `code` 表示命中。判别用 [SecondClassCacheResponse.isMiss]。
      *
+     * ## 参数必须带上（后端 2026-12-16 `fa2f4bc` 起）
+     * 缓存键按「dataType + recipe 声明的参数」分键，参数从 **query** 取：
+     * - 只认 recipe 的 `Params` 白名单，**未知参数 400 `invalid_params`**；
+     * - `required` 的参数缺省同样 400（如 `actDetail` 的 `actId`）；
+     * - 参数值空串视同缺省。
+     *
+     * @param params 该 dataType 的参数槽位取值（与配方 `Params` 同名）
      * @param fallback 传 `1` 表示「客户端刚直连失败，请给旧数据」，可能返回 `stale=true`
      */
     @GET("school/secondclass/cache/{dataType}")
     suspend fun get(
         @Path("dataType") dataType: String,
+        @QueryMap params: Map<String, String> = emptyMap(),
         @Query("fallback") fallback: String? = null,
     ): Response<SecondClassCacheResponse>
 
@@ -51,18 +60,26 @@ interface SecondClassApi {
      *
      * 与 jiaowu 的「必须回传」不同：二课是**尽力而为**，失败不影响主流程。
      *
+     * 参数同样从 query 取并参与缓存键（见 [get] 的说明）。
+     *
      * @param body 已序列化好的 JSON 文本
      */
     @POST("school/secondclass/cache/{dataType}")
     suspend fun submit(
         @Path("dataType") dataType: String,
+        @QueryMap params: Map<String, String> = emptyMap(),
         @Body body: RequestBody,
     ): Response<SecondClassCacheResponse>
 
-    /** `DELETE /school/secondclass/cache/:dataType` —— 副本失效（过频回 429）。 */
+    /**
+     * `DELETE /school/secondclass/cache/:dataType` —— 副本失效（过频回 429）。
+     *
+     * 参数从 query 取：不同参数（不同 actId / page）的失效互不干扰。
+     */
     @DELETE("school/secondclass/cache/{dataType}")
     suspend fun invalidate(
         @Path("dataType") dataType: String,
+        @QueryMap params: Map<String, String> = emptyMap(),
     ): Response<SecondClassCacheResponse>
 
     /**
@@ -76,20 +93,27 @@ interface SecondClassApi {
 
 // ---------- 受控枚举重载（让调用方拿不到裸 String 入口） ----------
 
-/** [SecondClassApi.get] 的受控枚举重载。 */
+/**
+ * [SecondClassApi.get] 的受控枚举重载。
+ *
+ * [params] 必填：后端按参数分键，不传会命中错误的键或被 400 拒绝。
+ */
 suspend fun SecondClassApi.get(
     type: SecondClassDataType,
+    params: Map<String, String> = emptyMap(),
     fallback: Boolean = false,
 ): Response<SecondClassCacheResponse> =
-    get(type.wireValue, if (fallback) "1" else null)
+    get(type.wireValue, params, if (fallback) "1" else null)
 
 /** [SecondClassApi.submit] 的受控枚举重载。 */
 suspend fun SecondClassApi.submit(
     type: SecondClassDataType,
+    params: Map<String, String> = emptyMap(),
     body: RequestBody,
-): Response<SecondClassCacheResponse> = submit(type.wireValue, body)
+): Response<SecondClassCacheResponse> = submit(type.wireValue, params, body)
 
 /** [SecondClassApi.invalidate] 的受控枚举重载。 */
 suspend fun SecondClassApi.invalidate(
     type: SecondClassDataType,
-): Response<SecondClassCacheResponse> = invalidate(type.wireValue)
+    params: Map<String, String> = emptyMap(),
+): Response<SecondClassCacheResponse> = invalidate(type.wireValue, params)

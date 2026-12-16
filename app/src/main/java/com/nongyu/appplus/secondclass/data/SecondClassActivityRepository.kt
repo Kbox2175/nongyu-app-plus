@@ -131,38 +131,38 @@ class SecondClassActivityRepository(
     /**
      * 活动成员列表。
      *
-     * 走 `fetchByRecipeId` 直接取数（不过后端缓存）——那几个按 actId 查询的
-     * dataType 后端标了 shared（全局共享键不含 actId），读缓存会串到别的活动。
+     * 走正常缓存路径（`load` 带 `actId` 参数）：后端 2026-12-16 `fa2f4bc` 起
+     * 缓存键按参数分键，不会再串到别的活动。
      */
     suspend fun activityMembers(actId: String): List<SecondClassActivityMember> =
         fetchActListByActId(
             actId = actId,
-            recipeId = SecondClassRecipeIds.ACT_MEMBER_LIST,
+            dataType = SecondClassDataType.ACT_MEMBER_LIST,
         ) { payload -> SecondClassActivityParser.parseMemberList(payload) }
 
-    /** 活动评价列表（同 [activityMembers]：按 recipeId 直取，绕开 shared 缓存）。 */
+    /** 活动评价列表（同 [activityMembers]）。 */
     suspend fun activityEvals(actId: String): List<SecondClassActivityEval> =
         fetchActListByActId(
             actId = actId,
-            recipeId = SecondClassRecipeIds.ACT_EVAL_LIST,
+            dataType = SecondClassDataType.ACT_EVAL_LIST,
         ) { payload -> SecondClassActivityParser.parseEvalList(payload) }
 
     /** 活动花絮列表（同 [activityMembers]）。 */
     suspend fun activityTrivias(actId: String): List<SecondClassActivityTrivia> =
         fetchActListByActId(
             actId = actId,
-            recipeId = SecondClassRecipeIds.ACT_TRIVIA_LIST,
+            dataType = SecondClassDataType.ACT_TRIVIA_LIST,
         ) { payload -> SecondClassActivityParser.parseTriviaList(payload) }
 
     /**
      * 按 actId 取「活动下挂列表」的公共实现。
      *
      * 统一传 `actId` + `page`（配方里二者是必填/可选槽位，见后端 recipe.go），
-     * 然后交给各自 parser。
+     * 然后交给各自 parser。参数同时用于缓存读与回传（后端按参数分键）。
      */
     private suspend fun <T> fetchActListByActId(
         actId: String,
-        recipeId: String,
+        dataType: SecondClassDataType,
         parse: (kotlinx.serialization.json.JsonElement?) -> List<T>,
     ): List<T> {
         if (actId.isBlank()) return emptyList()
@@ -172,8 +172,8 @@ class SecondClassActivityRepository(
             return emptyList()
         }
         return when (
-            val loaded = cacheRepo.fetchByRecipeId(
-                recipeId = recipeId,
+            val loaded = cacheRepo.load(
+                dataType = dataType,
                 tokenHeld = tokenHeld,
                 formFields = mapOf("actId" to actId, "page" to "1"),
             )

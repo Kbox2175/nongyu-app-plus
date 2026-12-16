@@ -4,6 +4,7 @@ import android.content.Context
 import com.nongyu.appplus.net.NetHolder
 import com.nongyu.appplus.net.api.SecondClassApi
 import com.nongyu.appplus.net.api.get
+import com.nongyu.appplus.net.api.submit
 import com.nongyu.appplus.net.model.SecondClassCacheResponse
 import com.nongyu.appplus.net.model.SecondClassDataType
 import com.nongyu.appplus.net.model.SecondClassRecipeDto
@@ -52,6 +53,9 @@ class SecondClassCacheRepository(
      * 读某个 dataType 的数据；miss 时照配方自动取数并回传。
      *
      * @param tokenHeld 调用方已知后端是否托管了 token。为 false 时不做注定失败的取数。
+     * @param formFields 该 dataType 的参数（与配方 `Params` 同名）。
+     *   **同时用作缓存读的 query 参数**：后端 2026-12-16 起缓存键按参数分键
+     *   （`fa2f4bc`），不传参数会命中错误键或被 400 `invalid_params` 拒绝。
      */
     suspend fun load(
         dataType: SecondClassDataType,
@@ -59,7 +63,7 @@ class SecondClassCacheRepository(
         formFields: Map<String, String> = emptyMap(),
         skipSubmit: Boolean = false,
     ): Loaded = withContext(Dispatchers.IO) {
-        val resp = runCatching { api.get(dataType) }.getOrNull()
+        val resp = runCatching { api.get(dataType, params = formFields) }.getOrNull()
             ?: return@withContext Loaded.Miss("读取二课缓存失败")
 
         if (!resp.isSuccessful) {
@@ -94,39 +98,11 @@ class SecondClassCacheRepository(
 
         // 自愿回传：失败不影响本次展示（数据已在手上）；按 id 查询的端点不覆盖单键缓存
         if (!skipSubmit) {
-            runCatching { submit(dataType, payload) }
+            runCatching { submit(dataType, formFields, payload) }
         }
 
         // 直接用刚取到的数据，**不重读缓存**——
         // 刚拿到的一定是最新的，多读一次既慢又可能读到旧副本。
-        Loaded.Hit(payload = payload, fetchedAt = null)
-    }
-
-    /** 直接按 recipeId 取配方并带参数请求（用于 actDetail 等按 id 查询的端点）。 */
-    suspend fun fetchByRecipeId(
-        recipeId: String,
-        tokenHeld: Boolean,
-        formFields: Map<String, String>,
-    ): Loaded = withContext(Dispatchers.IO) {
-        if (!tokenHeld) {
-            return@withContext Loaded.Miss("需要先登录 i川农")
-        }
-        val resp = runCatching { api.recipe(recipeId) }.getOrNull()
-            ?: return@withContext Loaded.Miss("获取二课配方失败")
-        if (!resp.isSuccessful) {
-            return@withContext Loaded.Miss("获取二课配方失败：HTTP ${resp.code()}")
-        }
-        val recipe = resp.body() ?: return@withContext Loaded.Miss("二课配方为空")
-        val raw = runCatching { fetchByRecipe(recipe, formFields) }.getOrElse { e ->
-            return@withContext Loaded.Miss(
-                "二课取数失败：${e.message ?: e::class.simpleName ?: "网络异常"}",
-            )
-        }
-        val payload = runCatching { PuEnvelope.payloadOf(raw) }.getOrElse { e ->
-            return@withContext Loaded.Miss(
-                "二课响应解析失败：${e.message ?: e::class.simpleName ?: "形状不符"}",
-            )
-        }
         Loaded.Hit(payload = payload, fetchedAt = null)
     }
 
@@ -172,6 +148,7 @@ class SecondClassCacheRepository(
      */
     private suspend fun submit(
         dataType: SecondClassDataType,
+        params: Map<String, String>,
         payload: kotlinx.serialization.json.JsonElement,
     ) {
         val body = buildString {
@@ -179,7 +156,7 @@ class SecondClassCacheRepository(
             append(payload.toString())
             append("}")
         }
-        api.submit(dataType.wireValue, body.toRequestBody("application/json".toMediaType()))
+        api.submit(dataType, params, body.toRequestBody("application/json".toMediaType()))
     }
 
     companion object {
