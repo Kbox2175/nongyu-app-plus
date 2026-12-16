@@ -119,6 +119,23 @@ class InterceptorTest {
     }
 
     @Test
+    fun `日志里不出现明文 ingestToken`() {
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"ok":true}"""))
+        val req = Request.Builder()
+            .url(server.url("/feed/secondclass/activities/1/detail"))
+            .header("X-Ingest-Token", "INGEST-SECRET-XYZ")
+            .post("""{"ingestToken":"INGEST-BODY-SECRET","token":"OTHER-SECRET"}""".toRequestBody(null))
+            .build()
+
+        client().newCall(req).execute().close()
+
+        val all = collected.joinToString("\n")
+        assertTrue("日志里出现了明文 ingestToken 头！", !all.contains("INGEST-SECRET-XYZ"))
+        assertTrue("日志里出现了明文 ingestToken 体！", !all.contains("INGEST-BODY-SECRET"))
+        assertTrue("日志里出现了明文 token 体！", !all.contains("OTHER-SECRET"))
+    }
+
+    @Test
     fun `登录类端点整体不记 body`() {
         server.enqueue(MockResponse().setResponseCode(200).setBody("""{"sent":true}"""))
         val body = """{"phone":"13800000000","secretFieldNotInBlacklist":"LEAK-CHECK"}"""

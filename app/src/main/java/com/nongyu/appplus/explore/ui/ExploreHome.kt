@@ -342,6 +342,21 @@ fun ExploreHome(
         feedScrollState.scrollTo(0)
     }
 
+    // 0a. 首屏响应带 refresh（配方 + 回灌票据）时，后台按配方抓二课活动并回灌内容流。
+    // 回灌是增强功能：失败不影响列表展示；同一张票据只提交一次（票据一次性）。
+    var lastIngestToken by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(snapshot.refreshHint) {
+        val hint = snapshot.refreshHint ?: return@LaunchedEffect
+        val token = hint.ingestToken?.takeIf { it.isNotBlank() } ?: return@LaunchedEffect
+        if (token == lastIngestToken) return@LaunchedEffect
+        lastIngestToken = token
+        withContext(Dispatchers.IO) {
+            com.nongyu.appplus.secondclass.data.SecondClassIngestRepository(
+                NetHolder.feed(context),
+            ).ingestFromRefresh(hint)
+        }
+    }
+
     // 0c. 滑动到底部自动按 next 游标续拉下一页（用 snapshotFlow 避免 isLoadingMore 变更取消自身协程）
     val loadThresholdPx = with(density) { 240.dp.toPx() }.roundToInt()
     LaunchedEffect(reloadNonce, queryState) {

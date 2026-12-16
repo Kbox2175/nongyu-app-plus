@@ -169,6 +169,10 @@ data class SecondClassCacheResponse(
     val schemaVersion: Int? = null,
     val fetchedAt: String? = null,
     val stale: Boolean? = null,
+    /** 回灌票据：仅 actList / actDetail 的 cache_miss 会带，一次性、默认 15 分钟有效。 */
+    val ingestToken: String? = null,
+    /** 回灌票据剩余有效秒数。 */
+    val ingestTTLSeconds: Int? = null,
 ) {
     /** 是否未命中（要按配方去取数）。 */
     fun isMiss(): Boolean = !code.isNullOrEmpty()

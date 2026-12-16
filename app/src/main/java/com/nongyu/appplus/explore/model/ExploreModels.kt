@@ -86,4 +86,6 @@ data class ExploreFeedSnapshot(
     val isLoading: Boolean = false,
     val isLoadingMore: Boolean = false,
     val errorMessage: String? = null,
+    /** 首屏响应里后端下发的刷新提示（配方 + 回灌票据）；只在「无条件第一页且数据过期」时非空。 */
+    val refreshHint: com.nongyu.appplus.net.model.FeedRefreshHintDto? = null,
 )

@@ -85,6 +85,7 @@ data class FeedSubmitActivitiesResult(
 data class FeedActivityDetailRequest(
     val id: String,
     val description: String = "",
+    val signupStartTime: String = "",
     val signupEndTime: String = "",
     val realPeriod: JsonElement,
     val statusName: String = "",

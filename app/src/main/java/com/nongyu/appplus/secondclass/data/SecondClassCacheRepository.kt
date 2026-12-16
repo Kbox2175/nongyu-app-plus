@@ -40,10 +40,22 @@ class SecondClassCacheRepository(
     private val api: SecondClassApi,
 ) {
 
+    /** 回灌发送端：把 cache_miss 票据对应的数据送进内容流。 */
+    private val ingestRepo: SecondClassIngestRepository by lazy {
+        SecondClassIngestRepository(NetHolder.feed(context))
+    }
+
     /** 取数结果。 */
     sealed interface Loaded {
         /** 有数据（命中缓存或刚抓到并回传成功）。 */
-        data class Hit(val payload: JsonElement?, val fetchedAt: String?) : Loaded
+        data class Hit(
+            val payload: JsonElement?,
+            val fetchedAt: String?,
+            /** 本次 cache_miss 下发的回灌票据；命中缓存时为 null。 */
+            val ingestToken: String? = null,
+            /** 回灌票据剩余有效秒数。 */
+            val ingestTTLSeconds: Int? = null,
+        ) : Loaded
 
         /** 未命中且无法自动取数（未托管 token / 取数失败）。 */
         data class Miss(val reason: String) : Loaded
@@ -101,9 +113,35 @@ class SecondClassCacheRepository(
             runCatching { submit(dataType, formFields, payload) }
         }
 
+        // 回灌：cache_miss 随响应签发的回灌票据，随本次抓到的数据一起提交内容流。
+        // actList → 批量回灌列表；actDetail → 局部补全该条详情。失败只当增强未命中。
+        val ingestToken = body.ingestToken?.takeIf { it.isNotBlank() }
+        if (ingestToken != null) {
+            runCatching {
+                when (dataType) {
+                    SecondClassDataType.ACT_LIST ->
+                        ingestRepo.submitActivities(ingestToken, payload)
+
+                    SecondClassDataType.ACT_DETAIL -> ingestRepo.ingestDetail(
+                        actId = formFields["actId"].orEmpty(),
+                        ingestToken = ingestToken,
+                        payload = payload,
+                    )
+
+                    else -> Unit
+                }
+            }
+        }
+
         // 直接用刚取到的数据，**不重读缓存**——
         // 刚拿到的一定是最新的，多读一次既慢又可能读到旧副本。
-        Loaded.Hit(payload = payload, fetchedAt = null)
+        // 票据只在 cache_miss 出现，随本次 Hit 一起带回给调用方用于回灌。
+        Loaded.Hit(
+            payload = payload,
+            fetchedAt = null,
+            ingestToken = body.ingestToken,
+            ingestTTLSeconds = body.ingestTTLSeconds,
+        )
     }
 
     /** 照配方 POST 取数，返回原始 JSON 文本。 */

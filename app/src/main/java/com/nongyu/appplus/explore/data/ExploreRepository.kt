@@ -46,6 +46,7 @@ object ExploreRepository {
                 isLoading = false,
                 isLoadingMore = false,
                 errorMessage = null,
+                refreshHint = body?.refresh,
             )
         }
 

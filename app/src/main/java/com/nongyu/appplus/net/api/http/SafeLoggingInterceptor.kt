@@ -152,12 +152,12 @@ class SafeLoggingInterceptor(
 
         private val SENSITIVE_HEADERS = setOf(
             "authorization", "cookie", "set-cookie", "proxy-authorization",
-            "x-nongyu-signature",
+            "x-nongyu-signature", "x-ingest-token",
         )
 
         private val SENSITIVE_JSON_KEYS = listOf(
             "password", "wechatCode", "ticket", "cookie", "goAdminTgt",
-            "idCardSuffix4", "token", "accessToken", "refreshToken",
+            "idCardSuffix4", "token", "accessToken", "refreshToken", "ingestToken",
         )
 
         /** 整体不记 body 的路径（前缀匹配；`/identity/login` 已覆盖管理端登录路径）。 */
