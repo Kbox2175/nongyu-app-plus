@@ -68,6 +68,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import com.nongyu.appplus.design.CardExpandCoordinator
+import com.nongyu.appplus.design.CardExpandOrigin
+import com.nongyu.appplus.design.rememberCardExpandBounds
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -690,12 +693,22 @@ fun ExploreHome(
                                 titleColor = titleColor,
                                 subColor = subColor,
                                 accent = accent,
-                                onClick = {
+                                onClick = { bounds ->
                                     // 二课卡片：带上上游活动 id 跳活动详情页
                                     // （ExploreCardItem.sourceId 就是 FeedItemDto.sourceId = actId）
                                     if (place.item.category == ExploreCategory.SECOND_CLASS &&
                                         place.item.sourceId > 0L
                                     ) {
+                                        if (bounds != null) {
+                                            val palette = categoryPalette(place.item.category, isNight, accent)
+                                            CardExpandCoordinator.capture(
+                                                CardExpandOrigin(
+                                                    boundsInRoot = bounds,
+                                                    cornerDp = 16.dp,
+                                                    startCoverColors = palette.coverGradient,
+                                                ),
+                                            )
+                                        }
                                         com.nongyu.appplus.shell.state.PageNavigator.navigateTo(
                                             com.nongyu.appplus.shell.model.AppPageId
                                                 .secondClassActivityDetail(place.item.sourceId.toString()),
@@ -1310,8 +1323,9 @@ private fun MorphingExploreCard(
     titleColor: Color,
     subColor: Color,
     accent: Color,
-    onClick: () -> Unit,
+    onClick: (Rect?) -> Unit,
 ) {
+    var cardBounds by remember { mutableStateOf<Rect?>(null) }
     val density = LocalDensity.current
     val morphProgress by animateFloatAsState(
         targetValue = if (morphed) 1f else 0f,
@@ -1340,6 +1354,7 @@ private fun MorphingExploreCard(
             .offset(x = left, y = top)
             .width(width)
             .height(height)
+            .rememberCardExpandBounds { cardBounds = it }
             .clip(RoundedCornerShape(corner))
             .background(if (morphed) cardBg else accent)
             .then(
@@ -1347,7 +1362,7 @@ private fun MorphingExploreCard(
                 else Modifier,
             )
             // 卡片变形完成后才可点：变形中点到的是地图上的点，不该触发跳转
-            .then(if (morphed) Modifier.clickable(onClick = onClick) else Modifier),
+            .then(if (morphed) Modifier.clickable { onClick(cardBounds) } else Modifier),
     ) {
         if (contentAlpha > 0.02f) {
             Box(modifier = Modifier.alpha(contentAlpha)) {

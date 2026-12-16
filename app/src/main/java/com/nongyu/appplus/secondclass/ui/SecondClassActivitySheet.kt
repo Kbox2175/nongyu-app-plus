@@ -46,7 +46,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nongyu.appplus.R
+import com.nongyu.appplus.design.CardExpandCoordinator
+import com.nongyu.appplus.design.CardExpandOrigin
+import com.nongyu.appplus.design.CardExpandTransitionContainer
 import com.nongyu.appplus.design.NongyuTheme
+import com.nongyu.appplus.design.rememberCardExpandBounds
 import com.nongyu.appplus.design.showTextToast
 import com.nongyu.appplus.profile.ui.ProfileSubpageScaffold
 import com.nongyu.appplus.secondclass.data.SecondClassActivityRepository
@@ -373,13 +377,30 @@ fun SecondClassActivityDetailSheet(
         listLoading = false
     }
 
-    ProfileSubpageScaffold(
-        visible = true,
-        title = "二课详情",
-        isNight = isNight,
-        uiScale = uiScale,
-        onDismiss = onDismiss,
+    val heroTargetGradient = if (isNight) {
+        listOf(Color(0xFF173126), Color(0xFF1D3B2D), Color(0xFF24452E))
+    } else {
+        listOf(
+            colors.brand.colorBrandMuted,
+            Color(0xFFEAF6EF),
+            colors.brand.colorBrandFresh.copy(alpha = 0.24f),
+        )
+    }
+    val sheetSurfaceBg = if (isNight) Color(0xFF141916) else colors.surface.colorBackground
+
+    CardExpandTransitionContainer(
+        transitionKey = actId,
+        startTopColor = brandColor,
+        endHeroGradientColors = heroTargetGradient,
+        surfaceColor = sheetSurfaceBg,
     ) {
+        ProfileSubpageScaffold(
+            visible = true,
+            title = "二课详情",
+            isNight = isNight,
+            uiScale = uiScale,
+            onDismiss = onDismiss,
+        ) {
         val item = placeholder
 
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -599,6 +620,7 @@ fun SecondClassActivityDetailSheet(
                     )
                 }
             }
+        }
         }
     }
 
@@ -1047,16 +1069,36 @@ private fun SecondClassActivityCard(
     onClick: () -> Unit,
 ) {
     val badgeBg = if (isNight) brandColor.copy(alpha = 0.22f) else brandColor.copy(alpha = 0.12f)
+    var cardBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .rememberCardExpandBounds { cardBounds = it }
             .clip(RoundedCornerShape(16.dp))
             .background(panelBg)
             .border(1.dp, panelBorder, RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick)
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+            .clickable {
+                cardBounds?.let { rect ->
+                    CardExpandCoordinator.capture(
+                        CardExpandOrigin(boundsInRoot = rect, cornerDp = 16.dp),
+                    )
+                }
+                onClick()
+            },
     ) {
+        // 卡片顶部品牌绿细条：点击放大时由此绿条过渡为详情页顶部绿色渐变
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(3.dp)
+                .background(brandColor.copy(alpha = 0.85f)),
+        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.Top,
@@ -1126,6 +1168,7 @@ private fun SecondClassActivityCard(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+        }
         }
     }
 }
