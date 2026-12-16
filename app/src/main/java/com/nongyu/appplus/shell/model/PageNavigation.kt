@@ -17,6 +17,8 @@ sealed interface ParsedPageTarget {
     data class TimetableSettings(val sectionName: String = "timetable") : ParsedPageTarget
     data class ExplorePage(val fullPageId: String) : ParsedPageTarget
     data class ProfilePage(val fullPageId: String) : ParsedPageTarget
+    /** 二课活动根页面（列表 / 详情），独立于 Tab，直接由主壳渲染。 */
+    data class SecondClassPage(val fullPageId: String) : ParsedPageTarget
     data class GlobalDialog(val dialogId: String) : ParsedPageTarget
 }
 
@@ -46,6 +48,8 @@ object PageNavigationParser {
                 ParsedPageTarget.ExplorePage(trimmed)
             trimmed == AppPageId.PROFILE || trimmed.startsWith("profile:") ->
                 ParsedPageTarget.ProfilePage(trimmed)
+            trimmed == AppPageId.SECOND_CLASS || trimmed.startsWith("${AppPageId.SECOND_CLASS}:") ->
+                ParsedPageTarget.SecondClassPage(trimmed)
             else -> null
         }
     }

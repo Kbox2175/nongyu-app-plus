@@ -20,6 +20,14 @@ class PageNavigationTest {
             PageNavigationParser.parse(AppPageId.PROFILE_ABOUT_HISTORY),
         )
         assertEquals(
+            ParsedPageTarget.SecondClassPage(AppPageId.SECOND_CLASS),
+            PageNavigationParser.parse(AppPageId.SECOND_CLASS),
+        )
+        assertEquals(
+            ParsedPageTarget.SecondClassPage(AppPageId.secondClassActivityDetail("88231")),
+            PageNavigationParser.parse("second_class:detail:88231"),
+        )
+        assertEquals(
             ParsedPageTarget.GlobalDialog(AppPageId.DIALOG_UPDATE),
             PageNavigationParser.parse("profile:about:intro@dialog:update"),
         )

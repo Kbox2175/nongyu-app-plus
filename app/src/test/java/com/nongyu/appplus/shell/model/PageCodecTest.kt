@@ -28,6 +28,7 @@ class PageCodecTest {
         assertEquals("profile:school_site:settings", Page.ProfileSub.SchoolSiteChild.Settings.path)
         assertEquals("profile:setting:browser", Page.ProfileSub.SettingBrowser.path)
         assertEquals("profile:about:intro", Page.ProfileSub.AboutIntro.path)
+        assertEquals("second_class", Page.SecondClass.path)
     }
 
     @Test
@@ -73,36 +74,44 @@ class PageCodecTest {
     fun `二课活动详情动态子页可往返解析`() {
         // 带 actId
         assertEquals(
-            "profile:second_class:detail:88231",
-            Page.ProfileSub.SecondClassDetail("88231").path,
+            "second_class:detail:88231",
+            Page.SecondClassSub.Detail("88231").path,
         )
         assertEquals(
-            Page.ProfileSub.SecondClassDetail("88231"),
-            PageCodec.parse("profile:second_class:detail:88231"),
+            Page.SecondClassSub.Detail("88231"),
+            PageCodec.parse("second_class:detail:88231"),
         )
         // 不带 actId（空 id 落到无具体活动）
         assertEquals(
-            Page.ProfileSub.SecondClassDetail(null),
-            PageCodec.parse("profile:second_class:detail"),
+            Page.SecondClassSub.Detail(null),
+            PageCodec.parse("second_class:detail"),
         )
         // 往返一致
         listOf("88231", null).forEach { id ->
-            val p = Page.ProfileSub.SecondClassDetail(id)
+            val p = Page.SecondClassSub.Detail(id)
             assertEquals(p, PageCodec.parse(PageCodec.toPath(p)))
         }
-        // 它是个人页子页（跨域回落判断依赖这一点）
-        assertTrue(Page.ProfileSub.SecondClassDetail("1") is Page.ProfileSub)
+        // 二课根页面
+        assertEquals(Page.SecondClass, PageCodec.parse("second_class"))
+        assertEquals(Page.SecondClass.path, PageCodec.toPath(Page.SecondClass))
+        // 它是二课域子页（不属于个人页）
+        assertTrue(Page.SecondClassSub.Detail("1") is Page.SecondClassSub)
+        assertTrue(Page.SecondClassSub.Detail("1") !is Page.ProfileSub)
     }
 
     @Test
     fun `二课活动详情深链可解析`() {
         assertEquals(
-            Page.ProfileSub.SecondClassDetail("88231"),
-            DeepLinkParser.parse("nongyu://page/profile/second_class/detail/88231"),
+            Page.SecondClass,
+            DeepLinkParser.parse("nongyu://page/second_class"),
         )
         assertEquals(
-            Page.ProfileSub.SecondClassDetail("88231"),
-            DeepLinkParser.parse("nongyu://page/profile:second_class:detail:88231"),
+            Page.SecondClassSub.Detail("88231"),
+            DeepLinkParser.parse("nongyu://page/second_class/detail/88231"),
+        )
+        assertEquals(
+            Page.SecondClassSub.Detail("88231"),
+            DeepLinkParser.parse("nongyu://page/second_class:detail:88231"),
         )
     }
 

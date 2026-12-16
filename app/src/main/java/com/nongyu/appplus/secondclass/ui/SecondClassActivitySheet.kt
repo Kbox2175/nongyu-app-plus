@@ -1,4 +1,4 @@
-package com.nongyu.appplus.profile.ui
+package com.nongyu.appplus.secondclass.ui
 
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -26,7 +26,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -44,6 +43,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nongyu.appplus.design.NongyuTheme
+import com.nongyu.appplus.profile.ui.ProfileSubpageScaffold
 import com.nongyu.appplus.secondclass.data.SecondClassActivityRepository
 import com.nongyu.appplus.secondclass.logic.SecondClassActivityParser
 import com.nongyu.appplus.secondclass.model.SecondClassActivityContact
@@ -55,22 +55,21 @@ import com.nongyu.appplus.secondclass.model.SecondClassActivityTrivia
 import com.nongyu.appplus.secondclass.ui.SecondClassActivityQqBar
 
 /**
- * 二课子窗体：展示参加过的二课活动卡片、搜索与基础筛选，点击卡片进入二课详情子窗体。
+ * 二课活动列表页（根页面 `second_class`）：展示参加过的二课活动卡片、搜索与基础筛选，
+ * 点击卡片进入二课活动详情页。
  *
- * @param requestedDetailActId 深链直达某个活动详情时的 actId（null = 不直达）。
- *   消费后通过 [onRequestedDetailConsumed] 清掉，避免返回列表后又自动弹回详情。
- * @param onDetailActIdChange 当前打开的活动详情 actId（null = 停在列表）——
- *   供上层写 SSOT 页面码与 `NongyuPage` 日志用。
+ * 列表与详情都挂在 `second_class` 根页面下，由主壳 [MainShell] 直接渲染；
+ * 从探索直达详情时不再经过「个人 → 我的二课」这一跳。
+ *
+ * @param onOpenDetail 点卡片进详情；由调用方走 `PageNavigator.navigateTo` 入返回栈。
  */
 @Composable
-fun ProfileSecondClassSheet(
+fun SecondClassActivityListSheet(
     visible: Boolean,
     isNight: Boolean,
     uiScale: Float,
     onDismiss: () -> Unit,
-    requestedDetailActId: String? = null,
-    onRequestedDetailConsumed: () -> Unit = {},
-    onDetailActIdChange: (String?) -> Unit = {},
+    onOpenDetail: (String) -> Unit = {},
 ) {
     val context = LocalContext.current
     val repo = remember(context) { SecondClassActivityRepository.from(context) }
@@ -86,28 +85,9 @@ fun ProfileSecondClassSheet(
     var searchQuery by remember { mutableStateOf("") }
     var showFilterBar by remember { mutableStateOf(false) }
     var selectedType by remember { mutableStateOf<String?>(null) }
-    var selectedItem by remember { mutableStateOf<SecondClassActivityItem?>(null) }
-
-    // 深链直达某个活动详情：用 actId 构造一个最小 item 顶替（详情页自己会按 id 拉全量数据）
-    // 标题留空（不写「活动详情」这类假标题），加载完成后由 detail.title 补上
-    LaunchedEffect(requestedDetailActId, visible) {
-        val id = requestedDetailActId?.takeIf { it.isNotBlank() } ?: return@LaunchedEffect
-        if (!visible) return@LaunchedEffect
-        selectedItem = activities.firstOrNull { it.id == id }
-            ?: SecondClassActivityItem(id = id, title = "")
-        onRequestedDetailConsumed()
-    }
-
-    // 上报当前打开的活动详情（供 SSOT 页面码与 NongyuPage 日志）
-    LaunchedEffect(selectedItem?.id) {
-        onDetailActIdChange(selectedItem?.id)
-    }
 
     LaunchedEffect(visible) {
-        if (!visible) {
-            selectedItem = null
-            return@LaunchedEffect
-        }
+        if (!visible) return@LaunchedEffect
         if (activities.isEmpty()) {
             val cached = repo.cachedMyActivities()
             if (cached.isNotEmpty()) activities = cached
@@ -296,22 +276,13 @@ fun ProfileSecondClassSheet(
                                 brandColor = colors.brand.colorBrand,
                                 isNight = isNight,
                                 uiScale = uiScale,
-                                onClick = { selectedItem = item },
+                                onClick = { onOpenDetail(item.id) },
                             )
                         }
                     }
                 }
             }
         }
-
-        // ── 二课详情子窗体 ────────────────────────────────────────
-        SecondClassActivityDetailSheet(
-            item = selectedItem,
-            repo = repo,
-            isNight = isNight,
-            uiScale = uiScale,
-            onDismiss = { selectedItem = null },
-        )
     }
 }
 
@@ -321,74 +292,80 @@ fun ProfileSecondClassSheet(
 //   横幅 → 活动信息 → 参与方式 → 参与情况 → 我的参与记录 → 简介
 //   → 成员/评价/花絮分段 → 底部常驻「复制活动群号并跳转 QQ 报名」（无群号整条隐藏）
 
+/**
+ * 二课活动详情页（完整版），作为独立根页面 `second_class:detail:<actId>` 渲染。
+ *
+ * 详情页自己按 [actId] 拉全量数据与联系方式（无群号是正常态），
+ * 列表条目只作为可选的首屏占位数据（[item] 可为 null）。
+ */
 @Composable
-private fun SecondClassActivityDetailSheet(
-    item: SecondClassActivityItem?,
-    repo: SecondClassActivityRepository,
-    isNight: Boolean,
-    uiScale: Float,
+fun SecondClassActivityDetailSheet(
+    actId: String,
+    item: SecondClassActivityItem? = null,
+    isNight: Boolean = false,
+    uiScale: Float = 1f,
     onDismiss: () -> Unit,
 ) {
+    val context = LocalContext.current
+    val repo = remember(context) { SecondClassActivityRepository.from(context) }
     val colors = NongyuTheme.colors
     val panelBg = if (isNight) Color(0xFF232A25) else Color(0xFFF4F8F6)
     val panelBorder = if (isNight) Color(0xFF2E3831) else colors.surface.colorOutline
     val titleColor = if (isNight) Color(0xFFF2F5F3) else colors.surface.colorText
     val subColor = if (isNight) Color(0xFFA7B5AC) else colors.surface.colorTextSecondary
     val brandColor = colors.brand.colorBrand
-    val context = LocalContext.current
+    // 由 actId 合成一个最小条目顶替（列表里没有这条也没关系：详情自己按 id 拉全量）
+    val placeholder = item ?: SecondClassActivityItem(id = actId, title = "")
 
-    var loading by remember(item?.id) { mutableStateOf(false) }
-    var detail by remember(item?.id) { mutableStateOf<SecondClassActivityDetail?>(null) }
-    var errorMsg by remember(item?.id) { mutableStateOf<String?>(null) }
-    var contact by remember(item?.id) { mutableStateOf(SecondClassActivityContact()) }
-    var tab by remember(item?.id) { mutableStateOf(ActivityDetailTab.Member) }
-    var members by remember(item?.id) { mutableStateOf<List<SecondClassActivityMember>>(emptyList()) }
-    var evals by remember(item?.id) { mutableStateOf<List<SecondClassActivityEval>>(emptyList()) }
-    var trivias by remember(item?.id) { mutableStateOf<List<SecondClassActivityTrivia>>(emptyList()) }
-    var listLoading by remember(item?.id) { mutableStateOf(false) }
+    var loading by remember(actId) { mutableStateOf(false) }
+    var detail by remember(actId) { mutableStateOf<SecondClassActivityDetail?>(null) }
+    var errorMsg by remember(actId) { mutableStateOf<String?>(null) }
+    var contact by remember(actId) { mutableStateOf(SecondClassActivityContact()) }
+    var tab by remember(actId) { mutableStateOf(ActivityDetailTab.Member) }
+    var members by remember(actId) { mutableStateOf<List<SecondClassActivityMember>>(emptyList()) }
+    var evals by remember(actId) { mutableStateOf<List<SecondClassActivityEval>>(emptyList()) }
+    var trivias by remember(actId) { mutableStateOf<List<SecondClassActivityTrivia>>(emptyList()) }
+    var listLoading by remember(actId) { mutableStateOf(false) }
 
     // 详情 + 联系方式一起拉：联系方式失败不影响详情（无群号是正常态）
-    LaunchedEffect(item?.id) {
-        val id = item?.id ?: return@LaunchedEffect
+    LaunchedEffect(actId) {
         loading = true
         errorMsg = null
         detail = null
         contact = SecondClassActivityContact()
-        when (val res = repo.activityDetail(id)) {
+        when (val res = repo.activityDetail(actId)) {
             is SecondClassActivityRepository.DetailResult.Ok -> detail = res.detail
             is SecondClassActivityRepository.DetailResult.Error -> errorMsg = res.message
         }
-        contact = repo.activityContact(id)
+        contact = repo.activityContact(actId)
         loading = false
     }
 
     // 切到某个分段时按需拉该列表
-    LaunchedEffect(item?.id, tab) {
-        val id = item?.id ?: return@LaunchedEffect
-        if (item == null) return@LaunchedEffect
+    LaunchedEffect(actId, tab) {
         listLoading = true
         when (tab) {
             ActivityDetailTab.Member -> {
-                if (members.isEmpty()) members = repo.activityMembers(id)
+                if (members.isEmpty()) members = repo.activityMembers(actId)
             }
             ActivityDetailTab.Eval -> {
-                if (evals.isEmpty()) evals = repo.activityEvals(id)
+                if (evals.isEmpty()) evals = repo.activityEvals(actId)
             }
             ActivityDetailTab.Trivia -> {
-                if (trivias.isEmpty()) trivias = repo.activityTrivias(id)
+                if (trivias.isEmpty()) trivias = repo.activityTrivias(actId)
             }
         }
         listLoading = false
     }
 
     ProfileSubpageScaffold(
-        visible = item != null,
+        visible = true,
         title = "二课详情",
         isNight = isNight,
         uiScale = uiScale,
         onDismiss = onDismiss,
     ) {
-        if (item == null) return@ProfileSubpageScaffold
+        val item = placeholder
 
         Column(modifier = Modifier.fillMaxWidth()) {
             // ── 可滚动内容区 ──────────────────────────────────

@@ -19,7 +19,7 @@ object PageCodec {
 
     /** 所有静态页面（不含带动态参数的子页）。由枚举式列举 + path 生成，避免与定义漂移。 */
     val ALL: List<Page> = buildList {
-        addAll(listOf(Page.All, Page.Timetable, Page.Explore, Page.Profile))
+        addAll(listOf(Page.All, Page.Timetable, Page.Explore, Page.Profile, Page.SecondClass))
         addAll(
             listOf(
                 Page.Login.CampusPassword, Page.Login.CampusPhone, Page.Login.CampusWechat,
@@ -54,7 +54,7 @@ object PageCodec {
         addAll(
             listOf(
                 Page.ProfileSub.Roots, Page.ProfileSub.Inbox, Page.ProfileSub.Me,
-                Page.ProfileSub.Score, Page.ProfileSub.SecondClass,
+                Page.ProfileSub.Score,
                 Page.ProfileSub.SchoolSite, Page.ProfileSub.SchoolSiteChild.Settings,
                 Page.ProfileSub.AdminRoot,
                 Page.ProfileSub.SettingTimetable, Page.ProfileSub.SettingActivity,
@@ -102,6 +102,16 @@ object PageCodec {
             return ALL.firstOrNull { it is Page.ExploreSub && it.path == path }
         }
 
+        // 二课活动根页面：second_class / second_class:detail / second_class:detail:<actId>
+        if (path == Page.SecondClass.path) return Page.SecondClass
+        if (path == "${Page.SecondClass.path}:detail") {
+            return Page.SecondClassSub.Detail(null)
+        }
+        if (path.startsWith("${Page.SecondClass.path}:detail:")) {
+            val actId = path.removePrefix("${Page.SecondClass.path}:detail:").takeIf { it.isNotBlank() }
+            return Page.SecondClassSub.Detail(actId)
+        }
+
         if (!path.startsWith("${Page.Profile.path}:")) return null
         val rest = path.removePrefix("${Page.Profile.path}:")
 
@@ -111,16 +121,6 @@ object PageCodec {
             "roots" -> return Page.ProfileSub.Roots
             "inbox" -> return Page.ProfileSub.Inbox
             "me" -> return Page.ProfileSub.Me
-            "second_class" -> return Page.ProfileSub.SecondClass
-        }
-
-        // 二课活动详情（动态 actId）：second_class:detail / second_class:detail:<actId>
-        if (rest == "second_class:detail") {
-            return Page.ProfileSub.SecondClassDetail(null)
-        }
-        if (rest.startsWith("second_class:detail:")) {
-            val actId = rest.removePrefix("second_class:detail:").takeIf { it.isNotBlank() }
-            return Page.ProfileSub.SecondClassDetail(actId)
         }
 
         if (rest == "field_detail" || rest.startsWith("field_detail:")) {

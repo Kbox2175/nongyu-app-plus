@@ -65,15 +65,15 @@ object AppPageId {
     const val PROFILE_ME = "profile:me"
     /** 成绩详情子窗体（从「我」页成绩卡片进入）。 */
     const val PROFILE_SCORE = "profile:score"
-    /** 二课活动子窗体（从「我」页二课分卡片进入）。 */
-    const val PROFILE_SECOND_CLASS = "profile:second_class"
+    /** 二课活动根页面（独立页面根，列表页）：`second_class`。 */
+    const val SECOND_CLASS = "second_class"
 
-    /** 二课活动详情页（带动态 actId）：`profile:second_class:detail:<id>`。 */
-    const val PROFILE_SECOND_CLASS_DETAIL = "profile:second_class:detail"
+    /** 二课活动详情页（带动态 actId）：`second_class:detail:<id>`。 */
+    const val SECOND_CLASS_DETAIL = "second_class:detail"
 
     /** 拼出某个二课活动详情页的 path。 */
     fun secondClassActivityDetail(actId: String?): String =
-        if (actId.isNullOrBlank()) PROFILE_SECOND_CLASS_DETAIL else "$PROFILE_SECOND_CLASS_DETAIL:$actId"
+        if (actId.isNullOrBlank()) SECOND_CLASS_DETAIL else "$SECOND_CLASS_DETAIL:$actId"
     const val PROFILE_SCHOOL_SITE = "profile:school_site"
     /** 学校网站浏览器页内的专属设置子窗体。 */
     const val PROFILE_SCHOOL_SITE_SETTINGS = "profile:school_site:settings"
@@ -128,6 +128,7 @@ object AppPageId {
         PROFILE_FIELD_DETAIL,
         PROFILE_INBOX,
         PROFILE_ME,
+        SECOND_CLASS,
         PROFILE_SCHOOL_SITE,
         PROFILE_SCHOOL_SITE_SETTINGS,
         PROFILE_SETTING_TIMETABLE,
@@ -178,6 +179,8 @@ object AppPageId {
         val profileSubpage: Page? = null,
         /** 探索页当前子页（结构化，来自 ExploreHome）。 */
         val exploreSubpage: Page? = null,
+        /** 二课根页面的当前子页（列表或详情，结构化，来自 MainShell）。 */
+        val secondClassSubpage: Page? = null,
     )
 
     /**
@@ -195,6 +198,13 @@ object AppPageId {
                 "timetable", null -> Page.TimetableSub.Setting
                 else -> settingPageOf(section) ?: Page.ProfileSub.SettingTimetable
             }
+        }
+        // 二课活动根页面是独立于 Tab 的全屏页面：它开着时优先报它
+        // 只接受二课域内的页面，跨域传入视为无效（与 profileSubpage 一致）
+        if (input.secondClassSubpage is Page.SecondClass ||
+            input.secondClassSubpage is Page.SecondClassSub
+        ) {
+            return input.secondClassSubpage
         }
         if (input.selectedTab == TAB_TIMETABLE) {
             return when {

@@ -38,6 +38,8 @@ import com.nongyu.appplus.design.uiScaleFor
 import com.nongyu.appplus.profile.data.AvatarImageLoader
 import com.nongyu.appplus.profile.model.ProfileFieldItem
 import com.nongyu.appplus.profile.ui.ProfileHome
+import com.nongyu.appplus.secondclass.ui.SecondClassActivityDetailSheet
+import com.nongyu.appplus.secondclass.ui.SecondClassActivityListSheet
 import com.nongyu.appplus.settings.model.SettingsSectionKey
 import com.nongyu.appplus.settings.ui.SETTINGS_GEAR_DEGREES
 import com.nongyu.appplus.shell.bar.ShellBottomBar
@@ -52,6 +54,7 @@ import com.nongyu.appplus.shell.intent.CardAction
 import com.nongyu.appplus.shell.intent.currentOpenCard
 import com.nongyu.appplus.shell.model.AppPageId
 import com.nongyu.appplus.shell.model.OrbMode
+import com.nongyu.appplus.shell.model.Page
 import com.nongyu.appplus.shell.model.PageCodec
 import com.nongyu.appplus.shell.model.PageNavigationParser
 import com.nongyu.appplus.shell.model.PageNavigationRequest
@@ -107,6 +110,9 @@ fun MainShell() {
     var pendingProfileNavigation by remember { mutableStateOf<PageNavigationRequest?>(null) }
     var exploreSubpage by remember { mutableStateOf<String?>(null) }
     var pendingExploreNavigation by remember { mutableStateOf<PageNavigationRequest?>(null) }
+    // 二课活动根页面（独立于 Tab 的全屏页面）：null = 未打开；
+    // Page.SecondClass（列表）或 Page.SecondClassSub.Detail(actId)（详情）。
+    var secondClassPage by remember { mutableStateOf<Page?>(null) }
 
     // 切换 Tab 时关闭另一页残留的详情卡
     LaunchedEffect(selectedTab) {
@@ -148,6 +154,7 @@ fun MainShell() {
             profileFieldKey = detailProfileField?.key?.name,
             profileSubpage = profileSubpage?.let { PageCodec.parse(it) },
             exploreSubpage = exploreSubpage?.let { PageCodec.parse(it) },
+            secondClassSubpage = secondClassPage,
         ),
     )
     LaunchedEffect(resolvedShellPage) {
@@ -161,6 +168,7 @@ fun MainShell() {
             is ParsedPageTarget.Tab -> {
                 selectedTab = parsed.tabIndex
                 settingsState.open = false
+                secondClassPage = null
                 pendingProfileNavigation = null
                 if (parsed.tabIndex == AppPageId.TAB_EXPLORE) {
                     pendingExploreNavigation = nav
@@ -174,6 +182,7 @@ fun MainShell() {
                 settingsState.sectionKey = SettingsSectionKey.Timetable
                 settingsState.gearCenterPx = null
                 settingsState.open = true
+                secondClassPage = null
                 pendingProfileNavigation = null
                 pendingExploreNavigation = null
                 PageNavigator.consumePending(nav.id)
@@ -181,14 +190,24 @@ fun MainShell() {
             is ParsedPageTarget.ExplorePage -> {
                 selectedTab = AppPageId.TAB_EXPLORE
                 settingsState.open = false
+                secondClassPage = null
                 pendingProfileNavigation = null
                 pendingExploreNavigation = nav
             }
             is ParsedPageTarget.ProfilePage -> {
                 selectedTab = com.nongyu.appplus.shell.state.PROFILE_TAB
                 settingsState.open = false
+                secondClassPage = null
                 pendingExploreNavigation = null
                 pendingProfileNavigation = nav
+            }
+            is ParsedPageTarget.SecondClassPage -> {
+                // 二课活动是独立根页面：不切 Tab、不经过个人页，直接打开列表或详情
+                settingsState.open = false
+                pendingProfileNavigation = null
+                pendingExploreNavigation = null
+                secondClassPage = PageCodec.parse(nav.targetPage)
+                PageNavigator.consumePending(nav.id)
             }
             else -> PageNavigator.consumePending(nav.id)
         }
@@ -359,6 +378,34 @@ fun MainShell() {
                     },
                 )
             },
+            secondClass = {
+                when (val sc = secondClassPage) {
+                    is Page.SecondClassSub.Detail -> SecondClassActivityDetailSheet(
+                        actId = sc.actId.orEmpty(),
+                        isNight = settingsState.profileNightMode,
+                        uiScale = uiScale,
+                        onDismiss = {
+                            // 详情页返回：走全局返回栈（回列表或回来源页）
+                            PageNavigator.goBack()
+                        },
+                    )
+                    is Page.SecondClass -> SecondClassActivityListSheet(
+                        visible = true,
+                        isNight = settingsState.profileNightMode,
+                        uiScale = uiScale,
+                        onDismiss = {
+                            // 列表页返回：走全局返回栈（回「我」或探索）
+                            PageNavigator.goBack()
+                        },
+                        onOpenDetail = { actId ->
+                            PageNavigator.navigateTo(
+                                AppPageId.secondClassActivityDetail(actId),
+                            )
+                        },
+                    )
+                    else -> Unit
+                }
+            },
         )
 
         // 页面专属设置面板：位于页面内容之上、底栏与星云球之下（挡板只压暗背后页面，不挡导航栏）。
@@ -406,6 +453,8 @@ fun MainShell() {
             onTabSelected = {
                 selectedTab = it
                 settingsState.open = false
+                // 用户点底栏切 Tab：退出二课根页面（二级页面不随 Tab 停留）
+                secondClassPage = null
             },
             onCollapse = ::collapseDetail,
             // 详情卡「立即退出」：不走收拢动画，只清数据（与原版 onDismiss 一致）

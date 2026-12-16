@@ -41,6 +41,31 @@ sealed interface Page {
 
     data object Explore : Page { override val path = "explore" }
 
+    /**
+     * 二课活动根页面（独立于 Tab 的页面根，深链 `nongyu://page/second_class`）。
+     *
+     * 二课活动不再挂在个人页下：列表与详情同属一个页面根，
+     * 从探索直达详情时不必先经过个人页的「我的二课」列表。
+     */
+    data object SecondClass : Page { override val path = "second_class" }
+
+    /** 二课活动子页（挂在根 [SecondClass] 下）。 */
+    sealed interface SecondClassSub : Page {
+        val childPath: String
+        override val path: String get() = "${SecondClass.path}:$childPath"
+
+        /**
+         * 二课活动详情页（动态 actId）。
+         *
+         * [actId] 是上游活动 id；空 actId 落到 `second_class:detail`（无具体活动），
+         * 便于日志里识别。
+         */
+        data class Detail(val actId: String? = null) : SecondClassSub {
+            override val childPath: String
+                get() = if (actId.isNullOrBlank()) "detail" else "detail:$actId"
+        }
+    }
+
     // ── 探索页子页 ──────────────────────────────────────────
 
     sealed interface ExploreSub : Page {
@@ -102,20 +127,6 @@ sealed interface Page {
 
         /** 成绩详情子窗体（从「我」页成绩卡片进入，可按学期查看具体课程）。 */
         data object Score : ProfileSub { override val childPath = "score" }
-
-        /** 二课活动子窗体（从「我」页二课分卡片进入，查看参与过的二课与详情）。 */
-        data object SecondClass : ProfileSub { override val childPath = "second_class" }
-
-        /**
-         * 二课活动详情页（四级，带动态 actId）。
-         *
-         * 从二课活动列表或内容流的二课卡片点进来；[actId] 是上游活动 id。
-         * 空 actId 落到 `second_class:detail`（无具体活动），便于日志里识别。
-         */
-        data class SecondClassDetail(val actId: String? = null) : ProfileSub {
-            override val childPath: String
-                get() = if (actId.isNullOrBlank()) "second_class:detail" else "second_class:detail:$actId"
-        }
 
         /** 画像字段详情（子键动态）。 */
         data class FieldDetail(val fieldKey: String? = null) : ProfileSub {

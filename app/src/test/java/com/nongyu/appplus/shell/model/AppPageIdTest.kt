@@ -27,6 +27,7 @@ class AppPageIdTest {
         profileFieldDetailOpen: Boolean = false,
         profileFieldKey: String? = null,
         profileSubpage: Page? = null,
+        secondClassSubpage: Page? = null,
     ) = AppPageId.ShellPageInput(
         selectedTab = tab,
         orbMode = orbMode,
@@ -42,6 +43,7 @@ class AppPageIdTest {
         profileFieldDetailOpen = profileFieldDetailOpen,
         profileFieldKey = profileFieldKey,
         profileSubpage = profileSubpage,
+        secondClassSubpage = secondClassSubpage,
     )
 
     @Test
@@ -128,6 +130,30 @@ class AppPageIdTest {
         assertEquals(Page.ProfileSub.SettingUser, AppPageId.settingPageOf("user"))
         assertNull(AppPageId.settingPageOf("nonsense"))
         assertNull(AppPageId.settingPageOf(null))
+    }
+
+    @Test
+    fun `二课根页面优先于 Tab 推导且不接受跨域页面`() {
+        // 二课根页面（列表/详情）开着时，无论当前 Tab 是什么都报它
+        assertEquals(
+            Page.SecondClass,
+            AppPageId.resolveMainShellPage(
+                input(tab = AppPageId.TAB_TIMETABLE, secondClassSubpage = Page.SecondClass),
+            ),
+        )
+        assertEquals(
+            Page.SecondClassSub.Detail("100378622"),
+            AppPageId.resolveMainShellPage(
+                input(tab = AppPageId.TAB_EXPLORE, secondClassSubpage = Page.SecondClassSub.Detail("100378622")),
+            ),
+        )
+        // 跨域页面（如 ProfileFeature）不算二课子页，回落到 Tab 根
+        assertEquals(
+            Page.Timetable,
+            AppPageId.resolveMainShellPage(
+                input(tab = AppPageId.TAB_TIMETABLE, secondClassSubpage = Page.ProfileSub.Inbox),
+            ),
+        )
     }
 
     @Test

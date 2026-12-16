@@ -72,12 +72,6 @@ fun ProfileHome(
     var showMeSheet by rememberSaveable { mutableStateOf(false) }
     // 成绩详情子窗体（从「我」页成绩卡片进入）
     var showScoreSheet by rememberSaveable { mutableStateOf(false) }
-    // 二课活动子窗体（从「我」页二课分卡片进入）
-    var showSecondClassSheet by rememberSaveable { mutableStateOf(false) }
-    // 深链直达的二课活动 id（一次性请求，消费后清空）
-    var requestedSecondClassDetailId by remember { mutableStateOf<String?>(null) }
-    // 当前打开的二课活动详情 id（由二课子窗体上报，null = 停在列表）
-    var openSecondClassDetailId by remember { mutableStateOf<String?>(null) }
     // 成绩数据：由「我」页抓取后回传，与成绩子窗体共享同一份（不重复抓网络）
     var sharedScores by remember {
         mutableStateOf<com.nongyu.appplus.profile.model.ScoreSummary?>(null)
@@ -124,7 +118,6 @@ fun ProfileHome(
         showSchoolSiteSheet = false
         showMeSheet = false
         showScoreSheet = false
-        showSecondClassSheet = false
         showAdminScreen = false
         when {
             target == AppPageId.PROFILE -> {
@@ -143,18 +136,6 @@ fun ProfileHome(
                 // 成绩是「我」的二级子窗体：保留底层「我」页，避免切换动画期间露出个人主页
                 showMeSheet = true
                 showScoreSheet = true
-            }
-            target == AppPageId.PROFILE_SECOND_CLASS -> {
-                showMeSheet = true
-                showSecondClassSheet = true
-            }
-            target.startsWith(AppPageId.PROFILE_SECOND_CLASS_DETAIL) -> {
-                // 深链直达某个二课活动详情（profile:second_class:detail:<actId>）
-                showMeSheet = true
-                showSecondClassSheet = true
-                val detailPage = com.nongyu.appplus.shell.model.PageCodec.parseBase(target)
-                    as? com.nongyu.appplus.shell.model.Page.ProfileSub.SecondClassDetail
-                requestedSecondClassDetailId = detailPage?.actId
             }
             target == AppPageId.PROFILE_SCHOOL_SITE ||
                 target.startsWith("${AppPageId.PROFILE_SCHOOL_SITE}:") -> {
@@ -196,12 +177,6 @@ fun ProfileHome(
     val rootP = rootRevealProgress.value
     // 结构化推导当前个人页子页（不再拼字符串），浏览器页优先级最高：它是全屏子窗体
     val activeSubpage: com.nongyu.appplus.shell.model.Page.ProfileSub? = when {
-        showSecondClassSheet -> {
-            // 正在看某个活动详情时报详情页（含 actId），否则报二课列表页
-            openSecondClassDetailId?.takeIf { it.isNotBlank() }
-                ?.let { com.nongyu.appplus.shell.model.Page.ProfileSub.SecondClassDetail(it) }
-                ?: com.nongyu.appplus.shell.model.Page.ProfileSub.SecondClass
-        }
         showScoreSheet -> com.nongyu.appplus.shell.model.Page.ProfileSub.Score
         showSchoolSiteSheet -> com.nongyu.appplus.shell.model.Page.ProfileSub.SchoolSite
         showSettingsSheet -> com.nongyu.appplus.shell.model.PageCodec.parse(settingsSubpage)
@@ -268,7 +243,7 @@ fun ProfileHome(
                 )
             },
     ) {
-        val hasFullscreenSubpage = showSecondClassSheet || showScoreSheet || showSchoolSiteSheet ||
+        val hasFullscreenSubpage = showScoreSheet || showSchoolSiteSheet ||
             showSettingsSheet || showAboutSheet || showInboxSheet || showMeSheet ||
             showAdminScreen || settingsState.open
         ProfileFieldBackdrop(
@@ -367,7 +342,6 @@ fun ProfileHome(
                 )
             },
         )
-        // 「我」页面（第 1 步：只有圆角矩形方框）
         ProfileMeSheet(
             visible = showMeSheet,
             isNight = isNight,
@@ -387,7 +361,7 @@ fun ProfileHome(
                 com.nongyu.appplus.shell.state.PageNavigator.navigateTo(AppPageId.PROFILE_SCORE)
             },
             onOpenSecondClass = {
-                com.nongyu.appplus.shell.state.PageNavigator.navigateTo(AppPageId.PROFILE_SECOND_CLASS)
+                com.nongyu.appplus.shell.state.PageNavigator.navigateTo(AppPageId.SECOND_CLASS)
             },
             onOpenPersonalSettings = {
                 com.nongyu.appplus.shell.state.PageNavigator.navigateTo(AppPageId.PROFILE_SETTING_USER)
@@ -405,15 +379,7 @@ fun ProfileHome(
             onSelectRankTab = { selectedRankTab = it },
             onDismiss = { com.nongyu.appplus.shell.state.PageNavigator.goBack() },
         )
-        ProfileSecondClassSheet(
-            visible = showSecondClassSheet,
-            isNight = isNight,
-            uiScale = uiScale,
-            onDismiss = { com.nongyu.appplus.shell.state.PageNavigator.goBack() },
-            requestedDetailActId = requestedSecondClassDetailId,
-            onRequestedDetailConsumed = { requestedSecondClassDetailId = null },
-            onDetailActIdChange = { openSecondClassDetailId = it },
-        )
+        // 二课活动是独立于个人页的根页面，由主壳直接渲染，不在个人页挂载
         // 管理台：由 admin 补丁包通过 AdminEntryPoint 注入；
         // 普通包里没有装配，这里渲染为空，dex 中也不存在任何 admin 代码。
         //

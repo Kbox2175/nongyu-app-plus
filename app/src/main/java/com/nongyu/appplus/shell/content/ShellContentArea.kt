@@ -51,6 +51,8 @@ fun ShellContentArea(
     onExitInputMode: () -> Unit,
     explore: @Composable () -> Unit = {},
     profile: @Composable () -> Unit,
+    /** 二课活动根页面（全屏覆盖，独立于 Tab）；null = 不覆盖。 */
+    secondClass: @Composable () -> Unit = {},
 ) {
     Box(
         modifier = Modifier
@@ -98,6 +100,9 @@ fun ShellContentArea(
         if (selectedTab == 3) {
             profile()
         }
+
+        // 二课活动根页面：全屏覆盖在 Tab 内容之上（有自己的返回栈页面码）
+        secondClass()
 
         // 【输入态】除输入框外所有区域都是空白：盖在课表之上，点哪都退出。
         if (barMode == BarMode.Input) {
