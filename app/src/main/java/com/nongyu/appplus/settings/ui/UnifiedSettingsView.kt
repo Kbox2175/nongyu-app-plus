@@ -183,8 +183,12 @@ fun rememberUnifiedSettingsController(
         onDispose { CurrentPageHolder.updateLogoutDialog(false) }
     }
 
-    LaunchedEffect(active) {
+    LaunchedEffect(active, settingsState.pendingColorSchemeDialog) {
         if (active) {
+            if (settingsState.pendingColorSchemeDialog) {
+                settingsState.pendingColorSchemeDialog = false
+                activeSubpage = SettingsSubpage.TimetableColorScheme
+            }
             isSignedIn = NetHolder.sessionStore(context).readToken() != null
             val pointerFile = File(context.filesDir, SkinStoreLayout.POINTER_FILE)
             val skinRef = runCatching {
@@ -204,12 +208,25 @@ fun rememberUnifiedSettingsController(
         }
     }
 
-    // 需要独立弹窗的两种（反馈表单 / 原版网页课表）仍走 Dialog；
+    LaunchedEffect(activeSubpage) {
+        if (activeSubpage == SettingsSubpage.TimetableColorScheme) {
+            com.nongyu.appplus.shell.state.CurrentPageHolder.updateShellPage(
+                com.nongyu.appplus.shell.model.Page.TimetableSub.ColorScheme,
+            )
+        } else if (active && activeSubpage == null && settingsState.open) {
+            com.nongyu.appplus.shell.state.CurrentPageHolder.updateShellPage(
+                com.nongyu.appplus.shell.model.Page.TimetableSub.Setting,
+            )
+        }
+    }
+
+    // 需要独立弹窗的三种（反馈表单 / 原版网页课表 / 卡片色系）走 Dialog；
     // 其余子页改为在设置页右侧内容区切换，与「关于农屿」的分区切换一致。
     SettingsSubpageOverlay(
         subpage = activeSubpage,
         uiScale = uiScale,
         onDismiss = { activeSubpage = null },
+        settingsState = settingsState,
     )
     SettingsExtensionOverlay.Render(
         isNight = settingsState.profileNightMode,
@@ -391,6 +408,14 @@ fun rememberUnifiedSettingsController(
                 }
                 TimetableSettings.Keys.BackgroundImage -> {
                     activeSubpage = SettingsSubpage.TimetableBackground
+                }
+                TimetableSettings.Keys.CardColorScheme -> {
+                    activeSubpage = SettingsSubpage.TimetableColorScheme
+                }
+                TimetableSettings.Keys.NonUniformTimeAxis -> {
+                    settingsState.updateSnapshot {
+                        copy(nonUniformTimeAxis = !nonUniformTimeAxis)
+                    }
                 }
                 TimetableSettings.Keys.AutoPastAttendance -> {
                     settingsState.updateSnapshot {
@@ -846,6 +871,11 @@ fun UnifiedSettingsContent(
     val accent = colors.brand.colorBrand
 
     if (!showNavigationRail) {
+        val inlinedSubpage = activeSubpage?.takeUnless {
+            it is SettingsSubpage.Feedback ||
+                it is SettingsSubpage.OriginalWebTimetable ||
+                it is SettingsSubpage.TimetableColorScheme
+        }
         val visibleSections = if (onlySectionKey != null) {
             content.sections.filter { it.key == onlySectionKey }
         } else {
@@ -857,28 +887,44 @@ fun UnifiedSettingsContent(
                 .clip(RoundedCornerShape(18.dp))
                 .background(cardBg)
                 .border(1.dp, cardBorder, RoundedCornerShape(18.dp))
-                .verticalScroll(rememberScrollState())
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            visibleSections.forEach { section ->
-                Text(
-                    text = section.title,
-                    color = titleColor,
-                    fontSize = (16f * uiScale).sp,
-                    fontWeight = FontWeight.Bold,
-                )
-                SettingsSectionGroupedCards(
-                    section = section,
+            if (inlinedSubpage != null && settingsState != null) {
+                SettingsSubpageBody(
+                    subpage = inlinedSubpage,
+                    settingsState = settingsState,
                     uiScale = uiScale,
-                    s = ::s,
-                    onEntryClick = onEntryClick,
-                    onChoiceSelected = onChoiceSelected,
-                    cardTint = if (isNight) Color(0xFF262E29) else colors.surface.colorText.copy(alpha = 0.05f),
-                    dividerColor = if (isNight) Color(0xFF1E2420) else cardBg,
-                    titleColor = titleColor,
-                    subColor = subColor,
+                    isNight = isNight,
+                    onDismiss = onDismissSubpage,
                 )
+            } else {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    visibleSections.forEach { section ->
+                        Text(
+                            text = section.title,
+                            color = titleColor,
+                            fontSize = (16f * uiScale).sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        SettingsSectionGroupedCards(
+                            section = section,
+                            uiScale = uiScale,
+                            s = ::s,
+                            onEntryClick = onEntryClick,
+                            onChoiceSelected = onChoiceSelected,
+                            cardTint = if (isNight) Color(0xFF262E29) else colors.surface.colorText.copy(alpha = 0.05f),
+                            dividerColor = if (isNight) Color(0xFF1E2420) else cardBg,
+                            titleColor = titleColor,
+                            subColor = subColor,
+                        )
+                    }
+                }
             }
         }
         return
@@ -1088,7 +1134,9 @@ fun UnifiedSettingsContent(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             val inlinedSubpage = activeSubpage?.takeUnless {
-                it is SettingsSubpage.Feedback || it is SettingsSubpage.OriginalWebTimetable
+                it is SettingsSubpage.Feedback ||
+                    it is SettingsSubpage.OriginalWebTimetable ||
+                    it is SettingsSubpage.TimetableColorScheme
             }
             if (inlinedSubpage != null && settingsState != null) {
                 // 子页内容：与「关于农屿」一致，右侧内容区整体切换，不弹独立窗体

@@ -31,6 +31,23 @@ import com.nongyu.appplus.timetable.ui.TimetableRuler
  */
 object TimetableGeometry {
 
+    @Volatile
+    var nonUniformTimeAxis: Boolean = true
+
+    /** 第 [period] 节持续的真实分钟数（用于均匀分布权重）。 */
+    fun periodMinutes(period: Int): Float {
+        val t = COURSE_TIMES.getOrNull(period - 1) ?: return 45f
+        return (hourMinuteToMinutes(t.end) - hourMinuteToMinutes(t.start)).coerceAtLeast(1).toFloat()
+    }
+
+    /** 第 [period] 节之后到下一节开始的间隔分钟数（用于均匀分布权重）。 */
+    fun gapMinutesAfter(period: Int): Float {
+        if (period !in 1 until PERIOD_COUNT) return 0f
+        val cur = COURSE_TIMES[period - 1]
+        val next = COURSE_TIMES[period]
+        return (hourMinuteToMinutes(next.start) - hourMinuteToMinutes(cur.end)).coerceAtLeast(1).toFloat()
+    }
+
     /** 节与节之间的缝宽（dp），必须与 `TimetableGrid.gapAfter` 一致。 */
     fun gapDpAfter(period: Int): Float = when (period) {
         2, 6 -> 6f     // 大课间
@@ -55,7 +72,37 @@ object TimetableGeometry {
      *
      * @param totalHeightDp 时间条覆盖的总高度（与节次行区域等高）
      */
-    fun build(totalHeightDp: Float): Mapper {
+    fun build(
+        totalHeightDp: Float,
+        nonUniform: Boolean = nonUniformTimeAxis,
+    ): Mapper {
+        if (!nonUniform) {
+            val totalMinutes = (PERIOD_END_MINUTE - PERIOD_START_MINUTE).coerceAtLeast(1).toFloat()
+            val segs = ArrayList<Segment>(PERIOD_COUNT * 2)
+            for (p in 1..PERIOD_COUNT) {
+                val t = COURSE_TIMES[p - 1]
+                val s = hourMinuteToMinutes(t.start)
+                val e = hourMinuteToMinutes(t.end)
+                segs += Segment(
+                    fracStart = (s - PERIOD_START_MINUTE) / totalMinutes,
+                    fracEnd = (e - PERIOD_START_MINUTE) / totalMinutes,
+                    minuteStart = s,
+                    minuteEnd = e,
+                )
+                if (p < PERIOD_COUNT) {
+                    val next = COURSE_TIMES[p]
+                    val ns = hourMinuteToMinutes(next.start)
+                    segs += Segment(
+                        fracStart = (e - PERIOD_START_MINUTE) / totalMinutes,
+                        fracEnd = (ns - PERIOD_START_MINUTE) / totalMinutes,
+                        minuteStart = e,
+                        minuteEnd = ns,
+                    )
+                }
+            }
+            return Mapper(segs)
+        }
+
         val sumGap = (1 until PERIOD_COUNT).sumOf { gapDpAfter(it).toDouble() }.toFloat()
         val rowH = ((totalHeightDp - sumGap) / PERIOD_COUNT).coerceAtLeast(0.001f)
 
@@ -213,10 +260,11 @@ object TimetableGeometry {
     fun buildFullDay(
         periodBlockHeightDp: Float,
         extensionDpPerHour: Float = EXTENSION_DP_PER_HOUR,
+        nonUniform: Boolean = nonUniformTimeAxis,
     ): FullDayMapper {
         val topExtensionDp = (PERIOD_START_MINUTE / 60f) * extensionDpPerHour
         val bottomExtensionDp = ((FULL_DAY_MINUTES - PERIOD_END_MINUTE) / 60f) * extensionDpPerHour
-        val periodMapper = build(periodBlockHeightDp)
+        val periodMapper = build(periodBlockHeightDp, nonUniform = nonUniform)
         return FullDayMapper(
             topExtensionDp = topExtensionDp,
             periodBlockHeightDp = periodBlockHeightDp,

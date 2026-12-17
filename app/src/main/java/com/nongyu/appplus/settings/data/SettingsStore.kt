@@ -47,6 +47,9 @@ class SettingsStore(
             disableWebVpn = prefs.getBoolean(KEY_DISABLE_WEBVPN, false),
             useSystemBrowserForPartialOps = prefs.getBoolean(KEY_USE_SYSTEM_BROWSER, false),
             termStartEpochDay = prefs.getLong(KEY_TERM_START_EPOCH_DAY, 0L),
+            cardColorPreset = prefs.getInt(KEY_CARD_COLOR_PRESET, 0).coerceIn(0, 5),
+            cardCustomColors = parseColorList(prefs.getString(KEY_CARD_CUSTOM_COLORS, null)),
+            nonUniformTimeAxis = prefs.getBoolean(KEY_NON_UNIFORM_TIME_AXIS, true),
             activitySignupStartReminder = prefs.getBoolean(KEY_ACT_SIGNUP_START_REMINDER, true),
             activitySignupStartLeadMinutes = prefs.getInt(KEY_ACT_SIGNUP_START_LEAD, 15).coerceIn(5, 120),
             activityNearbyWindowMinutes = prefs.getInt(KEY_ACT_NEARBY_WINDOW, 20).coerceIn(5, 60),
@@ -94,6 +97,9 @@ class SettingsStore(
             .putBoolean(KEY_DISABLE_WEBVPN, clean.disableWebVpn)
             .putBoolean(KEY_USE_SYSTEM_BROWSER, clean.useSystemBrowserForPartialOps)
             .putLong(KEY_TERM_START_EPOCH_DAY, clean.termStartEpochDay)
+            .putInt(KEY_CARD_COLOR_PRESET, clean.cardColorPreset)
+            .putString(KEY_CARD_CUSTOM_COLORS, clean.cardCustomColors.joinToString(",") { it.toString() })
+            .putBoolean(KEY_NON_UNIFORM_TIME_AXIS, clean.nonUniformTimeAxis)
             .putBoolean(KEY_ACT_SIGNUP_START_REMINDER, clean.activitySignupStartReminder)
             .putInt(KEY_ACT_SIGNUP_START_LEAD, clean.activitySignupStartLeadMinutes)
             .putInt(KEY_ACT_NEARBY_WINDOW, clean.activityNearbyWindowMinutes)
@@ -144,6 +150,14 @@ class SettingsStore(
         const val KEY_DISABLE_WEBVPN = "browser.disableWebVpn"
         const val KEY_USE_SYSTEM_BROWSER = "browser.useSystemBrowser"
         const val KEY_TERM_START_EPOCH_DAY = "timetable.termStartEpochDay"
+        const val KEY_CARD_COLOR_PRESET = "timetable.cardColorPreset"
+        const val KEY_CARD_CUSTOM_COLORS = "timetable.cardCustomColors"
+        const val KEY_NON_UNIFORM_TIME_AXIS = "timetable.nonUniformTimeAxis"
+
+        private fun parseColorList(raw: String?): List<Long> {
+            if (raw.isNullOrBlank()) return emptyList()
+            return raw.split(",").mapNotNull { it.trim().toLongOrNull() }
+        }
 
         // 活动（第二课堂）设置
         const val KEY_ACT_SIGNUP_START_REMINDER = "activity.signupStartReminder"

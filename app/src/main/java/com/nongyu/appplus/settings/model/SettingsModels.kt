@@ -189,6 +189,11 @@ data class SettingsSnapshot(
     val useSystemBrowserForPartialOps: Boolean = false,
     /** 学期首日（开学日期）的 epochDay；0 表示沿用默认锚点 DEFAULT_TERM_START。 */
     val termStartEpochDay: Long = 0L,
+    /** 课表卡片色系（课程与日程共用）：preset 下标与自定义色值列表（ARGB）。 */
+    val cardColorPreset: Int = 0,
+    val cardCustomColors: List<Long> = emptyList(),
+    /** 时间条不均分布：true = 节次等高且午休/晚饭压缩（默认）；false = 按真实分钟等比分布。 */
+    val nonUniformTimeAxis: Boolean = true,
 
     // ---- 活动（第二课堂）设置 ----
     /** 报名开始前提醒。 */

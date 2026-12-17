@@ -17,6 +17,10 @@ import com.nongyu.appplus.settings.model.SettingsSnapshot
 import com.nongyu.appplus.settings.ui.settingsTween
 import com.nongyu.appplus.timetable.data.DEFAULT_TERM_START
 import com.nongyu.appplus.timetable.data.TermStartHolder
+import com.nongyu.appplus.timetable.logic.CoursePalette
+import com.nongyu.appplus.timetable.logic.TimetableColorConfig
+import com.nongyu.appplus.timetable.logic.TimetableColorPreset
+import com.nongyu.appplus.timetable.logic.TimetableGeometry
 import java.time.LocalDate
 
 /**
@@ -33,8 +37,24 @@ class SettingsPanelState(
 
     var takenOver by mutableStateOf(false)
 
+    var pendingColorSchemeDialog by mutableStateOf(false)
+
     var snapshot by mutableStateOf(SettingsLinkage.normalize(initial))
         private set
+
+    init {
+        CoursePalette.activeConfig = TimetableColorConfig(
+            preset = TimetableColorPreset.fromIndex(snapshot.cardColorPreset),
+            customColorsArgb = snapshot.cardCustomColors,
+        )
+        TimetableGeometry.nonUniformTimeAxis = snapshot.nonUniformTimeAxis
+    }
+
+    val cardColorConfig: TimetableColorConfig
+        get() = TimetableColorConfig(
+            preset = TimetableColorPreset.fromIndex(snapshot.cardColorPreset),
+            customColorsArgb = snapshot.cardCustomColors,
+        )
 
     var sectionKey by mutableStateOf(SettingsSectionKey.Timetable)
 
@@ -69,6 +89,8 @@ class SettingsPanelState(
         val next = SettingsLinkage.normalize(snapshot.transform())
         if (next != snapshot) {
             snapshot = next
+            CoursePalette.activeConfig = cardColorConfig
+            TimetableGeometry.nonUniformTimeAxis = next.nonUniformTimeAxis
         }
     }
 

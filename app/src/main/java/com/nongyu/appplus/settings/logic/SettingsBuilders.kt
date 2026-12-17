@@ -13,6 +13,7 @@ import com.nongyu.appplus.settings.model.SettingsSnapshot
 import com.nongyu.appplus.settings.model.SettingsSwitchEntry
 import com.nongyu.appplus.settings.model.TimetableAlertMode
 import com.nongyu.appplus.settings.model.BrowserUaMode
+import com.nongyu.appplus.timetable.logic.TimetableColorPreset
 
 /**
  * 1. 课程表设置（分 4 小类：显示与背景 / 考勤与提醒 / 数据与视图 / 扩展与帮助）。
@@ -25,6 +26,8 @@ object TimetableSettings {
         val ShowWeekends = SettingsEntryKey("timetable.showWeekends")
         val StartupAsTimetable = SettingsEntryKey("timetable.startupAsTimetable")
         val BackgroundImage = SettingsEntryKey("timetable.backgroundImage")
+        val CardColorScheme = SettingsEntryKey("timetable.cardColorScheme")
+        val NonUniformTimeAxis = SettingsEntryKey("timetable.nonUniformTimeAxis")
 
         val GroupReminder = SettingsEntryKey("timetable.group.reminder")
         val AutoPastAttendance = SettingsEntryKey("timetable.autoPastAttendance")
@@ -80,6 +83,17 @@ object TimetableSettings {
                 key = Keys.BackgroundImage,
                 title = "课程表背景图片",
                 subtitle = "自定义课表背景图与遮罩透明度",
+            ),
+            SettingsActionEntry(
+                key = Keys.CardColorScheme,
+                title = "卡片色系",
+                subtitle = "课程与日程统一配色（当前：${TimetableColorPreset.fromIndex(snapshot.cardColorPreset).label}）",
+            ),
+            SettingsSwitchEntry(
+                key = Keys.NonUniformTimeAxis,
+                title = "时间条不均分布",
+                subtitle = "开启时节次等高、午休压缩；关闭后按真实分钟等比分布",
+                isOn = snapshot.nonUniformTimeAxis,
             ),
 
             SettingsGroupHeader(Keys.GroupReminder, "考勤与提醒"),

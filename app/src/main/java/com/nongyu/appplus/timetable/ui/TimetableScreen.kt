@@ -115,6 +115,10 @@ fun TimetableScreen(
     onBlankSlotAdd: (day: Int, period: Int, week: Int) -> Unit = { _, _, _ -> },
     /** 工具条：设置（占位）。 */
     onSettings: () -> Unit = {},
+    /** 课表卡片色系配置（课程与日程共用）。 */
+    colorConfig: com.nongyu.appplus.timetable.logic.TimetableColorConfig = com.nongyu.appplus.timetable.logic.CoursePalette.activeConfig,
+    /** 时间条不均分布：true = 节次等高且午休压缩；false = 按真实分钟等比分布。 */
+    nonUniformTimeAxis: Boolean = com.nongyu.appplus.timetable.logic.TimetableGeometry.nonUniformTimeAxis,
     /** 工具条：更新课表（占位）。 */
     onUpdateSchedule: () -> Unit = {},
     /** 工具条：添加日程（不带格子位置）。 */
@@ -245,12 +249,15 @@ fun TimetableScreen(
 
         val screenHeightPx = constraints.maxHeight.toFloat()
 
-        val waterFraction = remember(nowMinute, periodTopPx, periodHeightPx, screenHeightPx, gridScrollState.value) {
+        val waterFraction = remember(nowMinute, periodTopPx, periodHeightPx, screenHeightPx, gridScrollState.value, nonUniformTimeAxis) {
             if (periodHeightPx <= 1f || screenHeightPx <= 1f) {
                 0f
             } else {
                 val periodHeightDp = with(density) { periodHeightPx.toDp() }.value
-                val fullGeo = TimetableGeometry.buildFullDay(periodBlockHeightDp = periodHeightDp)
+                val fullGeo = TimetableGeometry.buildFullDay(
+                    periodBlockHeightDp = periodHeightDp,
+                    nonUniform = nonUniformTimeAxis,
+                )
                 val waterYInFullDayPx = with(density) { fullGeo.yDpAtTime(nowMinute).dp.toPx() }
                 val screenY = periodTopPx + (waterYInFullDayPx - gridScrollState.value.toFloat())
                 (screenY / screenHeightPx).coerceIn(0f, 1f)
@@ -455,6 +462,10 @@ fun TimetableScreen(
                     // 按天模式只渲染那一天；-1 表示按周（七天全显）
                     onlyDay = if (dayMode) currentDay else null,
                     scrollState = gridScrollState,
+                    todayColumnIndex = if (currentWeek == thisWeek) today.dayOfWeek.value - 1 else -1,
+                    nowMinuteOfDay = nowMinute.hour * 60 + nowMinute.minute,
+                    colorConfig = colorConfig,
+                    nonUniformTimeAxis = nonUniformTimeAxis,
                     isBarMorphed = isBarMorphed,
                     onDismissMorphedBar = onDismissMorphedBar,
                     pageKey = currentWeek to (if (dayMode) currentDay else -1),
@@ -563,64 +574,54 @@ fun TimetableScreen(
             // 被压暗的只有课表内容。
 
 
-            // ---- 左上角：标题「课程表」+ 节假日倒计时（缓存优先，失败静默）----
-            // 挂在 TopStart，与 TopCenter 的工具条并排，共用 TOOLBAR_RESERVE_HEIGHT
-            // 这段预留高度 → 不新增占高、不挤压课表，时间条的实测对齐不受影响。
+            // ---- 顶部标题「课程表」+ 节假日倒计时（左）与工具条按钮（右）同一行底部对齐 ----
+            // 共用 TimetableGrid.TOOLBAR_RESERVE_HEIGHT 预留高度（与下方网格左缘 8dp 对齐）。
             //
-            // ⚠️ top 里**不能再加 statusBarPadding**：外层课表 Box 已经
-            // `.padding(top = statusBarPadding)`，这里再加等于叠两次。
-            // 模拟器状态栏矮（48px）看不出来，真机刘海屏状态栏高，直接压住课表
-            // （维护者真机实测反馈"上面课程表和四个按钮遮挡下方课程表"）。
-            com.nongyu.appplus.timetable.ui.holiday.TimetableTitleBlock(
-                uiScale = uiScale,
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .padding(start = (2f * uiScale).dp, top = (6f * uiScale).dp)
-                    // 需求 4.4「其他的也跟随出现」：标题在课程卡之后跟上（0.70~0.90）。
-                    // 用 graphicsLayer 而非 Modifier.alpha —— alpha 写在 background
-                    // 之后会连底色一起透明（本仓踩过两次）。
-                    .graphicsLayer { alpha = seg(0.70f, 0.90f) },
-            )
-
-            // ---- 顶部工具条：设置 / 更新课表 / 切换日周 / 添加日程（票 #14）----
-            // 占据 TimetableGrid 里 TOOLBAR_RESERVE_HEIGHT 预留的空位。
-            // 周/天 切换**只保留这一个入口**（原来的顶部胶囊已删除，避免两个控件表达同一件事）。
-            TimetableToolbar(
-                uiScale = uiScale,
-                dayMode = dayMode,
-                onSettings = if (isBarMorphed) onDismissMorphedBar else onSettings,
-                onUpdateSchedule = if (isBarMorphed) onDismissMorphedBar else onUpdateSchedule,
-                gearRotation = gearRotation,
-                gearTakenOver = gearTakenOver,
-                onGearCenterChange = onGearCenterChange,
-                onToggleDayWeek = {
-                    if (isBarMorphed) {
-                        onDismissMorphedBar()
-                    } else {
-                        val next = !dayMode
-                        dayMode = next
-                        onExternalDayModeChange?.invoke(next)
-                    }
-                },
-                onAddSchedule = {
-                    if (isBarMorphed) {
-                        onDismissMorphedBar()
-                    } else {
-                        // 不带格子位置：由 Shell 弹「添加日程」表单（默认当前周的今天第 1 节）
-                        onAddScheduleFromToolbar(currentWeek, today.dayOfWeek.value - 1)
-                    }
-                },
+            // ⚠️ top 里不能再加 statusBarPadding：外层课表 Box 已经 `.padding(top = statusBarPadding)`。
+            Row(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    // ⚠️ 不能再加 statusBarPadding：外层课表 Box 已经有
-                    // `.padding(top = statusBarPadding)`，这里再加就是叠两次。
-                    // 模拟器状态栏矮（48px）看不出来；真机刘海屏状态栏高，
-                    // 4 个按钮会整体下移、压住上面的课程（维护者真机实测）。
-                    .padding(top = (6f * uiScale).dp)
-                    // 需求 4.4「其他的也跟随出现」：工具条与标题同步淡入。
-                    // 用 graphicsLayer 而非 Modifier.alpha（后者会让底色一起透明）。
+                    .fillMaxWidth()
+                    .padding(
+                        start = s(uiScale, 9.dp),
+                        end = s(uiScale, 12.dp),
+                        top = s(uiScale, 10.dp),
+                    )
                     .graphicsLayer { alpha = seg(0.70f, 0.90f) },
-            )
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Bottom,
+            ) {
+                com.nongyu.appplus.timetable.ui.holiday.TimetableTitleBlock(
+                    uiScale = uiScale,
+                )
+
+                TimetableToolbar(
+                    uiScale = uiScale,
+                    dayMode = dayMode,
+                    onSettings = if (isBarMorphed) onDismissMorphedBar else onSettings,
+                    onUpdateSchedule = if (isBarMorphed) onDismissMorphedBar else onUpdateSchedule,
+                    gearRotation = gearRotation,
+                    gearTakenOver = gearTakenOver,
+                    onGearCenterChange = onGearCenterChange,
+                    onToggleDayWeek = {
+                        if (isBarMorphed) {
+                            onDismissMorphedBar()
+                        } else {
+                            val next = !dayMode
+                            dayMode = next
+                            onExternalDayModeChange?.invoke(next)
+                        }
+                    },
+                    onAddSchedule = {
+                        if (isBarMorphed) {
+                            onDismissMorphedBar()
+                        } else {
+                            // 不带格子位置：由 Shell 弹「添加日程」表单（默认当前周的今天第 1 节）
+                            onAddScheduleFromToolbar(currentWeek, today.dayOfWeek.value - 1)
+                        }
+                    },
+                )
+            }
 
             // ---- 非本周/非今日时的「回到本周」按钮（#16 决策：右侧贴边半圆）----
             val showBack = if (dayMode) {

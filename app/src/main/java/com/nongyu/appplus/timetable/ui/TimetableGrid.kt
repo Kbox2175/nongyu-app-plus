@@ -41,11 +41,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import android.graphics.BlurMaskFilter
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -127,7 +136,7 @@ private val HEADER_ROW_HEIGHT = 42.dp
  * 顶部为右上角 4 个按钮预留的高度（维护者第 1 条）。
  * hotfix：维护者反馈「留的位置太少」，由 44dp 提到 66dp（+50%）。
  */
-private val TOOLBAR_RESERVE_HEIGHT = 66.dp
+private val TOOLBAR_RESERVE_HEIGHT = 70.dp
 
 /** 格子之间、盒子与边缘之间的呼吸间隔（维护者第 3、6 条）。 */
 private val GRID_GAP = 4.dp
@@ -198,6 +207,14 @@ fun TimetableGrid(
     onlyDay: Int? = null,
     /** 纵向滚动状态（支持脱离 08:10–21:10 上下滑动查看全天 00:00–24:00）。 */
     scrollState: ScrollState = rememberScrollState(),
+    /** 当前页对应的「今天」列索引（0..6）；非本周时传 -1（不显示外发光）。 */
+    todayColumnIndex: Int = -1,
+    /** 当前一天中的第几分钟（0..1439），驱动快开始/进行中外发光强度。 */
+    nowMinuteOfDay: Int = 0,
+    /** 课程与日程共用的卡片色系配置。 */
+    colorConfig: com.nongyu.appplus.timetable.logic.TimetableColorConfig = CoursePalette.activeConfig,
+    /** 时间条不均分布：true = 节次等高且午休压缩；false = 按真实分钟等比分布。 */
+    nonUniformTimeAxis: Boolean = com.nongyu.appplus.timetable.logic.TimetableGeometry.nonUniformTimeAxis,
     /** 底栏是否处于变形态；为 true 时空白槽、扩展带与表头点击仅退出变形态且无水波纹。 */
     isBarMorphed: Boolean = false,
     onDismissMorphedBar: () -> Unit = {},
@@ -454,9 +471,10 @@ fun TimetableGrid(
                 },
         ) {
             val periodBlockHeight = maxHeight
-            val fullDayGeo = remember(periodBlockHeight.value) {
+            val fullDayGeo = remember(periodBlockHeight.value, nonUniformTimeAxis) {
                 com.nongyu.appplus.timetable.logic.TimetableGeometry.buildFullDay(
                     periodBlockHeightDp = periodBlockHeight.value,
+                    nonUniform = nonUniformTimeAxis,
                 )
             }
             val topExtDp = fullDayGeo.topExtensionDp.dp
@@ -498,9 +516,15 @@ fun TimetableGrid(
                                     val rowRatio = (period - 1).toFloat() / (PERIOD_COUNT - 1).toFloat()
                                     val timeCellColor = blend(timeColStart, timeColEnd, rowRatio)
 
+                                    val rowWeight = if (nonUniformTimeAxis) {
+                                        1f
+                                    } else {
+                                        com.nongyu.appplus.timetable.logic.TimetableGeometry.periodMinutes(period)
+                                    }
+
                                     Box(
                                         modifier = Modifier
-                                            .weight(1f)
+                                            .weight(rowWeight)
                                             .fillMaxWidth()
                                             .padding(end = leftColumnWidth * (1f - PERIOD_BOX_WIDTH_RATIO))
                                             .clip(RoundedCornerShape(cellCorner))
@@ -518,7 +542,15 @@ fun TimetableGrid(
                                     }
 
                                     if (period < PERIOD_COUNT) {
-                                        Box(modifier = Modifier.height(s(gapAfter(period))))
+                                        if (nonUniformTimeAxis) {
+                                            Box(modifier = Modifier.height(s(gapAfter(period))))
+                                        } else {
+                                            Box(
+                                                modifier = Modifier.weight(
+                                                    com.nongyu.appplus.timetable.logic.TimetableGeometry.gapMinutesAfter(period),
+                                                ),
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -576,6 +608,10 @@ fun TimetableGrid(
                                     fullDayGeo = fullDayGeo,
                                     topExtDp = topExtDp,
                                     periodBlockHeight = periodBlockHeight,
+                                    isToday = day == todayColumnIndex,
+                                    nowMinuteOfDay = nowMinuteOfDay,
+                                    colorConfig = colorConfig,
+                                    nonUniformTimeAxis = nonUniformTimeAxis,
                                     schedules = schedules.filter { it.day == day },
                                     onCourseClick = onCourseClick,
                                     onBlankSlotClick = { period ->
@@ -598,6 +634,47 @@ fun TimetableGrid(
 
         // 底部呼吸位
         Box(modifier = Modifier.height(outerPadding))
+    }
+}
+
+/**
+ * 快开始 / 进行中卡片白色外发光效果（`glow` 0..1）：
+ * 用高斯模糊白色光晕 + 细白描边绘制，不触发重排。
+ */
+private fun Modifier.cardOuterGlow(
+    glow: Float,
+    corner: Dp,
+): Modifier = if (glow <= 0.01f) {
+    this
+} else {
+    this.drawBehind {
+        val g = glow.coerceIn(0f, 1f)
+        val baseCornerPx = corner.toPx()
+        val blurPx = (10.dp * g).toPx().coerceAtLeast(1f)
+        val spreadPx = (1.5.dp * g).toPx()
+        drawIntoCanvas { canvas ->
+            val paint = Paint().asFrameworkPaint().apply {
+                isAntiAlias = true
+                color = Color.White.copy(alpha = 0.92f * g).toArgb()
+                maskFilter = BlurMaskFilter(blurPx, BlurMaskFilter.Blur.NORMAL)
+            }
+            canvas.nativeCanvas.drawRoundRect(
+                -spreadPx,
+                -spreadPx,
+                size.width + spreadPx,
+                size.height + spreadPx,
+                baseCornerPx + spreadPx,
+                baseCornerPx + spreadPx,
+                paint,
+            )
+        }
+        drawRoundRect(
+            color = Color.White.copy(alpha = 0.80f * g),
+            topLeft = Offset.Zero,
+            size = size,
+            cornerRadius = CornerRadius(baseCornerPx, baseCornerPx),
+            style = Stroke(width = 1.2.dp.toPx()),
+        )
     }
 }
 
@@ -679,7 +756,11 @@ private fun CourseDayColumn(
     fullDayGeo: com.nongyu.appplus.timetable.logic.TimetableGeometry.FullDayMapper,
     topExtDp: Dp,
     periodBlockHeight: Dp,
+    isToday: Boolean,
+    nowMinuteOfDay: Int,
     slotOf: (String) -> Int,
+    colorConfig: com.nongyu.appplus.timetable.logic.TimetableColorConfig = CoursePalette.activeConfig,
+    nonUniformTimeAxis: Boolean = com.nongyu.appplus.timetable.logic.TimetableGeometry.nonUniformTimeAxis,
     /** 该天用户新增的日程（画成与课程卡类似的卡片）。 */
     schedules: List<ScheduleEntry> = emptyList(),
     onCourseClick: (CourseEntry) -> Unit = {},
@@ -737,9 +818,14 @@ private fun CourseDayColumn(
                 .height(periodBlockHeight),
         ) {
             for (period in 1..PERIOD_COUNT) {
+                val rowWeight = if (nonUniformTimeAxis) {
+                    1f
+                } else {
+                    com.nongyu.appplus.timetable.logic.TimetableGeometry.periodMinutes(period)
+                }
                 Box(
                     modifier = Modifier
-                        .weight(1f)
+                        .weight(rowWeight)
                         .fillMaxWidth()
                         .then(
                             if (period !in occupiedPeriods) {
@@ -762,7 +848,15 @@ private fun CourseDayColumn(
                         },
                 )
                 if (period < PERIOD_COUNT) {
-                    Box(modifier = Modifier.height(gapOf(period)))
+                    if (nonUniformTimeAxis) {
+                        Box(modifier = Modifier.height(gapOf(period)))
+                    } else {
+                        Box(
+                            modifier = Modifier.weight(
+                                com.nongyu.appplus.timetable.logic.TimetableGeometry.gapMinutesAfter(period),
+                            ),
+                        )
+                    }
                 }
             }
         }
@@ -790,12 +884,23 @@ private fun CourseDayColumn(
                     val laneOffsetXDp = if (laneCount <= 1) 0.dp
                     else (laneWidthDp + laneGap) * laneIndex
 
+                    val interval = com.nongyu.appplus.timetable.logic.TimetableOverlapLayout.courseInterval(block)
+                    val glow = com.nongyu.appplus.timetable.logic.CardGlowLogic.glowIntensity(
+                        isToday = isToday,
+                        nowMinute = nowMinuteOfDay,
+                        startMinute = interval.startMinute,
+                        endMinute = interval.endMinute,
+                    )
+
                     CourseCard(
                         block = block,
                         slot = slotOf(block.name),
+                        colorConfig = colorConfig,
                         onClick = { onCourseClick(block) },
                         uiScale = uiScale,
                         corner = cardCorner,
+                        isNarrow = laneCount > 1,
+                        glow = glow,
                         modifier = Modifier
                             .width(laneWidthDp)
                             .graphicsLayer { alpha = local }
@@ -835,10 +940,21 @@ private fun CourseDayColumn(
                     val laneOffsetXDp = if (laneCount <= 1) 0.dp
                     else (laneWidthDp + laneGap) * laneIndex
 
+                    val interval = com.nongyu.appplus.timetable.logic.TimetableOverlapLayout.scheduleInterval(sc)
+                    val glow = com.nongyu.appplus.timetable.logic.CardGlowLogic.glowIntensity(
+                        isToday = isToday,
+                        nowMinute = nowMinuteOfDay,
+                        startMinute = interval.startMinute,
+                        endMinute = interval.endMinute,
+                    )
+
                     ScheduleCard(
                         entry = sc,
                         uiScale = uiScale,
                         corner = cardCorner,
+                        colorConfig = colorConfig,
+                        isNarrow = laneCount > 1,
+                        glow = glow,
                         onClick = { onScheduleClick(sc) },
                         modifier = Modifier
                             .width(laneWidthDp)
@@ -863,32 +979,45 @@ private fun ScheduleCard(
     entry: ScheduleEntry,
     uiScale: Float,
     corner: Dp,
+    colorConfig: com.nongyu.appplus.timetable.logic.TimetableColorConfig = CoursePalette.activeConfig,
     /** 点卡片任意位置：打开/关闭日程详情态（维护者要求「只有开关两态」）。 */
     onClick: () -> Unit = {},
+    isNarrow: Boolean = false,
+    glow: Float = 0f,
     modifier: Modifier = Modifier,
 ) {
-    val colors = NongyuTheme.colors
     val isExam = entry.id.startsWith("exam_") || entry.title.startsWith("考试 · ")
-    // 选了颜色就用选的那个（淡淡的底 + 同色文字）；没选才用品牌淡底。
-    // 考试卡片使用 100% 不透明暖琥珀实心底色，避免透出底层网格/课程并突出考试优先级。
-    val picked = com.nongyu.appplus.timetable.logic.SchedulePalette.argbOrNull(entry.colorIndex)
-    val bg = when {
-        isExam -> Color(0xFFFFEDE0)
-        picked != null -> Color(picked.toInt()).copy(alpha = 0.28f)
-        else -> colors.brand.colorBrandMuted.copy(alpha = 0.75f)
+    val isSpanning = entry.endPeriod > entry.startPeriod ||
+        ((entry.endMinute ?: 0) - (entry.startMinute ?: 0) >= 90)
+    // 非考试日程与课程卡共用同一套色系与明度，文字统一使用深中性灰；
+    // 考试卡片保留暖琥珀实心底色以突出考试优先级。
+    val bg = if (isExam) {
+        Color(0xFFFFEDE0)
+    } else {
+        Color(
+            com.nongyu.appplus.timetable.logic.SchedulePalette.backgroundArgb(
+                index = entry.colorIndex ?: 0,
+                spanning = isSpanning,
+                config = colorConfig,
+            ).toInt(),
+        )
     }
-    val fg = when {
-        isExam -> Color(0xFFB45309)
-        picked != null -> Color(picked.toInt())
-        else -> colors.brand.colorBrand
-    }
+    val baseFg = if (isExam) Color(0xFFB45309) else Color(CoursePalette.PRIMARY_TEXT_ARGB.toInt())
+    val baseFgSecondary = if (isExam) baseFg.copy(alpha = 0.88f) else Color(CoursePalette.SECONDARY_TEXT_ARGB.toInt())
+    val g = glow.coerceIn(0f, 1f)
+    val fg = if (g > 0f) blend(baseFg, Color.White, g) else baseFg
+    val fgSecondary = if (g > 0f) blend(baseFgSecondary, Color.White, g) else baseFgSecondary
     Box(
         modifier = modifier
+            .cardOuterGlow(glow = glow, corner = corner)
             .clip(RoundedCornerShape(corner))
             .background(bg)
             // 点日程卡任意位置都算「操作这张卡」，由 Shell 决定开还是关
             .clickable { onClick() }
-            .padding(horizontal = (4f * uiScale).dp, vertical = (2f * uiScale).dp),
+            .padding(
+                horizontal = ((if (isNarrow) 2f else 4f) * uiScale).dp,
+                vertical = (2f * uiScale).dp,
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Column(
@@ -928,19 +1057,19 @@ private fun ScheduleCard(
             Text(
                 text = displayTitle,
                 color = fg,
-                fontSize = (8.5f * uiScale).sp,
-                lineHeight = (10f * uiScale).sp,
+                fontSize = ((if (isNarrow) 6.8f else 8.5f) * uiScale).sp,
+                lineHeight = ((if (isNarrow) 8.5f else 10f) * uiScale).sp,
                 fontWeight = FontWeight.Bold,
-                maxLines = 2,
+                maxLines = if (isNarrow) 3 else 2,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center,
             )
             if (displayLocation.isNotBlank()) {
                 Text(
                     text = displayLocation,
-                    color = fg.copy(alpha = 0.88f),
-                    fontSize = (6.5f * uiScale).sp,
-                    lineHeight = (8f * uiScale).sp,
+                    color = fgSecondary,
+                    fontSize = ((if (isNarrow) 5.5f else 6.5f) * uiScale).sp,
+                    lineHeight = ((if (isNarrow) 7f else 8f) * uiScale).sp,
                     fontWeight = FontWeight.Medium,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -970,21 +1099,31 @@ private fun ScheduleCard(
 private fun CourseCard(
     block: CourseEntry,
     slot: Int,
+    colorConfig: com.nongyu.appplus.timetable.logic.TimetableColorConfig = CoursePalette.activeConfig,
     uiScale: Float,
     corner: Dp,
     onClick: () -> Unit = {},
+    isNarrow: Boolean = false,
+    glow: Float = 0f,
     modifier: Modifier = Modifier,
 ) {
-    val bg = Color(CoursePalette.backgroundArgb(slot, block.isSpanning))
-    val fg = Color(CoursePalette.textArgb(slot))
-    val fgSecondary = Color(CoursePalette.secondaryTextArgb(slot))
+    val bg = Color(CoursePalette.backgroundArgb(slot, block.isSpanning, colorConfig).toInt())
+    val baseFg = Color(CoursePalette.textArgb(slot).toInt())
+    val baseFgSecondary = Color(CoursePalette.secondaryTextArgb(slot).toInt())
+    val g = glow.coerceIn(0f, 1f)
+    val fg = if (g > 0f) blend(baseFg, Color.White, g) else baseFg
+    val fgSecondary = if (g > 0f) blend(baseFgSecondary, Color.White, g) else baseFgSecondary
 
     Box(
         modifier = modifier
+            .cardOuterGlow(glow = glow, corner = corner)
             .clip(RoundedCornerShape(corner))
             .background(bg)
             .clickable(onClick = onClick)
-            .padding(horizontal = (4f * uiScale).dp, vertical = (3f * uiScale).dp),
+            .padding(
+                horizontal = ((if (isNarrow) 2f else 4f) * uiScale).dp,
+                vertical = (3f * uiScale).dp,
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Column(
@@ -994,11 +1133,16 @@ private fun CourseCard(
             Text(
                 text = block.name,
                 color = fg,
-                fontSize = (8.5f * uiScale).sp,
-                lineHeight = (10f * uiScale).sp,
+                fontSize = ((if (isNarrow) 6.8f else 8.5f) * uiScale).sp,
+                lineHeight = ((if (isNarrow) 8.5f else 10f) * uiScale).sp,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center,
-                maxLines = if (block.isSpanning) 3 else 2,
+                maxLines = when {
+                    isNarrow && block.isSpanning -> 4
+                    isNarrow -> 3
+                    block.isSpanning -> 3
+                    else -> 2
+                },
                 overflow = TextOverflow.Ellipsis,
             )
             // 教室：宽度不够时不再直接截断成「10-B2…」，
@@ -1007,9 +1151,8 @@ private fun CourseCard(
             // 写死字数会在某些屏上仍然溢出、某些屏上过早换行。
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                 val density = androidx.compose.ui.platform.LocalDensity.current
-                // 单行可容纳字数 ≈ 可用宽度 / 单个字宽。教室字号 6.5sp，
-                // 中文字宽约等于字号，数字/字母更窄，这里按字号估一个保守值。
-                val charWidthPx = with(density) { (6.5f * uiScale).sp.toPx() }
+                val roomFontSp = if (isNarrow) 5.5f else 6.5f
+                val charWidthPx = with(density) { (roomFontSp * uiScale).sp.toPx() }
                 val maxChars = if (charWidthPx > 0f) {
                     (constraints.maxWidth / charWidthPx).toInt().coerceAtLeast(1)
                 } else {
@@ -1017,15 +1160,6 @@ private fun CourseCard(
                 }
                 val lines = RoomLineBreaker.displayLines(block.room, maxChars)
 
-                // ⚠️ 2026-11-23：不能用单个 Text + 换行符 + TextAlign.Center。
-                // 那样每行**各自居中**：`10-`(3 字) 与 `B201室`(5 字) 长度不同，
-                // 短的行会往中间缩，两行左边缘参差。
-                //
-                // 改为 Column 内每行 start 对齐、整块居中。**但 Column 必须
-                // fillMaxWidth()**：否则它按内容宽度包裹并靠左摆放，
-                // 居中只是「块内各行的相对对齐」，整块仍是贴左的（维护者实测「偏左」）。
-                // 且有没有横杠时行数不同 → 包裹宽度不同 → 靠左的量也不同，
-                // 于是「有横杠和没横杠看起来不一样」。
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -1035,8 +1169,8 @@ private fun CourseCard(
                         Text(
                             text = line,
                             color = fgSecondary,
-                            fontSize = (6.5f * uiScale).sp,
-                            lineHeight = (8f * uiScale).sp,
+                            fontSize = (roomFontSp * uiScale).sp,
+                            lineHeight = ((if (isNarrow) 7f else 8f) * uiScale).sp,
                             fontWeight = FontWeight.SemiBold,
                             // 单行内不再左对齐：Text 自身也占满宽并居中，
                             // 这样单行/多行两种情况的居中基准完全一致
