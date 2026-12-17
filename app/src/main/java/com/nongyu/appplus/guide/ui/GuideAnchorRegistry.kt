@@ -1,7 +1,9 @@
 package com.nongyu.appplus.guide.ui
 
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import com.nongyu.appplus.guide.model.GuidePixelRect
@@ -33,19 +35,25 @@ object GuideAnchorRegistry {
 }
 
 /**
- * 为任意 Compose 组件绑定指导锚点键；布局确定后自动上报其窗口坐标系矩形。
+ * 为任意 Compose 组件绑定指导锚点键；布局确定后自动上报其窗口坐标系矩形，
+ * 组件离开组合时自动注销（避免遮罩框住已不在屏幕上的陈旧位置）。
  */
-fun Modifier.guideAnchor(key: String): Modifier = this.onGloballyPositioned { coords ->
-    if (coords.isAttached) {
-        val b = coords.boundsInWindow()
-        GuideAnchorRegistry.update(
-            key = key,
-            rect = GuidePixelRect(
-                left = b.left,
-                top = b.top,
-                right = b.right,
-                bottom = b.bottom,
-            ),
-        )
+fun Modifier.guideAnchor(key: String): Modifier = composed {
+    DisposableEffect(key) {
+        onDispose { GuideAnchorRegistry.remove(key) }
+    }
+    onGloballyPositioned { coords ->
+        if (coords.isAttached) {
+            val b = coords.boundsInWindow()
+            GuideAnchorRegistry.update(
+                key = key,
+                rect = GuidePixelRect(
+                    left = b.left,
+                    top = b.top,
+                    right = b.right,
+                    bottom = b.bottom,
+                ),
+            )
+        }
     }
 }

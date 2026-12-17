@@ -35,16 +35,17 @@ data class GuideStepDto(
 )
 
 /**
- * 遮挡蒙层配置（可空；null 或 enabled=false 表示不画暗色遮罩）。
+ * 遮挡蒙层配置。后端对 `enabled/dimAlpha/cornerDp/paddingDp` 缺省时输出 `null`，
+ * 所以全部可空；`enabled == null` 与 `true` 同义（后端校验口径：非 false 即开启）。
  */
 @Serializable
 data class GuideMaskDto(
-    val enabled: Boolean = true,
-    val dimAlpha: Float = 0.55f,
-    /** `"rounded_rect"` | `"circle"` */
-    val shape: String = "rounded_rect",
-    val cornerDp: Float = 14f,
-    val paddingDp: Float = 6f,
+    val enabled: Boolean? = null,
+    val dimAlpha: Float? = null,
+    /** `"rounded_rect"` | `"circle"`；缺省按 rounded_rect。 */
+    val shape: String? = null,
+    val cornerDp: Float? = null,
+    val paddingDp: Float? = null,
 )
 
 /**

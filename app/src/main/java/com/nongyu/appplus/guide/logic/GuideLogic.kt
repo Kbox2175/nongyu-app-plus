@@ -21,9 +21,76 @@ object GuideLogic {
         return seen < config.version
     }
 
-    /** 是否开启遮挡蒙层（可空，默认关闭）。 */
-    fun effectiveMaskEnabled(step: GuideStepDto): Boolean =
-        step.mask?.enabled == true
+    /** 是否开启遮挡蒙层：`mask` 存在且 `enabled` 不为 false（null 视为开启，与后端校验口径一致）。 */
+    fun effectiveMaskEnabled(step: GuideStepDto): Boolean {
+        val m = step.mask ?: return false
+        return m.enabled != false
+    }
+
+    /** 是否需要显示确认按钮：要求确认；或没有任何「点击即推进」的区域时（否则会卡死）。 */
+    fun shouldShowConfirm(
+        maskOn: Boolean,
+        hasSpotlight: Boolean,
+        maskClickable: Boolean,
+        targetClickable: Boolean,
+        requireConfirm: Boolean,
+    ): Boolean {
+        if (requireConfirm) return true
+        val dimAdvances = maskOn && !maskClickable
+        val holeAdvances = maskOn && hasSpotlight && !targetClickable
+        return !(dimAdvances || holeAdvances)
+    }
+
+    /**
+     * 计算说明文字框左上角（像素）。
+     *
+     * 偏移口径（需与后端配置约定一致）：
+     * - `below` / `above`：水平相对目标居中并加 [offsetX]；与目标边缘的间距为 [offsetY]；
+     * - `left` / `right`：垂直相对目标居中并加 [offsetY]；与目标边缘的间距为 [offsetX]；
+     * - `center`：屏幕居中后再平移 (offsetX, offsetY)；`top` / `bottom`：贴屏幕上/下边（留 [margin]）、水平居中；
+     * - 无目标时一律按屏幕居中；`below` 放不下且 `above` 放得下时自动翻转；最终夹在屏幕内。
+     */
+    fun placeTextBox(
+        target: GuidePixelRect?,
+        placement: String,
+        boxW: Float,
+        boxH: Float,
+        offsetX: Float,
+        offsetY: Float,
+        screenW: Float,
+        screenH: Float,
+        margin: Float,
+    ): Pair<Float, Float> {
+        fun centered(): Pair<Float, Float> =
+            ((screenW - boxW) / 2f + offsetX) to ((screenH - boxH) / 2f + offsetY)
+
+        var (x, y) = when {
+            placement == "top" -> ((screenW - boxW) / 2f + offsetX) to (margin + offsetY)
+            placement == "bottom" -> ((screenW - boxW) / 2f + offsetX) to (screenH - boxH - margin - offsetY)
+            target == null || placement == "center" -> centered()
+            else -> {
+                val cx = (target.left + target.right) / 2f
+                val cy = (target.top + target.bottom) / 2f
+                when (placement) {
+                    "above" -> (cx - boxW / 2f + offsetX) to (target.top - boxH - offsetY)
+                    "left" -> (target.left - boxW - offsetX) to (cy - boxH / 2f + offsetY)
+                    "right" -> (target.right + offsetX) to (cy - boxH / 2f + offsetY)
+                    else -> {
+                        val below = (cx - boxW / 2f + offsetX) to (target.bottom + offsetY)
+                        val aboveY = target.top - boxH - offsetY
+                        if (below.second + boxH > screenH - margin && aboveY >= margin) {
+                            below.first to aboveY
+                        } else {
+                            below
+                        }
+                    }
+                }
+            }
+        }
+        x = x.coerceIn(margin, (screenW - boxW - margin).coerceAtLeast(margin))
+        y = y.coerceIn(margin, (screenH - boxH - margin).coerceAtLeast(margin))
+        return x to y
+    }
 
     /** 是否需要点击文字确认按钮才推进（可空，默认 true）。 */
     fun effectiveRequireConfirm(step: GuideStepDto): Boolean =

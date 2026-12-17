@@ -167,6 +167,18 @@ fun MainShell() {
         CurrentPageHolder.updateShellPage(resolvedShellPage)
     }
 
+    // 首次使用检查：进入某个一级页时按约定 key（`<页面>_intro`）问后端有没有指导。
+    // 有没有、长什么样、要不要再弹，全由后端配置 + 本地已读版本决定；这里不含任何指导内容。
+    LaunchedEffect(selectedTab) {
+        val pageKey = when (selectedTab) {
+            AppPageId.TAB_ALL -> AppPageId.ALL
+            AppPageId.TAB_TIMETABLE -> AppPageId.TIMETABLE
+            AppPageId.TAB_EXPLORE -> AppPageId.EXPLORE
+            else -> AppPageId.PROFILE
+        }
+        com.nongyu.appplus.guide.ui.GuideController.requestAuto("${pageKey}_intro")
+    }
+
     val pendingNav = PageNavigator.pendingRequest.value
     LaunchedEffect(pendingNav?.id) {
         val nav = pendingNav ?: return@LaunchedEffect
@@ -237,11 +249,12 @@ fun MainShell() {
                 PageNavigator.consumePending(nav.id)
             }
             is ParsedPageTarget.Guide -> {
-                // 第 1 步先接通深链路由：若带宿主页则先跳过去；第 2 步挂接 GuideOverlay 展示。
+                // 深链：先（可选）跳到宿主页，再强制播放该指导
                 PageNavigator.consumePending(nav.id)
                 parsed.hostPage?.let { host ->
                     PageNavigator.navigateTo(host, sourcePage = nav.sourcePage, recordBackStack = false)
                 }
+                com.nongyu.appplus.guide.ui.GuideController.requestForce(parsed.guideKey)
             }
             else -> PageNavigator.consumePending(nav.id)
         }
@@ -595,6 +608,9 @@ fun MainShell() {
                 onDismiss = { activeUserDetail = null },
             )
         }
+
+        // 指导覆盖层：始终在最顶层（盖住底栏与星云球，才能高亮它们）
+        com.nongyu.appplus.guide.ui.GuideHost()
         }
     }
 }

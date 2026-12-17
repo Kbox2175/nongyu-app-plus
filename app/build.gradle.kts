@@ -31,8 +31,10 @@ android {
         // v76 → v77：接通二课回灌（探索页 refresh 配方抓取提交 + cache_miss 票据回灌 actList/actDetail）。
         // v77 → v78：活动设置页（报名提醒/临近阈值/日程联动/默认排序/记住筛选/个性化广告/用户画像）、
         // 立刻刷新二课、活动问题反馈、设置相关跳转；设置单选项改为「当前值 + 下拉」。
-        versionCode = 88
-        versionName = "0.0.80test"
+        // v78 → v80：夜间主题（NongyuColors.Dark 色板 + 跟随系统/开/关三态夜间模式）；
+        // 探索页头部/地图底色/黑白动效发帖按钮；指导覆盖层（guide）骨架与契约。
+        versionCode = 89
+        versionName = "0.0.81test"
 
         // 调试期兜底 token（票 #43 Q5=A / 规格 §2.3）。
         // 默认空串：设了才有值，避免把真实 token 写进仓库。

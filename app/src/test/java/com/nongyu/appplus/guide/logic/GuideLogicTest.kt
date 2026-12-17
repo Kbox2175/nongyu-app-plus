@@ -85,5 +85,61 @@ class GuideLogicTest {
         assertTrue(GuideLogic.effectiveRequireConfirm(sampleStep))
         assertFalse(GuideLogic.effectiveMaskEnabled(sampleStep))
         assertTrue(GuideLogic.effectiveMaskEnabled(sampleStep.copy(mask = GuideMaskDto(enabled = true))))
+        // 后端缺省时输出 enabled=null，口径为「开启」
+        assertTrue(GuideLogic.effectiveMaskEnabled(sampleStep.copy(mask = GuideMaskDto())))
+        assertFalse(GuideLogic.effectiveMaskEnabled(sampleStep.copy(mask = GuideMaskDto(enabled = false))))
+    }
+
+    @Test
+    fun `backend null mask fields decode without error`() {
+        val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true; explicitNulls = false }
+        val raw = """
+            {"guideKey":"k","version":1,"enabled":true,"steps":[{"stepId":"a","text":"t",
+            "textBox":{"placement":"below","offsetX":0,"offsetY":12,"widthDp":260,"heightDp":null},
+            "mask":{"enabled":null,"dimAlpha":null,"shape":"circle","cornerDp":null,"paddingDp":null},
+            "spotlight":{"anchorKey":"x"}}]}
+        """.trimIndent()
+        val cfg = json.decodeFromString(GuideConfigDto.serializer(), raw)
+        val step = cfg.steps.single()
+        assertNull(step.textBox.heightDp)
+        assertNull(step.mask!!.dimAlpha)
+        assertTrue(GuideLogic.effectiveMaskEnabled(step))
+    }
+
+    @Test
+    fun `shouldShowConfirm avoids dead-end steps`() {
+        // 要求确认 -> 一定显示
+        assertTrue(GuideLogic.shouldShowConfirm(true, true, false, false, requireConfirm = true))
+        // 不要求确认，但暗区可点穿且目标也可点穿 -> 没有任何「点击推进」区，必须给按钮
+        assertTrue(GuideLogic.shouldShowConfirm(true, true, true, true, requireConfirm = false))
+        // 无遮罩、不要求确认 -> 点哪都推进不了，必须给按钮
+        assertTrue(GuideLogic.shouldShowConfirm(false, false, false, false, requireConfirm = false))
+        // 有拦截暗区且不要求确认 -> 点暗区推进，不需要按钮
+        assertFalse(GuideLogic.shouldShowConfirm(true, true, false, true, requireConfirm = false))
+    }
+
+    @Test
+    fun `placeTextBox places, flips, and clamps`() {
+        val target = GuidePixelRect(400f, 300f, 600f, 360f)
+        // below：水平居中，间距 = offsetY
+        val below = GuideLogic.placeTextBox(target, "below", 200f, 100f, 0f, 12f, 1000f, 2000f, 10f)
+        assertEquals(400f, below.first, 0.01f)
+        assertEquals(372f, below.second, 0.01f)
+        // 目标贴底：below 放不下 -> 翻到 above
+        val low = GuidePixelRect(400f, 1900f, 600f, 1960f)
+        val flipped = GuideLogic.placeTextBox(low, "below", 200f, 100f, 0f, 12f, 1000f, 2000f, 10f)
+        assertEquals(1788f, flipped.second, 0.01f)
+        // 目标在最右：夹回屏幕内
+        val right = GuidePixelRect(900f, 300f, 990f, 360f)
+        val clamped = GuideLogic.placeTextBox(right, "below", 300f, 100f, 0f, 12f, 1000f, 2000f, 10f)
+        assertEquals(690f, clamped.first, 0.01f)
+        // 无目标：屏幕居中
+        val center = GuideLogic.placeTextBox(null, "below", 200f, 100f, 0f, 0f, 1000f, 2000f, 10f)
+        assertEquals(400f, center.first, 0.01f)
+        assertEquals(950f, center.second, 0.01f)
+        // right：垂直居中，间距 = offsetX
+        val r = GuideLogic.placeTextBox(target, "right", 200f, 100f, 8f, 0f, 1000f, 2000f, 10f)
+        assertEquals(608f, r.first, 0.01f)
+        assertEquals(280f, r.second, 0.01f)
     }
 }
