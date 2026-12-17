@@ -278,8 +278,8 @@ fun rememberBarMorphState(
             barHeightPx.animateTo(
                 targetValue = targetPx,
                 animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioMediumBouncy,
-                    stiffness = Spring.StiffnessLow,
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = Spring.StiffnessMediumLow,
                 ),
             )
             if (state.isCollapsing) {

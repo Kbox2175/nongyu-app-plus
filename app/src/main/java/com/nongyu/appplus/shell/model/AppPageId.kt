@@ -198,6 +198,7 @@ object AppPageId {
         if (input.settingsOpen) {
             return when (val section = input.settingsSectionName) {
                 "timetable", null -> Page.TimetableSub.Setting
+                "activity" -> Page.ExploreSub.Settings
                 else -> settingPageOf(section) ?: Page.ProfileSub.SettingTimetable
             }
         }

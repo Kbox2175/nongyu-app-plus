@@ -204,6 +204,16 @@ fun MainShell() {
                 pendingExploreNavigation = null
                 PageNavigator.consumePending(nav.id)
             }
+            ParsedPageTarget.ExploreSettings -> {
+                selectedTab = AppPageId.TAB_EXPLORE
+                settingsState.sectionKey = SettingsSectionKey.Activity
+                settingsState.gearCenterPx = null
+                settingsState.open = true
+                secondClassPage = null
+                pendingProfileNavigation = null
+                pendingExploreNavigation = null
+                PageNavigator.consumePending(nav.id)
+            }
             is ParsedPageTarget.ExplorePage -> {
                 selectedTab = AppPageId.TAB_EXPLORE
                 settingsState.open = false
@@ -264,7 +274,7 @@ fun MainShell() {
             full = scaledDp(380.dp, uiScale),
             fullDelete = scaledDp(424.dp, uiScale),
             addSchedule = scaledDp(430.dp, uiScale),
-            scheduleDetail = scaledDp(340.dp, uiScale),
+            scheduleDetail = scaledDp(430.dp, uiScale),
         )
         val barMorph = rememberBarMorphState(
             barMode = barMode,

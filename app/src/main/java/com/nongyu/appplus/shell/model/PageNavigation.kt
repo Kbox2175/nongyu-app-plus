@@ -15,6 +15,7 @@ data class PageNavigationRequest(
 sealed interface ParsedPageTarget {
     data class Tab(val tabIndex: Int) : ParsedPageTarget
     data class TimetableSettings(val sectionName: String = "timetable") : ParsedPageTarget
+    data object ExploreSettings : ParsedPageTarget
     data object TimetableColorScheme : ParsedPageTarget
     data class ExplorePage(val fullPageId: String) : ParsedPageTarget
     data class ProfilePage(val fullPageId: String) : ParsedPageTarget
@@ -46,6 +47,7 @@ object PageNavigationParser {
             trimmed == AppPageId.TIMETABLE_SETTING -> ParsedPageTarget.TimetableSettings("timetable")
             trimmed == AppPageId.TIMETABLE_COLOR_SCHEME -> ParsedPageTarget.TimetableColorScheme
             trimmed == AppPageId.EXPLORE -> ParsedPageTarget.Tab(2)
+            trimmed == AppPageId.EXPLORE_SETTINGS -> ParsedPageTarget.ExploreSettings
             trimmed.startsWith("explore:") ->
                 ParsedPageTarget.ExplorePage(trimmed)
             trimmed == AppPageId.PROFILE || trimmed.startsWith("profile:") ->

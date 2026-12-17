@@ -30,17 +30,14 @@ internal fun ExploreCampusMap(
     isNight: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val bgTop = if (isNight) Color(0xFF0E1412) else Color(0xFFF4F7F5)
-    val bgBottom = if (isNight) Color(0xFF101914) else Color(0xFFF4F7F5)
-
     val lightBlueprintFilter = remember {
-        // 深底(#0E1315)白线 -> 浅底(#F4F7F5)青墨线，消除矩形黑边
+        // 深底(#0E1315)白线 -> 浅底(#F4F7F5 = 244,247,245)青墨线，与页面背景完全一致
         ColorFilter.colorMatrix(
             ColorMatrix(
                 floatArrayOf(
-                    -0.96f, 0f, 0f, 0f, 257f,
-                    0f, -0.80f, 0f, 0f, 261f,
-                    0f, 0f, -0.90f, 0f, 263f,
+                    -0.96f, 0f, 0f, 0f, 257.4f,
+                    0f, -0.80f, 0f, 0f, 262.2f,
+                    0f, 0f, -0.90f, 0f, 263.9f,
                     0f, 0f, 0f, 1f, 0f,
                 ),
             ),
@@ -56,7 +53,7 @@ internal fun ExploreCampusMap(
                 scaleY = scale
                 transformOrigin = TransformOrigin(0.5f, 0.5f)
             }
-            .background(Brush.verticalGradient(listOf(bgTop, bgBottom))),
+            .background(Color.Transparent),
     ) {
         if (mapBitmap != null) {
             Image(

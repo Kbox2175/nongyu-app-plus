@@ -1,10 +1,21 @@
 package com.nongyu.appplus.explore.ui
 
 import android.graphics.BitmapFactory
+import android.graphics.BlurMaskFilter
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -34,8 +45,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.painterResource
+import com.nongyu.appplus.R
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -820,60 +834,62 @@ fun ExploreHome(
                         .padding(horizontal = 16.dp, vertical = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    // 第一行：探索校园 + 校区胶囊 | 缩小设置图标 + 用户头像「我」
+                    // 第一行：左侧两行（「探索校园」加大 + 校区）与课表同高 | 右侧放大设置图标(34dp) + 更大头像(42dp)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
+                        verticalAlignment = Alignment.Bottom,
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
+                        Column {
                             Text(
                                 text = "探索校园",
                                 color = titleColor,
-                                fontSize = (20f * uiScale).sp,
-                                fontWeight = FontWeight.Bold,
+                                fontSize = (22f * uiScale).sp,
+                                lineHeight = (25f * uiScale).sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                maxLines = 1,
+                                softWrap = false,
                             )
-                            Box(
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .background(accent.copy(alpha = 0.12f))
-                                    .padding(horizontal = 8.dp, vertical = 3.dp),
-                            ) {
-                                Text(
-                                    text = campusLabel,
-                                    color = accent,
-                                    fontSize = (11f * uiScale).sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                )
-                            }
+                            Spacer(Modifier.height((2f * uiScale).dp))
+                            Text(
+                                text = campusLabel,
+                                color = accent,
+                                fontSize = (9.5f * uiScale).sp,
+                                lineHeight = (12f * uiScale).sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                softWrap = false,
+                            )
                         }
 
                         Row(
-                            verticalAlignment = Alignment.CenterVertically,
+                            verticalAlignment = Alignment.Bottom,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            // 缩小后的「设置」图标按钮（放在头像左侧）
+                            // 放大至与课表/设置专属页左上齿轮一致（34dp 容器 + 16dp XML 矢量图标）
                             Box(
                                 modifier = Modifier
-                                    .size(28.dp)
+                                    .size((34f * uiScale).dp)
                                     .clip(CircleShape)
                                     .background(cardBg)
                                     .border(1.dp, cardBorder, CircleShape)
                                     .clickable { onOpenSettings() },
                                 contentAlignment = Alignment.Center,
                             ) {
-                                SettingsGlyph(tint = subColor, modifier = Modifier.size(14.dp))
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_toolbar_settings),
+                                    contentDescription = "设置",
+                                    tint = colors.brand.colorBrand,
+                                    modifier = Modifier.size((16f * uiScale).dp),
+                                )
                             }
 
-                            // 头像「我」入口（放在最右侧，复用通用 UserAvatar 组件）
+                            // 头像「我」入口（比设置图标更大：42dp）
                             com.nongyu.appplus.design.UserAvatar(
                                 avatarUrl = null,
                                 userId = null,
                                 clickAble = true,
-                                size = 34.dp,
+                                size = (42f * uiScale).dp,
                                 borderColor = accent,
                                 borderWidth = 1.5.dp,
                                 containerColor = accent,
@@ -1002,24 +1018,18 @@ fun ExploreHome(
                     }
                 }
 
-                // 右下角圆形悬浮发帖按钮（无文字）
-                Box(
+                // 右下角黑白高对比悬浮发帖按钮（静止随机秒后随机爆发动画）
+                ExploreComposerFab(
+                    alpha = headerAlpha,
+                    onClick = {
+                        com.nongyu.appplus.shell.state.PageNavigator.navigateTo(
+                            com.nongyu.appplus.shell.model.AppPageId.EXPLORE_COMPOSE,
+                        )
+                    },
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
-                        .padding(end = 18.dp, bottom = 104.dp)
-                        .size(52.dp)
-                        .alpha(headerAlpha)
-                        .clip(CircleShape)
-                        .background(accent)
-                        .clickable {
-                            com.nongyu.appplus.shell.state.PageNavigator.navigateTo(
-                                com.nongyu.appplus.shell.model.AppPageId.EXPLORE_COMPOSE,
-                            )
-                        },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    PlusGlyph(tint = Color.White, modifier = Modifier.size(22.dp))
-                }
+                        .padding(end = 18.dp, bottom = 118.dp),
+                )
             }
         }
 
@@ -1145,14 +1155,16 @@ private fun ExpandingComposerOverlay(
     val p = expand.value
     val fullW = containerWidthPx.coerceAtLeast(1f)
     val fullH = containerHeightPx.coerceAtLeast(1f)
-    val startR = with(density) { 26.dp.toPx() }
+    val startR = with(density) { 31.dp.toPx() }
     val centerX = fullW - with(density) { 18.dp.toPx() } - startR
-    val centerY = fullH - with(density) { 104.dp.toPx() } - startR
+    val centerY = fullH - with(density) { 118.dp.toPx() } - startR
     val endR = hypot(centerX.toDouble(), centerY.toDouble()).toFloat() + 16f
     val curR = startR + (endR - startR) * p
 
-    val curBg = lerp(accent, targetBg, ((p - 0.10f) / 0.50f).coerceIn(0f, 1f))
-    val contentAlpha = ((p - 0.28f) / 0.72f).coerceIn(0f, 1f)
+    val startInk = Color(0xFF111315)
+    val curBg = lerp(startInk, targetBg, ((p - 0.08f) / 0.42f).coerceIn(0f, 1f))
+    val contentAlpha = ((p - 0.25f) / 0.75f).coerceIn(0f, 1f)
+    val contentScale = 0.94f + 0.06f * contentAlpha
     val revealShape = GenericShape { _, _ ->
         addOval(
             Rect(
@@ -1170,8 +1182,27 @@ private fun ExpandingComposerOverlay(
             .then(if (p < 0.995f) Modifier.clip(revealShape) else Modifier)
             .background(curBg),
     ) {
+        // 扩张边缘的黑白高对比细光环（随展开渐隐）
+        if (p in 0.01f..0.95f) {
+            val ringAlpha = (1f - p).coerceIn(0f, 1f) * 0.75f
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                drawCircle(
+                    color = Color.White.copy(alpha = ringAlpha),
+                    radius = curR - 2.dp.toPx(),
+                    center = Offset(centerX, centerY),
+                    style = Stroke(width = 2.5.dp.toPx()),
+                )
+            }
+        }
         if (contentAlpha > 0.02f) {
-            Box(modifier = Modifier.alpha(contentAlpha)) {
+            Box(
+                modifier = Modifier
+                    .alpha(contentAlpha)
+                    .graphicsLayer {
+                        scaleX = contentScale
+                        scaleY = contentScale
+                    },
+            ) {
                 ExplorePostComposerSheet(
                     uiScale = uiScale,
                     isNight = isNight,
@@ -1651,6 +1682,188 @@ private fun SettingsGlyph(tint: Color, modifier: Modifier = Modifier) {
                 strokeWidth = sw,
                 cap = StrokeCap.Round,
             )
+        }
+    }
+}
+
+private enum class FabBurstKind {
+    INVERT_BLINK,
+    ICON_MORPH,
+    TURBID_FLOW,
+}
+
+@Composable
+private fun ExploreComposerFab(
+    alpha: Float,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val invertAnim = remember { Animatable(0f) }
+    val morphAnim = remember { Animatable(0f) }
+    val flowPhaseAnim = remember { Animatable(0f) }
+    val flowAlphaAnim = remember { Animatable(0f) }
+    val popScaleAnim = remember { Animatable(1f) }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            // 静止随机秒数（2.4s ~ 5.6s）
+            delay(kotlin.random.Random.nextLong(2400L, 5600L))
+            when (FabBurstKind.entries.random()) {
+                FabBurstKind.INVERT_BLINK -> {
+                    popScaleAnim.animateTo(1.08f, tween(110))
+                    repeat(3) {
+                        invertAnim.animateTo(1f, tween(95))
+                        invertAnim.animateTo(0f, tween(95))
+                    }
+                    popScaleAnim.animateTo(1f, tween(140))
+                }
+                FabBurstKind.ICON_MORPH -> {
+                    // 在 + 与小飞机两个常态之间丝滑切换并保持目标形态
+                    val target = if (morphAnim.value < 0.5f) 1f else 0f
+                    morphAnim.animateTo(target, tween(520, easing = FastOutSlowInEasing))
+                }
+                FabBurstKind.TURBID_FLOW -> {
+                    flowPhaseAnim.snapTo(0f)
+                    flowAlphaAnim.animateTo(1f, tween(260))
+                    flowPhaseAnim.animateTo(1f, tween(1300, easing = LinearEasing))
+                    flowAlphaAnim.animateTo(0f, tween(320))
+                }
+            }
+        }
+    }
+
+    val inv = invertAnim.value.coerceIn(0f, 1f)
+    val bgColor = androidx.compose.ui.graphics.lerp(Color(0xFF111315), Color.White, inv)
+    val fgColor = androidx.compose.ui.graphics.lerp(Color.White, Color(0xFF111315), inv)
+    val borderColor = androidx.compose.ui.graphics.lerp(
+        Color.White.copy(alpha = 0.85f),
+        Color(0xFF111315).copy(alpha = 0.85f),
+        inv,
+    )
+
+    Box(
+        modifier = modifier
+            .size(62.dp)
+            .alpha(alpha)
+            .graphicsLayer {
+                scaleX = popScaleAnim.value
+                scaleY = popScaleAnim.value
+            }
+            .drawBehind {
+                val r = size.minDimension / 2f
+                drawIntoCanvas { canvas ->
+                    val shadowPaint = Paint().asFrameworkPaint().apply {
+                        isAntiAlias = true
+                        color = Color.Black.copy(alpha = 0.28f).toArgb()
+                        maskFilter = BlurMaskFilter(10.dp.toPx(), BlurMaskFilter.Blur.NORMAL)
+                    }
+                    canvas.nativeCanvas.drawCircle(center.x, center.y + 3.dp.toPx(), r, shadowPaint)
+                }
+            }
+            .clip(CircleShape)
+            .background(bgColor)
+            .border(1.5.dp, borderColor, CircleShape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        // 浑浊黑白流动层
+        val flowAlpha = flowAlphaAnim.value
+        if (flowAlpha > 0.01f) {
+            val phase = flowPhaseAnim.value * 6.283185f
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val w = size.width
+                val h = size.height
+                val wave1 = Path().apply {
+                    moveTo(0f, h)
+                    val steps = 16
+                    for (i in 0..steps) {
+                        val x = w * i / steps
+                        val nx = i.toFloat() / steps * 4.5f
+                        val y = h * (0.52f + 0.16f * kotlin.math.sin(nx + phase) +
+                            0.08f * kotlin.math.cos(nx * 1.9f - phase * 1.3f))
+                        lineTo(x, y)
+                    }
+                    lineTo(w, h)
+                    close()
+                }
+                drawPath(wave1, color = Color.White.copy(alpha = 0.24f * flowAlpha))
+
+                val wave2 = Path().apply {
+                    moveTo(0f, 0f)
+                    val steps = 16
+                    for (i in 0..steps) {
+                        val x = w * i / steps
+                        val nx = i.toFloat() / steps * 3.8f
+                        val y = h * (0.42f + 0.15f * kotlin.math.cos(nx - phase * 1.4f))
+                        lineTo(x, y)
+                    }
+                    lineTo(w, 0f)
+                    close()
+                }
+                drawPath(wave2, color = Color(0xFF2B3036).copy(alpha = 0.55f * flowAlpha))
+            }
+        }
+
+        // + <-> 小飞机 丝滑变形图标
+        val m = morphAnim.value.coerceIn(0f, 1f)
+        Canvas(modifier = Modifier.size(28.dp)) {
+            val cx = size.width / 2f
+            val cy = size.height / 2f
+            val r = size.minDimension * 0.36f
+            val sw = 2.4.dp.toPx()
+
+            fun pt(x: Float, y: Float) = Offset(cx + x * r, cy + y * r)
+            fun lerpPt(ax: Float, ay: Float, bx: Float, by: Float): Offset =
+                Offset(
+                    cx + (ax + (bx - ax) * m) * r,
+                    cy + (ay + (by - ay) * m) * r,
+                )
+
+            // 线段 1：横臂 (-1,0)->(1,0) 丝滑变为 小飞机上翼 (-0.95,-0.10)->(1.0,-0.85)
+            drawLine(
+                color = fgColor,
+                start = lerpPt(-1f, 0f, -0.95f, -0.10f),
+                end = lerpPt(1f, 0f, 1.0f, -0.85f),
+                strokeWidth = sw,
+                cap = StrokeCap.Round,
+            )
+            // 线段 2：竖臂 (0,-1)->(0,1) 丝滑变为 小飞机下翼 (1.0,-0.85)->(0.18,0.95)
+            drawLine(
+                color = fgColor,
+                start = lerpPt(0f, -1f, 1.0f, -0.85f),
+                end = lerpPt(0f, 1f, 0.18f, 0.95f),
+                strokeWidth = sw,
+                cap = StrokeCap.Round,
+            )
+            // 小飞机机身折痕与尾翼在 m > 0.15 时渐显闭合
+            if (m > 0.15f) {
+                val extraAlpha = ((m - 0.15f) / 0.85f).coerceIn(0f, 1f)
+                val nose = pt(1.0f, -0.85f)
+                val leftWing = pt(-0.95f, -0.10f)
+                val rightWing = pt(0.18f, 0.95f)
+                val fold = pt(-0.14f, 0.18f)
+                drawLine(
+                    color = fgColor.copy(alpha = extraAlpha),
+                    start = leftWing,
+                    end = fold,
+                    strokeWidth = sw * 0.88f,
+                    cap = StrokeCap.Round,
+                )
+                drawLine(
+                    color = fgColor.copy(alpha = extraAlpha),
+                    start = fold,
+                    end = rightWing,
+                    strokeWidth = sw * 0.88f,
+                    cap = StrokeCap.Round,
+                )
+                drawLine(
+                    color = fgColor.copy(alpha = extraAlpha * 0.9f),
+                    start = fold,
+                    end = nose,
+                    strokeWidth = sw * 0.78f,
+                    cap = StrokeCap.Round,
+                )
+            }
         }
     }
 }
