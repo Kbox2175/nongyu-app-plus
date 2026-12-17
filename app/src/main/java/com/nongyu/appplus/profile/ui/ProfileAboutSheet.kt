@@ -20,6 +20,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -52,6 +53,14 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -565,8 +574,8 @@ private fun HistoryContent(
                 .clip(RoundedCornerShape(14.dp))
                 .background(innerBg)
                 .border(1.dp, cardBorder, RoundedCornerShape(14.dp))
-                .padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -576,63 +585,146 @@ private fun HistoryContent(
                 Text(
                     text = group.majorTitle,
                     color = accent,
-                    fontSize = (13.5f * uiScale).sp,
+                    fontSize = (12f * uiScale).sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f),
                 )
                 if (!group.releasedAt.isNullOrBlank()) {
-                    Text(text = group.releasedAt, color = subColor, fontSize = (11f * uiScale).sp)
+                    Text(text = group.releasedAt, color = subColor, fontSize = (9.5f * uiScale).sp)
                 }
             }
             if (!group.summary.isNullOrBlank()) {
-                Text(text = group.summary, color = subColor, fontSize = (12f * uiScale).sp, lineHeight = (17f * uiScale).sp)
+                AboutMarkdownText(
+                    markdown = group.summary,
+                    color = subColor,
+                    headingColor = titleColor,
+                    accent = accent,
+                    fontSize = (10.5f * uiScale).sp,
+                    lineHeight = (14.5f * uiScale).sp,
+                    uiScale = uiScale,
+                )
             }
-            group.items.forEach { item ->
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(if (item.current) accent.copy(alpha = 0.12f) else Color.Transparent)
-                        .border(
-                            width = 1.dp,
-                            color = if (item.current) accent.copy(alpha = 0.45f) else cardBorder.copy(alpha = 0.6f),
-                            shape = RoundedCornerShape(10.dp),
-                        )
-                        .padding(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                group.items.forEachIndexed { index, item ->
+                    val isFirst = index == 0
+                    val isLast = index == group.items.lastIndex
                     Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Min),
                     ) {
-                        Text(
-                            text = "v${item.versionName}",
-                            color = if (item.current) accent else titleColor,
-                            fontSize = (12.5f * uiScale).sp,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        if (item.current) {
-                            Text(
-                                text = "当前",
-                                color = Color.White,
-                                fontSize = (9.5f * uiScale).sp,
-                                fontWeight = FontWeight.Bold,
+                        // 左侧竖列时间线轴
+                        Column(
+                            modifier = Modifier
+                                .width(18.dp)
+                                .fillMaxHeight(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Box(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .background(accent)
-                                    .padding(horizontal = 6.dp, vertical = 1.dp),
+                                    .width(1.5.dp)
+                                    .height(9.dp)
+                                    .background(if (isFirst) Color.Transparent else accent.copy(alpha = 0.28f)),
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(if (item.current) 10.dp else 7.5.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (item.current) accent else accent.copy(alpha = 0.55f),
+                                    )
+                                    .then(
+                                        if (item.current) {
+                                            Modifier.border(2.dp, accent.copy(alpha = 0.25f), CircleShape)
+                                        } else Modifier,
+                                    ),
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .width(1.5.dp)
+                                    .weight(1f)
+                                    .background(if (isLast) Color.Transparent else accent.copy(alpha = 0.28f)),
                             )
                         }
-                        Spacer(Modifier.weight(1f))
-                        if (!item.releasedAt.isNullOrBlank()) {
-                            Text(text = item.releasedAt, color = subColor, fontSize = (10.5f * uiScale).sp)
+                        Spacer(Modifier.width(6.dp))
+                        // 右侧版本卡片（字号紧凑）
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(bottom = if (isLast) 0.dp else 8.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (item.current) accent.copy(alpha = 0.10f) else Color.Transparent)
+                                .border(
+                                    width = 1.dp,
+                                    color = if (item.current) accent.copy(alpha = 0.45f) else cardBorder.copy(alpha = 0.55f),
+                                    shape = RoundedCornerShape(10.dp),
+                                )
+                                .padding(horizontal = 9.dp, vertical = 7.dp),
+                            verticalArrangement = Arrangement.spacedBy(3.dp),
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            ) {
+                                Text(
+                                    text = "v${item.versionName}",
+                                    color = if (item.current) accent else titleColor,
+                                    fontSize = (11.5f * uiScale).sp,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                if (item.current) {
+                                    Text(
+                                        text = "当前",
+                                        color = Color.White,
+                                        fontSize = (8.5f * uiScale).sp,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(5.dp))
+                                            .background(accent)
+                                            .padding(horizontal = 5.dp, vertical = 1.dp),
+                                    )
+                                }
+                                Spacer(Modifier.weight(1f))
+                                if (!item.releasedAt.isNullOrBlank()) {
+                                    Text(text = item.releasedAt, color = subColor, fontSize = (9.5f * uiScale).sp)
+                                }
+                            }
+                            if (item.title.isNotBlank()) {
+                                AboutMarkdownText(
+                                    markdown = item.title,
+                                    color = titleColor,
+                                    headingColor = titleColor,
+                                    accent = accent,
+                                    fontSize = (10.5f * uiScale).sp,
+                                    lineHeight = (14.5f * uiScale).sp,
+                                    uiScale = uiScale,
+                                )
+                            }
+                            if (item.notes.isNotEmpty()) {
+                                val combinedNotes = item.notes.joinToString("\n") { note ->
+                                    val trimmed = note.trim()
+                                    if (trimmed.startsWith("#") ||
+                                        trimmed.startsWith("- ") ||
+                                        trimmed.startsWith("* ") ||
+                                        trimmed.startsWith("> ") ||
+                                        Regex("^\\d+\\.\\s+").containsMatchIn(trimmed)
+                                    ) {
+                                        trimmed
+                                    } else {
+                                        "- $trimmed"
+                                    }
+                                }
+                                AboutMarkdownText(
+                                    markdown = combinedNotes,
+                                    color = subColor,
+                                    headingColor = titleColor,
+                                    accent = accent,
+                                    fontSize = (10f * uiScale).sp,
+                                    lineHeight = (14f * uiScale).sp,
+                                    uiScale = uiScale,
+                                )
+                            }
                         }
-                    }
-                    if (item.title.isNotBlank()) {
-                        Text(text = item.title, color = titleColor, fontSize = (12f * uiScale).sp, fontWeight = FontWeight.Medium)
-                    }
-                    item.notes.forEach { note ->
-                        Text(text = "• $note", color = subColor, fontSize = (11.5f * uiScale).sp, lineHeight = (16f * uiScale).sp)
                     }
                 }
             }
@@ -710,7 +802,15 @@ private fun HonorsContent(
                 Text(text = meta, color = accent, fontSize = (11.5f * uiScale).sp)
             }
             if (!honor.description.isNullOrBlank()) {
-                Text(text = honor.description, color = subColor, fontSize = (12f * uiScale).sp, lineHeight = (17f * uiScale).sp)
+                AboutMarkdownText(
+                    markdown = honor.description,
+                    color = subColor,
+                    headingColor = titleColor,
+                    accent = accent,
+                    fontSize = (12f * uiScale).sp,
+                    lineHeight = (17f * uiScale).sp,
+                    uiScale = uiScale,
+                )
             }
         }
     }
@@ -974,11 +1074,14 @@ private fun AgreementFullDetailView(
         fontSize = (16f * uiScale).sp,
         fontWeight = FontWeight.Bold,
     )
-    Text(
-        text = agreement.content,
+    AboutMarkdownText(
+        markdown = agreement.content,
         color = if (isNight) Color(0xFFD6E0DA) else titleColor.copy(alpha = 0.88f),
-        fontSize = (13.5f * uiScale).sp,
-        lineHeight = (21f * uiScale).sp,
+        headingColor = titleColor,
+        accent = accent,
+        fontSize = (13f * uiScale).sp,
+        lineHeight = (20f * uiScale).sp,
+        uiScale = uiScale,
     )
     Spacer(Modifier.height(6.dp))
     Row(
@@ -1067,5 +1170,234 @@ private fun AboutDetailBlock(
             fontSize = (12.5f * uiScale).sp,
             lineHeight = (19f * uiScale).sp,
         )
+    }
+}
+
+/**
+ * 轻量 Markdown 渲染器（支持标题、无序/有序列表、引用块、代码块，以及行内粗体/斜体/行内代码/删除线/链接）。
+ */
+@Composable
+private fun AboutMarkdownText(
+    markdown: String,
+    color: Color,
+    headingColor: Color,
+    accent: Color,
+    fontSize: TextUnit,
+    lineHeight: TextUnit,
+    uiScale: Float,
+    modifier: Modifier = Modifier,
+) {
+    val lines = remember(markdown) { markdown.replace("\r\n", "\n").split("\n") }
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        var idx = 0
+        while (idx < lines.size) {
+            val raw = lines[idx]
+            val trimmed = raw.trim()
+            if (trimmed.isEmpty()) {
+                idx++
+                continue
+            }
+            if (trimmed.startsWith("```")) {
+                val codeLines = mutableListOf<String>()
+                idx++
+                while (idx < lines.size && !lines[idx].trim().startsWith("```")) {
+                    codeLines += lines[idx]
+                    idx++
+                }
+                if (idx < lines.size) idx++
+                Text(
+                    text = codeLines.joinToString("\n"),
+                    color = headingColor,
+                    fontSize = (fontSize.value * 0.92f).sp,
+                    lineHeight = (lineHeight.value * 0.92f).sp,
+                    fontFamily = FontFamily.Monospace,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(color.copy(alpha = 0.08f))
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                )
+                continue
+            }
+            val headingMatch = Regex("^(#{1,4})\\s+(.+)$").find(trimmed)
+            if (headingMatch != null) {
+                val level = headingMatch.groupValues[1].length
+                val content = headingMatch.groupValues[2]
+                val scale = when (level) {
+                    1 -> 1.24f
+                    2 -> 1.15f
+                    3 -> 1.08f
+                    else -> 1.03f
+                }
+                Text(
+                    text = parseInlineMarkdown(content, headingColor, accent),
+                    color = headingColor,
+                    fontSize = (fontSize.value * scale).sp,
+                    lineHeight = (lineHeight.value * scale).sp,
+                    fontWeight = FontWeight.Bold,
+                )
+                idx++
+                continue
+            }
+            if (trimmed.startsWith("> ")) {
+                val quoteText = trimmed.removePrefix("> ").trim()
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Min)
+                        .padding(vertical = 1.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .width(2.5.dp)
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(accent.copy(alpha = 0.6f)),
+                    )
+                    Spacer(Modifier.width(7.dp))
+                    Text(
+                        text = parseInlineMarkdown(quoteText, color.copy(alpha = 0.88f), accent),
+                        color = color.copy(alpha = 0.88f),
+                        fontSize = fontSize,
+                        lineHeight = lineHeight,
+                    )
+                }
+                idx++
+                continue
+            }
+            val bulletMatch = Regex("^(?:[-*•])\\s+(.+)$").find(trimmed)
+            if (bulletMatch != null) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    Text(
+                        text = "•",
+                        color = accent,
+                        fontSize = fontSize,
+                        lineHeight = lineHeight,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        text = parseInlineMarkdown(bulletMatch.groupValues[1], color, accent),
+                        color = color,
+                        fontSize = fontSize,
+                        lineHeight = lineHeight,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                idx++
+                continue
+            }
+            val orderedMatch = Regex("^(\\d+\\.)\\s+(.+)$").find(trimmed)
+            if (orderedMatch != null) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    Text(
+                        text = orderedMatch.groupValues[1],
+                        color = accent,
+                        fontSize = fontSize,
+                        lineHeight = lineHeight,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        text = parseInlineMarkdown(orderedMatch.groupValues[2], color, accent),
+                        color = color,
+                        fontSize = fontSize,
+                        lineHeight = lineHeight,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                idx++
+                continue
+            }
+            if (trimmed == "---" || trimmed == "***") {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = (2f * uiScale).dp)
+                        .height(1.dp)
+                        .background(color.copy(alpha = 0.18f)),
+                )
+                idx++
+                continue
+            }
+            Text(
+                text = parseInlineMarkdown(trimmed, color, accent),
+                color = color,
+                fontSize = fontSize,
+                lineHeight = lineHeight,
+            )
+            idx++
+        }
+    }
+}
+
+private val INLINE_MD_TOKEN = Regex(
+    "(\\*\\*[^*]+\\*\\*|__[^_]+__|~~[^~]+~~|`[^`]+`|\\[[^\\]]+\\]\\([^)]+\\)|\\*[^*]+\\*|_[^_]+_)",
+)
+
+private fun parseInlineMarkdown(
+    text: String,
+    baseColor: Color,
+    accent: Color,
+): AnnotatedString = buildAnnotatedString {
+    var cursor = 0
+    for (match in INLINE_MD_TOKEN.findAll(text)) {
+        if (match.range.first > cursor) {
+            append(text.substring(cursor, match.range.first))
+        }
+        val token = match.value
+        when {
+            (token.startsWith("**") && token.endsWith("**")) ||
+                (token.startsWith("__") && token.endsWith("__")) -> {
+                withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = baseColor)) {
+                    append(token.substring(2, token.length - 2))
+                }
+            }
+            token.startsWith("~~") && token.endsWith("~~") -> {
+                withStyle(SpanStyle(textDecoration = TextDecoration.LineThrough)) {
+                    append(token.substring(2, token.length - 2))
+                }
+            }
+            token.startsWith("`") && token.endsWith("`") -> {
+                withStyle(
+                    SpanStyle(
+                        fontFamily = FontFamily.Monospace,
+                        background = baseColor.copy(alpha = 0.10f),
+                    ),
+                ) {
+                    append(token.substring(1, token.length - 1))
+                }
+            }
+            token.startsWith("[") && token.contains("](") && token.endsWith(")") -> {
+                val label = token.substringAfter("[").substringBefore("](")
+                withStyle(
+                    SpanStyle(
+                        color = accent,
+                        textDecoration = TextDecoration.Underline,
+                        fontWeight = FontWeight.Medium,
+                    ),
+                ) {
+                    append(label)
+                }
+            }
+            (token.startsWith("*") && token.endsWith("*")) ||
+                (token.startsWith("_") && token.endsWith("_")) -> {
+                withStyle(SpanStyle(fontStyle = FontStyle.Italic)) {
+                    append(token.substring(1, token.length - 1))
+                }
+            }
+            else -> append(token)
+        }
+        cursor = match.range.last + 1
+    }
+    if (cursor < text.length) {
+        append(text.substring(cursor))
     }
 }
