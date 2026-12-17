@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.sp
 import com.nongyu.appplus.design.NongyuTheme
 import com.nongyu.appplus.timetable.logic.ScheduleTimeHelper
 import com.nongyu.appplus.timetable.logic.WEEKDAY_LABELS
+import com.nongyu.appplus.timetable.model.PERIOD_COUNT
 import com.nongyu.appplus.timetable.model.ScheduleEntry
 
 /**
@@ -94,6 +95,12 @@ fun ScheduleDetailContent(
     }
     var editStartMinute by remember(entry.id) { mutableIntStateOf(initialExactRange.first) }
     var editEndMinute by remember(entry.id) { mutableIntStateOf(initialExactRange.second) }
+    var editStartPeriod by remember(entry.id) {
+        mutableIntStateOf(entry.startPeriod.coerceIn(1, PERIOD_COUNT))
+    }
+    var editSpanPeriods by remember(entry.id) {
+        mutableIntStateOf((entry.endPeriod - entry.startPeriod + 1).coerceIn(1, 4))
+    }
     val verticalPadPx = with(density) { (s(4.dp) * 2).roundToPx() }
     val totalMeasuredPx = headerPx + bodyPx + footerPx + verticalPadPx
     LaunchedEffect(headerPx, bodyPx, footerPx) {
@@ -190,12 +197,13 @@ fun ScheduleDetailContent(
                 )
 
                 val dayName = WEEKDAY_LABELS.getOrNull(entry.day) ?: ""
+                val endP = (editStartPeriod + editSpanPeriods - 1).coerceAtMost(PERIOD_COUNT)
                 val timeText = if (editIsExact) {
                     "$dayName ${ScheduleTimeHelper.formatMinutesHhMm(editStartMinute)}–" +
                         ScheduleTimeHelper.formatMinutesHhMm(editEndMinute)
                 } else {
-                    "$dayName 第${entry.startPeriod}" +
-                        if (entry.endPeriod > entry.startPeriod) "-${entry.endPeriod} 节" else " 节"
+                    "$dayName 第$editStartPeriod" +
+                        if (endP > editStartPeriod) "-$endP 节" else " 节"
                 }
                 ReadOnlyRow("时间", timeText, uiScale)
 
@@ -229,7 +237,45 @@ fun ScheduleDetailContent(
                     }
                 }
 
-                if (editIsExact) {
+                if (!editIsExact) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(s(11.dp)))
+                            .background(colors.surface.colorBackground)
+                            .border(1.dp, colors.surface.colorOutline.copy(alpha = 0.55f), RoundedCornerShape(s(11.dp)))
+                            .padding(horizontal = s(8.dp), vertical = s(6.dp)),
+                        verticalArrangement = Arrangement.spacedBy(s(5.dp)),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(s(3.dp)),
+                        ) {
+                            for (p in 1..PERIOD_COUNT) {
+                                DetailPeriodChip(
+                                    label = p.toString(),
+                                    active = editStartPeriod == p,
+                                    uiScale = uiScale,
+                                    modifier = Modifier.weight(1f),
+                                    horizontalPadding = 0.dp,
+                                ) { editStartPeriod = p }
+                            }
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(s(5.dp)),
+                        ) {
+                            for (n in 1..4) {
+                                DetailPeriodChip(
+                                    label = "${n}节",
+                                    active = editSpanPeriods == n,
+                                    uiScale = uiScale,
+                                    modifier = Modifier.weight(1f),
+                                ) { editSpanPeriods = n }
+                            }
+                        }
+                    }
+                } else {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -356,10 +402,13 @@ fun ScheduleDetailContent(
                                         endMinute = editEndMinute,
                                     )
                                 } else {
+                                    val ep = (editStartPeriod + editSpanPeriods - 1).coerceAtMost(PERIOD_COUNT)
                                     entry.copy(
                                         title = editTitle.ifBlank { entry.title },
                                         location = editLocation,
                                         content = editContent,
+                                        startPeriod = editStartPeriod,
+                                        endPeriod = ep,
                                         startMinute = null,
                                         endMinute = null,
                                     )
@@ -636,6 +685,46 @@ private fun DetailTimePill(
             fontSize = (10f * uiScale).sp,
             lineHeight = (13f * uiScale).sp,
             fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            softWrap = false,
+        )
+    }
+}
+
+@Composable
+private fun DetailPeriodChip(
+    label: String,
+    active: Boolean,
+    uiScale: Float,
+    modifier: Modifier = Modifier,
+    horizontalPadding: Dp = 10.dp,
+    onClick: () -> Unit,
+) {
+    val colors = NongyuTheme.colors
+    val shape = RoundedCornerShape((8.dp.value * uiScale).dp)
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(if (active) colors.brand.colorBrandMuted else Color.White)
+            .border(
+                1.dp,
+                if (active) colors.brand.colorBrand.copy(alpha = 0.7f)
+                else colors.surface.colorOutline.copy(alpha = 0.55f),
+                shape,
+            )
+            .clickable(onClick = onClick)
+            .padding(
+                horizontal = (horizontalPadding.value * uiScale).dp,
+                vertical = (5.dp.value * uiScale).dp,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            color = if (active) colors.brand.colorBrand else colors.surface.colorText,
+            fontSize = (8.5f * uiScale).sp,
+            lineHeight = (11f * uiScale).sp,
+            fontWeight = FontWeight.SemiBold,
             maxLines = 1,
             softWrap = false,
         )

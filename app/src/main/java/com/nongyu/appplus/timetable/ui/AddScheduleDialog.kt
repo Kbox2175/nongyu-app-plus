@@ -42,8 +42,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import com.nongyu.appplus.design.NongyuTheme
+import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.YearMonth
 import com.nongyu.appplus.timetable.data.TermStartHolder
 import com.nongyu.appplus.timetable.data.weekOfTerm
 import com.nongyu.appplus.timetable.model.PERIOD_COUNT
@@ -96,7 +99,7 @@ fun ScheduleFormContent(
     }
 
     var day by remember(draft) { mutableIntStateOf(draft.day.coerceIn(0, 6)) }
-    var week by remember(draft) { mutableIntStateOf(draft.week.coerceIn(1, TOTAL_WEEKS)) }
+    var selectedWeeks by remember(draft) { mutableStateOf(setOf(draft.week.coerceIn(1, TOTAL_WEEKS))) }
     var allWeeks by remember(draft) { mutableStateOf(false) }
     var showWeekPicker by remember { mutableStateOf(false) }
     var title by remember(draft) { mutableStateOf(draft.title) }
@@ -172,8 +175,13 @@ fun ScheduleFormContent(
                 textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(s(2.dp)))
+            val weekHeaderText = when {
+                allWeeks || selectedWeeks.isEmpty() -> "每周"
+                selectedWeeks.size == 1 -> "第${selectedWeeks.first()}周"
+                else -> "第${selectedWeeks.sorted().joinToString("、")}周"
+            }
             Text(
-                text = "${WEEKDAY_LABELS.getOrNull(day) ?: ""} · 第${week}周",
+                text = "${WEEKDAY_LABELS.getOrNull(day) ?: ""} · $weekHeaderText",
                 color = colors.brand.colorBrand,
                 fontSize = (8.5f * uiScale).sp,
                 lineHeight = (11f * uiScale).sp,
@@ -407,14 +415,19 @@ fun ScheduleFormContent(
                 }
             }
 
-            // 5 周次（复用 JumpToDateDialog 日历挑周/天 + 每周开关）
+            // 5 周次（仿照课程周次编辑：CourseCalendar 多选 + 每周开关）
             FieldLabel("周次", uiScale)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(s(6.dp)),
             ) {
+                val weekChipLabel = when {
+                    selectedWeeks.isEmpty() -> "选择周次"
+                    selectedWeeks.size == 1 -> "第${selectedWeeks.first()}周"
+                    else -> "已选 ${selectedWeeks.size} 周"
+                }
                 ChoiceChip(
-                    label = "第${week}周",
+                    label = weekChipLabel,
                     active = !allWeeks,
                     uiScale = uiScale,
                     modifier = Modifier.weight(1f),
@@ -475,18 +488,22 @@ fun ScheduleFormContent(
                             val end = (startPeriod + spanPeriods - 1).coerceAtMost(PERIOD_COUNT)
                             ScheduleTimeSpec.PeriodRange(startPeriod, end)
                         }
+                        val sortedWeeks = selectedWeeks.sorted()
                         val built = ScheduleTimeHelper.buildEntry(
                             id = "sched-${System.currentTimeMillis()}",
                             title = title,
                             content = content,
                             location = location,
                             day = day,
-                            week = week,
+                            week = sortedWeeks.firstOrNull() ?: draft.week,
                             colorIndex = colorIndex,
                             timeSpec = timeSpec,
                             nowIso = now,
                         )
-                        onSave(if (allWeeks) built.copy(weeksList = emptyList()) else built)
+                        onSave(
+                            if (allWeeks || sortedWeeks.isEmpty()) built.copy(weeksList = emptyList())
+                            else built.copy(weeksList = sortedWeeks),
+                        )
                     },
                     primary = true,
                 )
@@ -495,18 +512,17 @@ fun ScheduleFormContent(
         }
 
         if (showWeekPicker) {
-            val currentDate = remember(week, day) {
-                TermStartHolder.current.plusWeeks((week - 1).toLong()).plusDays(day.toLong())
-            }
-            JumpToDateDialog(
-                dayMode = true,
-                currentDate = currentDate,
+            ScheduleWeekPickerDialog(
+                day = day,
+                initialWeeks = selectedWeeks,
                 uiScale = uiScale,
-                classDays = emptySet(),
-                onPick = { picked ->
-                    week = weekOfTerm(picked, maxWeek = TOTAL_WEEKS).coerceIn(1, TOTAL_WEEKS)
-                    day = picked.dayOfWeek.value - 1
-                    allWeeks = false
+                onConfirm = { pickedWeeks ->
+                    if (pickedWeeks.isNotEmpty()) {
+                        selectedWeeks = pickedWeeks
+                        allWeeks = false
+                    } else {
+                        allWeeks = true
+                    }
                     showWeekPicker = false
                 },
                 onDismiss = { showWeekPicker = false },
@@ -671,5 +687,87 @@ private fun FormButton(
             maxLines = 1,
             softWrap = false,
         )
+    }
+}
+
+/**
+ * 新建日程多选周次弹窗：复用与课程周次编辑相同的 `CourseCalendar(multiSelect = true)`。
+ */
+@Composable
+private fun ScheduleWeekPickerDialog(
+    day: Int,
+    initialWeeks: Set<Int>,
+    uiScale: Float,
+    onConfirm: (Set<Int>) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val colors = NongyuTheme.colors
+    fun s(dp: Dp): Dp = (dp.value * uiScale).dp
+    val termStart = remember { TermStartHolder.current }
+    var weeks by remember { mutableStateOf(initialWeeks) }
+    val selectedDays = remember(weeks, day, termStart) {
+        weeks.map { w ->
+            termStart.plusWeeks((w - 1).toLong()).plusDays(day.toLong())
+        }.toSet()
+    }
+    val initialMonth = remember(initialWeeks, day, termStart) {
+        val firstW = (initialWeeks.minOrNull() ?: 1).coerceIn(1, TOTAL_WEEKS)
+        YearMonth.from(termStart.plusWeeks((firstW - 1).toLong()).plusDays(day.toLong()))
+    }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(s(20.dp)))
+                .background(colors.surface.colorCard)
+                .padding(s(16.dp)),
+        ) {
+            Text(
+                text = "选择周次",
+                color = colors.surface.colorText,
+                fontSize = (13f * uiScale).sp,
+                lineHeight = (16f * uiScale).sp,
+                fontWeight = FontWeight.ExtraBold,
+            )
+            Spacer(Modifier.height(s(2.dp)))
+            val summary = if (weeks.isEmpty()) {
+                "未选具体周次（将设为每周）"
+            } else {
+                "${WEEKDAY_LABELS.getOrNull(day) ?: ""} · 第${weeks.sorted().joinToString("、")}周"
+            }
+            Text(
+                text = summary,
+                color = colors.brand.colorBrand,
+                fontSize = (9f * uiScale).sp,
+                lineHeight = (12f * uiScale).sp,
+            )
+            Spacer(Modifier.height(s(6.dp)))
+            CourseCalendar(
+                selectedDays = selectedDays,
+                onSelectionChange = { nextDays ->
+                    val toggled = (nextDays - selectedDays).firstOrNull()
+                        ?: (selectedDays - nextDays).firstOrNull()
+                    if (toggled != null) {
+                        val w = weekOfTerm(toggled, maxWeek = TOTAL_WEEKS).coerceIn(1, TOTAL_WEEKS)
+                        weeks = if (w in weeks) weeks - w else weeks + w
+                    }
+                },
+                uiScale = uiScale,
+                multiSelect = true,
+                initialMonth = initialMonth,
+            )
+            Spacer(Modifier.height(s(12.dp)))
+            Row(horizontalArrangement = Arrangement.spacedBy(s(8.dp))) {
+                FormButton("取消", uiScale, Modifier.weight(1f), onDismiss)
+                FormButton(
+                    "确定",
+                    uiScale,
+                    Modifier.weight(1f),
+                    { onConfirm(weeks) },
+                    primary = true,
+                )
+            }
+        }
     }
 }

@@ -17,7 +17,7 @@ data class ScheduleDraft(
     val title: String = "",
     val location: String = "",
     val content: String = "",
-    val colorIndex: Int = 0,
+    val colorIndex: Int = (0 until SchedulePalette.size).random(),
 )
 
 /**
