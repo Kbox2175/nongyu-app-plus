@@ -22,6 +22,7 @@ sealed interface ParsedPageTarget {
     /** 二课活动根页面（列表 / 详情），独立于 Tab，直接由主壳渲染。 */
     data class SecondClassPage(val fullPageId: String) : ParsedPageTarget
     data class GlobalDialog(val dialogId: String) : ParsedPageTarget
+    data class Guide(val guideKey: String, val hostPage: String? = null) : ParsedPageTarget
 }
 
 object PageNavigationParser {
@@ -29,6 +30,21 @@ object PageNavigationParser {
     fun parse(targetPage: String): ParsedPageTarget? {
         val trimmed = targetPage.trim()
         if (trimmed.isEmpty()) return null
+
+        val guideIdx = trimmed.indexOf("@guide:")
+        if (guideIdx >= 0) {
+            val host = trimmed.substring(0, guideIdx).trim().takeIf { it.isNotEmpty() }
+            val key = trimmed.substring(guideIdx + "@guide:".length).trim()
+            if (key.isNotEmpty()) {
+                return ParsedPageTarget.Guide(guideKey = key, hostPage = host)
+            }
+        }
+        if (trimmed.startsWith(AppPageId.GUIDE_PREFIX)) {
+            val key = trimmed.removePrefix(AppPageId.GUIDE_PREFIX).trim()
+            if (key.isNotEmpty()) {
+                return ParsedPageTarget.Guide(guideKey = key, hostPage = null)
+            }
+        }
 
         val dialogIdx = trimmed.indexOf('@')
         if (dialogIdx >= 0) {

@@ -42,6 +42,13 @@ sealed interface Page {
     data object Explore : Page { override val path = "explore" }
 
     /**
+     * 全局指导覆盖层（根级深链 `nongyu://page/guide:<key>`）。
+     */
+    data class GuideOverlay(val guideKey: String) : Page {
+        override val path: String = "guide:$guideKey"
+    }
+
+    /**
      * 二课活动根页面（独立于 Tab 的页面根，深链 `nongyu://page/second_class`）。
      *
      * 二课活动不再挂在个人页下：列表与详情同属一个页面根，

@@ -348,6 +348,14 @@ object NetHolder {
         return r.create(com.nongyu.appplus.net.api.SocialApi::class.java)
     }
 
+    /** `GET /guides/{key}`、`POST /guides/{key}/seen` 指导覆盖层端点（需 Bearer）。 */
+    fun guide(context: Context): com.nongyu.appplus.guide.data.GuideApi {
+        val r = retrofitRef ?: synchronized(this) {
+            retrofitRef ?: buildRetrofit(context.applicationContext).also { retrofitRef = it }
+        }
+        return r.create(com.nongyu.appplus.guide.data.GuideApi::class.java)
+    }
+
     /**
      * UI 侧「网关票失效/缺失」回调注入点（WebVPN 登录弹窗）。
      *

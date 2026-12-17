@@ -102,6 +102,12 @@ object PageCodec {
             return ALL.firstOrNull { it is Page.ExploreSub && it.path == path }
         }
 
+        // 全局指导覆盖层：guide:<key>
+        if (path.startsWith("guide:")) {
+            val key = path.removePrefix("guide:").trim()
+            if (key.isNotEmpty()) return Page.GuideOverlay(key)
+        }
+
         // 二课活动根页面：second_class / second_class:detail / second_class:detail:<actId>
         if (path == Page.SecondClass.path) return Page.SecondClass
         if (path == "${Page.SecondClass.path}:detail") {

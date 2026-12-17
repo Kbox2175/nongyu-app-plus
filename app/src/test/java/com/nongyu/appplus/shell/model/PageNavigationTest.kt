@@ -31,6 +31,14 @@ class PageNavigationTest {
             ParsedPageTarget.GlobalDialog(AppPageId.DIALOG_UPDATE),
             PageNavigationParser.parse("profile:about:intro@dialog:update"),
         )
+        assertEquals(
+            ParsedPageTarget.Guide("timetable_intro", hostPage = null),
+            PageNavigationParser.parse(AppPageId.guide("timetable_intro")),
+        )
+        assertEquals(
+            ParsedPageTarget.Guide("timetable_intro", hostPage = AppPageId.TIMETABLE),
+            PageNavigationParser.parse("timetable@guide:timetable_intro"),
+        )
         assertNull(PageNavigationParser.parse("unknown_page"))
     }
 }

@@ -236,6 +236,13 @@ fun MainShell() {
                 secondClassPage = PageCodec.parse(nav.targetPage)
                 PageNavigator.consumePending(nav.id)
             }
+            is ParsedPageTarget.Guide -> {
+                // 第 1 步先接通深链路由：若带宿主页则先跳过去；第 2 步挂接 GuideOverlay 展示。
+                PageNavigator.consumePending(nav.id)
+                parsed.hostPage?.let { host ->
+                    PageNavigator.navigateTo(host, sourcePage = nav.sourcePage, recordBackStack = false)
+                }
+            }
             else -> PageNavigator.consumePending(nav.id)
         }
     }

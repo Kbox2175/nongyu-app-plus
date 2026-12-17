@@ -48,6 +48,7 @@ object CurrentPageHolder {
     private var _isLoginScreen: Boolean = true
     private var _dialog: GlobalDialog? = null
     private var _orb: OrbLayer? = null
+    private var _guideKey: String? = null
 
     /** 管理台内部页面；null 表示当前不在管理台（普通包恒为 null）。 */
     private var _adminPage: Page? = null
@@ -111,6 +112,15 @@ object CurrentPageHolder {
         }
     }
 
+    /** 设置全局指导覆盖层；传 null 表示已关闭指导。 */
+    internal fun updateGuide(guideKey: String?) {
+        val clean = guideKey?.trim()?.takeIf { it.isNotEmpty() }
+        if (_guideKey != clean) {
+            _guideKey = clean
+            recompute()
+        }
+    }
+
     internal fun updateRoot(isLoginScreen: Boolean) {
         if (_isLoginScreen != isLoginScreen) {
             _isLoginScreen = isLoginScreen
@@ -143,6 +153,7 @@ object CurrentPageHolder {
         val basePage = if (_isLoginScreen) _loginSubpage else _shellPage
         val resolved = when {
             _adminPage != null -> _adminPage!!.path
+            _guideKey != null -> "${basePage.path}@guide:$_guideKey"
             _orb != null -> _orb!!.path
             _dialog != null -> PageCodec.withDialog(basePage, _dialog!!)
             else -> basePage.path

@@ -22,6 +22,10 @@ object AppPageId {
     const val DIALOG_UPDATE = "dialog:update"
     const val DIALOG_LOGOUT = "dialog:logout"
 
+    // 全局指导覆盖层前缀（支持 `guide:<key>` 与 `<basePage>@guide:<key>`）
+    const val GUIDE_PREFIX = "guide:"
+    fun guide(guideKey: String): String = "$GUIDE_PREFIX${guideKey.trim()}"
+
     // 星云球交互层
     const val ORB_LISTENING = "orb:listening"
     const val ORB_INPUT = "orb:input"
