@@ -31,14 +31,25 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
 
     <!-- Android 11+（targetSdk 30 起）的包可见性限制：不声明 <queries> 时
-         PackageManager.getLaunchIntentForPackage("com.tencent.mm") 直接返回 null，
-         表现为「点跳转微信没任何反应」（且不会抛异常，极难排查）。
-         这里显式声明微信包与 weixin scheme，两者都需要。 -->
+         PackageManager.resolveActivity / getLaunchIntentForPackage 直接返回 null，
+         表现为「点跳转微信 / QQ 没任何反应」（且不会抛异常，极难排查）。
+         这里显式声明微信与 QQ 的包名与 scheme，两者都需要。
+         QQ 侧：mqqapi 用于加群卡片（card/show_pslcard），mqq 用于打开 QQ 主界面。 -->
     <queries>
         <package android:name="com.tencent.mm" />
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="weixin" />
+        </intent>
+        <package android:name="com.tencent.mobileqq" />
+        <package android:name="com.tencent.tim" />
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="mqqapi" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="mqq" />
         </intent>
     </queries>
 

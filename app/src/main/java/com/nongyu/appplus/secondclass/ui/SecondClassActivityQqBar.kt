@@ -26,6 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nongyu.appplus.design.showTextToast
 import com.nongyu.appplus.secondclass.model.SecondClassActivityContact
 
 /**
@@ -115,9 +116,13 @@ fun copyAndOpenQqGroup(context: Context, groupNo: String) {
 /**
  * 拉起 QQ 加群页；失败时逐级回落。
  *
- * 顺序：`mqqapi`（加群卡片）→ `mqq://`（QQ 主界面，用户自己搜群号）→ 静默。
+ * 顺序：`mqqapi`（加群卡片）→ `mqq://`（QQ 主界面，用户自己搜群号）→ 提示未检测到 QQ。
  * 每一步都先 `resolveActivity`，避免用 `startActivity` 抛
  * `ActivityNotFoundException` 把页面搞崩。
+ *
+ * 注意：Android 11+ 包可见性限制下，`resolveActivity` 只有在
+ * `AndroidManifest.xml` 的 `<queries>` 里声明了 QQ 包名与 `mqqapi`/`mqq` scheme
+ * 才看得到 QQ；漏声明时这里会误判为「没装 QQ」并静默失败。
  */
 private fun openQqGroup(context: Context, groupNo: String) {
     val candidates = listOf(
@@ -129,8 +134,8 @@ private fun openQqGroup(context: Context, groupNo: String) {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         if (intent.resolveActivity(context.packageManager) != null) {
-            runCatching { context.startActivity(intent) }
-            return
+            if (runCatching { context.startActivity(intent) }.isSuccess) return
         }
     }
+    showTextToast(context, "未检测到 QQ，活动群号已复制：$groupNo")
 }
