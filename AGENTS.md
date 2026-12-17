@@ -131,6 +131,29 @@ Windows 下用 `gradlew.bat`。详细版本约束与踩坑见 `README.md`（尤�
 > `prototype/explore-radar-prototype.html`、既有的 AI 球概念 `prototype/ai-orb-concept.html`）。
 > 定此规则防止以后原型散落到 `app/src/main/`、仓库根目录等位置，与生产代码混淆。
 
+## 管理端代码隔离（强制，2026-12-17 维护者定）
+
+**管理端的东西只能留在本地，绝对不能进 GitHub 公开仓库。**
+
+具体约束：
+
+1. **不进公开仓库**：`app/src/admin/` 与 `app/src/testAdmin/` 是管理端专用源集
+   （admin 补丁包用），**不得提交、不得推送、不得出现在任何公开分支/PR 里**。
+   这两条路径已在 `.gitignore` 里分别忽略（`/app/src/admin/`、`/app/src/testAdmin/`）。
+2. **不要为了提交而放开 ignore**：不要删改 `.gitignore` 里这两条，也不要用 `git add -f` 强加。
+   出现「改完 `git status` 是空的」是**预期行为**，不是丢了或忘了 add。
+3. **main 只能留接缝**：普通包（`src/main`）不得 import 任何 admin 类型；与 admin 相关的
+   只有可空注入接缝（如 `AdminEntryPoint`）。管理端 UI/DTO/Repository 全在 `src/admin`。
+4. **验证改动用 admin 源集编译**：`:app:compileAdminDebugKotlin`，
+   并跳过 google-services（`-x :app:processAdminDebugGoogleServices`，
+   admin 包名不在 google-services.json 里）。
+5. **提交前自检**：确认 `git status` 里没有 `src/admin` 的文件、
+   `git diff --cached --name-only` 里没有 `src/admin/`；公开 PR 里也不要带。
+   如需入库请与维护者确认走 admin 自己的管理方式，而不是公开仓库。
+
+> 背景：admin 源集包含运营管理功能（用户/内容管理、密钥、抓取账号等），按架构只随
+> admin 补丁包分发；公开仓库里只能有 `AdminEntryPoint` 这类零 admin 代码的接缝。
+
 ## 网络层
 
 规格与实施记录在 `docs/specs/`（`网络层.md` 是唯一真源）。改网络层前先读它。
