@@ -78,8 +78,8 @@ private data class SelectedScreenshot(
 /**
  * 独立问题反馈弹窗，支持 6 种问题类型、截图与运行日志，并提交到 `POST /posts`（`board = feedback`）。
  *
- * 截图走 `POST /posts/attachments` 上传拿 `key`（只接受图片）；
- * 运行日志以正文文本附在帖子内容里（附件端点只收图片，文本日志会被 415 拒绝）。
+ * 截图与运行日志（.txt）都走 `POST /posts/attachments` 上传，拿 `key` 填进帖子的 `attachments`；
+ * `feedback` 板块没有 `detail` 字段规则，分类/步骤/联系方式等元信息拼进正文。
  */
 @Composable
 fun FeedbackDialog(
@@ -492,8 +492,30 @@ private suspend fun submitFeedbackWithAttachments(
         uploadedKeys.add(key)
     }
 
-    // 附件端点按内容嗅探只收图片，文本日志不能作为附件上传（会 415）；
-    // feedback 板块也没有 detail 字段规则（带 detail 会 400）。两者都拼进正文。
+    // 运行日志作为 .txt 附件上传（后端附件白名单放行纯文本后才可成功，当前会 415）。
+    if (includeLogs) {
+        val logText = captureRecentLogcat()
+        if (logText.isNotEmpty()) {
+            val logBytes = logText.toByteArray(Charsets.UTF_8)
+            val logPart = MultipartBody.Part.createFormData(
+                "file",
+                "nongyu-logcat-${System.currentTimeMillis()}.txt",
+                logBytes.toRequestBody("text/plain; charset=utf-8".toMediaTypeOrNull()),
+            )
+            val logResp = runCatching { api.uploadAttachment(logPart) }.getOrNull()
+            val logKey = logResp?.takeIf { it.isSuccessful }?.body()?.key
+            if (logKey.isNullOrBlank()) {
+                val code = logResp?.code()
+                return FeedbackSubmitResult(
+                    false,
+                    if (code != null) "日志上传失败（HTTP $code）" else "日志上传网络异常",
+                )
+            }
+            uploadedKeys.add(logKey)
+        }
+    }
+
+    // feedback 板块没有 detail 字段规则（带 detail 会 400），元信息全部拼进正文。
     val submittedAt = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.CHINA).format(Date())
     val meta = FeedbackPayloadBuilder.Meta(
         categoryLabel = "$categoryLabel（$categoryKey）",
@@ -507,11 +529,10 @@ private suspend fun submitFeedbackWithAttachments(
         sourcePage = CurrentPageHolder.current,
         submittedAt = submittedAt,
     )
-    val logText = if (includeLogs) captureRecentLogcat() else null
     val req = CreatePostRequest(
         board = "feedback",
         title = FeedbackPayloadBuilder.buildTitle(categoryLabel, issueLabel, draft),
-        body = FeedbackPayloadBuilder.buildBody(draft, meta, logText),
+        body = FeedbackPayloadBuilder.buildBody(draft, meta),
         attachments = uploadedKeys.takeIf { it.isNotEmpty() },
     )
     val postResp = runCatching { api.create(req) }.getOrNull()
