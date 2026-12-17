@@ -99,13 +99,15 @@ fun TimetableTitleBlock(
         countdown = next?.let { HolidayParser.countdownText(it, today) } ?: ""
     }
 
-    Column(modifier = modifier.padding(start = s(2.dp))) {
-        // 第 1 行：标题（大、加粗、品牌绿）
+    Column(
+        modifier = modifier,
+    ) {
+        // 第 1 行：标题（放大至 22sp、加粗、品牌绿）
         Text(
             text = "课程表",
             color = colors.brand.colorBrand,
-            fontSize = (16f * uiScale).sp,
-            lineHeight = (19f * uiScale).sp,
+            fontSize = (22f * uiScale).sp,
+            lineHeight = (25f * uiScale).sp,
             fontWeight = FontWeight.ExtraBold,
             maxLines = 1,
             softWrap = false,
@@ -116,12 +118,11 @@ fun TimetableTitleBlock(
             // 空串与 null 都渲染为空串，行高由 fontSize/lineHeight 撑住
             text = countdown.orEmpty(),
             color = colors.surface.colorTextSecondary.copy(alpha = 0.85f),
-            fontSize = (8.5f * uiScale).sp,
-            lineHeight = (11f * uiScale).sp,
+            fontSize = (9.5f * uiScale).sp,
+            lineHeight = (12f * uiScale).sp,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
             softWrap = false,
-            modifier = Modifier.fillMaxWidth(),
         )
     }
 }

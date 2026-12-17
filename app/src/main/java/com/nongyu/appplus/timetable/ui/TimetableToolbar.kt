@@ -75,9 +75,7 @@ fun TimetableToolbar(
     val iconSize = s(16.dp)
 
     Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = s(12.dp), vertical = s(6.dp)),
+        modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(gap, Alignment.End),
         verticalAlignment = Alignment.CenterVertically,
     ) {

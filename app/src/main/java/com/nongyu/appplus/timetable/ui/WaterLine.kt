@@ -116,19 +116,5 @@ fun WaterLine(
 
         // 虚化层已删除（维护者 2026-11-11：既然主体已经是「下深上浅」，
         // 顶部再叠一道过渡带反而显脏，直接由主体渐变自己收边即可）。
-
-        // 水面附近的细碎波光（少量短线段，增强"水"的质感）
-        if (omega > 0.5f) {
-            for (i in 1 until steps step 6) {
-                val x = surfaceX(i)
-                val y = surfaceYAt(i) + h * 0.012f
-                drawLine(
-                    color = topColor.copy(alpha = 0.22f),
-                    start = Offset(x, y),
-                    end = Offset(x + w * 0.03f, y),
-                    strokeWidth = 1.dp.toPx(),
-                )
-            }
-        }
     }
 }
