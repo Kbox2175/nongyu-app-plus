@@ -79,6 +79,7 @@ import com.nongyu.appplus.settings.logic.SettingsExtensionPoint
 import com.nongyu.appplus.settings.logic.TimetableSettings
 import com.nongyu.appplus.settings.logic.UserSettings
 import com.nongyu.appplus.settings.model.BrowserUaMode
+import com.nongyu.appplus.settings.model.NightMode
 import com.nongyu.appplus.settings.model.SettingsActionEntry
 import com.nongyu.appplus.settings.model.SettingsChoiceEntry
 import com.nongyu.appplus.settings.model.SettingsContent
@@ -229,7 +230,10 @@ fun rememberUnifiedSettingsController(
         settingsState = settingsState,
     )
     SettingsExtensionOverlay.Render(
-        isNight = settingsState.profileNightMode,
+        isNight = com.nongyu.appplus.settings.logic.NightModeLogic.isDark(
+            settingsState.nightMode,
+            androidx.compose.foundation.isSystemInDarkTheme(),
+        ),
         uiScale = uiScale,
     )
 
@@ -765,11 +769,7 @@ fun rememberUnifiedSettingsController(
                     PageNavigator.navigateTo(AppPageId.PROFILE_ABOUT_AGREEMENT)
                 }
 
-                // 7. 皮肤
-                SkinSettings.Keys.ProfileNightMode -> {
-                    settingsState.profileNightMode = !settingsState.profileNightMode
-                }
-
+                // 7. 皮肤（夜间模式是三态下拉，走 onChoiceSelected 处理）
                 // 8. 关于农屿
                 AboutShortcutSettings.Keys.OpenAbout -> {
                     PageNavigator.navigateTo(AppPageId.PROFILE_ABOUT_INTRO)
@@ -789,6 +789,9 @@ fun rememberUnifiedSettingsController(
                     settingsState.updateSnapshot {
                         copy(browserUaMode = BrowserUaMode.fromIndex(index))
                     }
+                }
+                SkinSettings.Keys.NightMode -> {
+                    settingsState.nightMode = NightMode.fromIndex(index)
                 }
                 AppSettings.Keys.StartupTab -> {
                     settingsState.updateSnapshot {

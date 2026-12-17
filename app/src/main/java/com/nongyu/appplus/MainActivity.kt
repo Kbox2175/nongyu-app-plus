@@ -4,6 +4,8 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.getValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.nongyu.appplus.login.session.LoginSessionHolder
 import com.nongyu.appplus.login.session.SessionStartupVerifier
@@ -71,6 +73,8 @@ class MainActivity : ComponentActivity() {
         LoginSessionHolder.initialize(NetHolder.sessionStore(applicationContext))
 
         val settingsSnapshot = com.nongyu.appplus.settings.data.SettingsStore(applicationContext).read()
+        // 夜间模式设置灌入全局 holder：主题挂在根层，靠它响应设置变化。
+        com.nongyu.appplus.settings.data.NightModeHolder.set(settingsSnapshot.nightMode)
         // 统一「完全禁止 WebVPN」设置与弹窗自动调度闸门（冷启动首帧前同步）
         com.nongyu.appplus.webvpn.data.WebVpnConsentStore.setDisabledBySettings(settingsSnapshot.disableWebVpn)
 
@@ -92,8 +96,16 @@ class MainActivity : ComponentActivity() {
         NetHolder.setOnWebVpnTicketRequired(WebVpnErrorDispatcher::dispatch)
 
         setContent {
+            // 夜间三态（跟随系统/开/关）+ 系统深色 → 是否用暗色色板
+            val nightModeSetting by com.nongyu.appplus.settings.data.NightModeHolder.mode
+            val systemInDark = androidx.compose.foundation.isSystemInDarkTheme()
+            val darkTheme = com.nongyu.appplus.settings.logic.NightModeLogic.isDark(
+                mode = nightModeSetting,
+                systemInDark = systemInDark,
+            )
             NongyuAppPlusTheme(
                 colors = resolution.palette(),
+                nightMode = darkTheme,
                 source = skin,
                 resolution = resolution,
             ) {

@@ -85,5 +85,41 @@ data class NongyuColors(
                 colorIndicator = Color(0xFF0A7C59),
             ),
         )
+
+        /**
+         * 夜间（星夜）一套。
+         *
+         * 色值收敛自各页面原本 `if (isNight) Color(0x...)` 分支里已在使用的暗色，
+         * 保证切主题后视觉与之前一致；暗底上的品牌绿取更亮的 #A3E3C2（深绿在暗底上发沉）。
+         *
+         * aiOrb 沿用亮色那组（星云球是主体图形，夜间是否另调度由视觉效果另定）。
+         */
+        val Dark = NongyuColors(
+            brand = BrandColors(
+                colorBrand = Color(0xFFA3E3C2),
+                colorBrandMuted = Color(0xFF212D27),
+                colorOnBrand = Color(0xFF0F1A14),
+                colorBrandFresh = Color(0xFFAAD86B),
+            ),
+            surface = SurfaceColors(
+                colorBackground = Color(0xFF101914),
+                colorCard = Color(0xFF1E2420),
+                colorText = Color(0xFFF2F5F3),
+                colorTextSecondary = Color(0xFFA7B5AC),
+                colorOutline = Color(0xFF2E3831),
+            ),
+            aiOrb = AiOrbColors(
+                colorCore = Color(0xFFFFFFFF),
+                colorNebulaGreen = Color(0xFF0A7C59),
+                colorNebulaYellow = Color(0xFFE9C46A),
+                colorRimShade = Color(0xFF255A43),
+                colorGlow = Color(0xFF0A7C59),
+            ),
+            navBar = NavBarColors(
+                colorContainer = Color(0xFF1E2420),
+                colorItem = Color(0xFFA7B5AC),
+                colorIndicator = Color(0xFFA3E3C2),
+            ),
+        )
     }
 }

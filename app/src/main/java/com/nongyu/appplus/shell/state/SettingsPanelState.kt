@@ -12,6 +12,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.nongyu.appplus.settings.data.CourseReminderScheduler
 import com.nongyu.appplus.settings.data.SettingsStore
 import com.nongyu.appplus.settings.logic.SettingsLinkage
+import com.nongyu.appplus.settings.model.NightMode
 import com.nongyu.appplus.settings.model.SettingsSectionKey
 import com.nongyu.appplus.settings.model.SettingsSnapshot
 import com.nongyu.appplus.settings.ui.settingsTween
@@ -70,9 +71,15 @@ class SettingsPanelState(
         get() = snapshot.quietRefresh
         set(value) = updateSnapshot { copy(quietRefresh = value) }
 
-    var profileNightMode: Boolean
-        get() = snapshot.profileNightMode
-        set(value) = updateSnapshot { copy(profileNightMode = value) }
+    /** 夜间模式设置（跟随系统 / 开 / 关）。 */
+    var nightMode: NightMode
+        get() = snapshot.nightMode
+        set(value) {
+            updateSnapshot { copy(nightMode = value) }
+            // 主题挂在根层（MainActivity.setContent），它不读这里的状态——
+            // 通过单例 holder 把设置变更广播给主题。
+            com.nongyu.appplus.settings.data.NightModeHolder.set(value)
+        }
 
     /** 学期首日（开学日期）；写入时同步全局 SSOT 与持久化快照。 */
     var termStart: LocalDate

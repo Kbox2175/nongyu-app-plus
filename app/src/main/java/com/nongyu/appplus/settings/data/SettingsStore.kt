@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import com.nongyu.appplus.settings.logic.SettingsLinkage
 import com.nongyu.appplus.settings.model.AlarmRingtoneOption
 import com.nongyu.appplus.settings.model.BrowserUaMode
+import com.nongyu.appplus.settings.model.NightMode
 import com.nongyu.appplus.settings.model.SettingsSnapshot
 import com.nongyu.appplus.settings.model.TimetableAlertMode
 import com.nongyu.appplus.settings.model.VibrationFrequency
@@ -25,7 +26,7 @@ class SettingsStore(
             dayMode = prefs.getBoolean(KEY_DAY_MODE, false),
             showWeekends = prefs.getBoolean(KEY_SHOW_WEEKENDS, true),
             quietRefresh = prefs.getBoolean(KEY_QUIET_REFRESH, false),
-            profileNightMode = prefs.getBoolean(KEY_PROFILE_NIGHT_MODE, false),
+            nightMode = NightMode.fromIndex(prefs.getInt(KEY_NIGHT_MODE, NightMode.SYSTEM.index)),
             startupTab = prefs.getInt(KEY_STARTUP_TAB, 0),
             autoCompletePastAttendance = prefs.getBoolean(KEY_AUTO_ATTENDANCE, false),
             notifyBeforeEvent = prefs.getBoolean(KEY_NOTIFY_EVENT, false),
@@ -75,7 +76,7 @@ class SettingsStore(
             .putBoolean(KEY_DAY_MODE, clean.dayMode)
             .putBoolean(KEY_SHOW_WEEKENDS, clean.showWeekends)
             .putBoolean(KEY_QUIET_REFRESH, clean.quietRefresh)
-            .putBoolean(KEY_PROFILE_NIGHT_MODE, clean.profileNightMode)
+            .putInt(KEY_NIGHT_MODE, clean.nightMode.index)
             .putInt(KEY_STARTUP_TAB, clean.startupTab)
             .putBoolean(KEY_AUTO_ATTENDANCE, clean.autoCompletePastAttendance)
             .putBoolean(KEY_NOTIFY_EVENT, clean.notifyBeforeEvent)
@@ -128,7 +129,7 @@ class SettingsStore(
         const val KEY_DAY_MODE = "timetable.dayWeekView"
         const val KEY_SHOW_WEEKENDS = "timetable.showWeekends"
         const val KEY_QUIET_REFRESH = "timetable.quietRefresh"
-        const val KEY_PROFILE_NIGHT_MODE = "appearance.profileNightMode"
+        const val KEY_NIGHT_MODE = "appearance.nightMode"
         const val KEY_STARTUP_TAB = "app.startupTab"
         const val KEY_AUTO_ATTENDANCE = "timetable.autoAttendance"
         const val KEY_NOTIFY_EVENT = "timetable.notifyEvent"

@@ -116,7 +116,7 @@ object SettingsLinkage {
         if (ResetScope.APP_APPEARANCE in scopes) {
             next = next.copy(
                 startupTab = defaults.startupTab,
-                profileNightMode = defaults.profileNightMode,
+                nightMode = defaults.nightMode,
             )
         }
         if (ResetScope.ACTIVITY in scopes) {

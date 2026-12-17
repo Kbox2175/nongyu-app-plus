@@ -2,6 +2,7 @@ package com.nongyu.appplus.settings.logic
 
 import com.nongyu.appplus.settings.model.AlarmRingtoneOption
 import com.nongyu.appplus.settings.model.BrowserUaMode
+import com.nongyu.appplus.settings.model.NightMode
 import com.nongyu.appplus.settings.model.SettingsSnapshot
 import com.nongyu.appplus.settings.model.TimetableAlertMode
 import com.nongyu.appplus.settings.model.VibrationFrequency
@@ -17,7 +18,7 @@ class SettingsResetLogicTest {
         dayMode = true,
         showWeekends = false,
         quietRefresh = true,
-        profileNightMode = true,
+        nightMode = NightMode.ON,
         startupTab = 2,
         autoCompletePastAttendance = true,
         notifyBeforeEvent = true,

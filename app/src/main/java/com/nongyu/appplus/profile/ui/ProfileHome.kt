@@ -35,6 +35,7 @@ import com.nongyu.appplus.shell.model.AppPageId
 import com.nongyu.appplus.shell.model.PageNavigationRequest
 import com.nongyu.appplus.shell.state.PROFILE_TAB
 import com.nongyu.appplus.shell.state.SettingsPanelState
+import com.nongyu.appplus.settings.model.NightMode
 import kotlinx.coroutines.launch
 
 /**
@@ -63,7 +64,10 @@ fun ProfileHome(
     val scope = rememberCoroutineScope()
     val weatherSnapshot = rememberProfileWeatherSnapshot(selectedTab)
     val customProfileBackdrop = rememberResolvedProfileBackdrop()
-    val isNight = settingsState.profileNightMode
+    val isNight = com.nongyu.appplus.settings.logic.NightModeLogic.isDark(
+        settingsState.nightMode,
+        androidx.compose.foundation.isSystemInDarkTheme(),
+    )
     var showAboutSheet by rememberSaveable { mutableStateOf(false) }
     var showInboxSheet by rememberSaveable { mutableStateOf(false) }
     var showSettingsSheet by rememberSaveable { mutableStateOf(false) }
@@ -309,7 +313,10 @@ fun ProfileHome(
             )
             ProfileSunToggleHotspot(
                 isNight = isNight,
-                onToggle = { settingsState.profileNightMode = !settingsState.profileNightMode },
+                onToggle = {
+                    // 点太阳/月亮切换：若当前在「跟随系统」且系统是亮 → 切到 ON；否则在 ON/OFF 间反转
+                    settingsState.nightMode = if (isNight) NightMode.OFF else NightMode.ON
+                },
                 uiScale = uiScale,
                 modifier = Modifier.alpha(topOverlayAlpha),
             )

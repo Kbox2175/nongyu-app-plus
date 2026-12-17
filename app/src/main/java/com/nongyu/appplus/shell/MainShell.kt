@@ -99,6 +99,11 @@ fun MainShell() {
 
     // ---- 各状态持有者（先读本地设置以决定启动初始 Tab）----
     val settingsState = rememberSettingsPanelState()
+    // 夜间三态 + 系统深色 → 是否夜间（各子页沿用 isNight 布尔，语义与之前一致）
+    val effectiveNight = com.nongyu.appplus.settings.logic.NightModeLogic.isDark(
+        settingsState.nightMode,
+        androidx.compose.foundation.isSystemInDarkTheme(),
+    )
     var selectedTab by rememberSaveable { mutableIntStateOf(settingsState.snapshot.startupTab) }
     var mode by rememberSaveable { mutableStateOf(OrbMode.Idle) }
     var inputText by rememberSaveable { mutableStateOf("") }
@@ -379,7 +384,7 @@ fun MainShell() {
             explore = {
                 ExploreHome(
                     uiScale = uiScale,
-                    isNight = settingsState.profileNightMode,
+                    isNight = effectiveNight,
                     pendingNavigation = pendingExploreNavigation,
                     onConsumeNavigation = { navId ->
                         pendingExploreNavigation = null
@@ -425,7 +430,7 @@ fun MainShell() {
                 when (val sc = secondClassPage) {
                     is Page.SecondClassSub.Detail -> SecondClassActivityDetailSheet(
                         actId = sc.actId.orEmpty(),
-                        isNight = settingsState.profileNightMode,
+                        isNight = effectiveNight,
                         uiScale = uiScale,
                         onDismiss = {
                             // 详情页返回：走全局返回栈（回列表或回来源页）
@@ -434,7 +439,7 @@ fun MainShell() {
                     )
                     is Page.SecondClass -> SecondClassActivityListSheet(
                         visible = true,
-                        isNight = settingsState.profileNightMode,
+                        isNight = effectiveNight,
                         uiScale = uiScale,
                         onDismiss = {
                             // 列表页返回：走全局返回栈（回「我」或探索）

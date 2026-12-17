@@ -98,15 +98,16 @@ private fun withFontFamily(ff: FontFamily): Typography {
 /**
  * 应用主题。
  *
- * 本期固定浅色：移除 `darkTheme` 参数并关闭动态取色，
- * 避免系统暗色 / Android 12+ 动态色把白绿品牌色冲掉（ADR-0002）。
- * 暗色以后作为另一份 [NongyuColors] 加入即可。
+ * 夜间（星夜）通过 [nightMode] 选择色板：`true` → [NongyuColors.Dark]，`false` → 亮色。
+ * 调用方（[com.nongyu.appplus.MainActivity]）用 [com.nongyu.appplus.settings.logic.NightModeLogic.isDark]
+ * 把「跟随系统/开/关」三态设置解析成这个布尔值。
  *
  * [source] 是皮肤数据源（唯一主接缝）。色板缺省取自它的内置默认皮肤，
  * 所以不传 [colors] 时渲染结果与换接口之前完全一致；
  * 外部色值段就绪后由 T5 在启动路径上 `resolve()` 后经 [colors] 传入。
  *
  * @param colors 显式指定色板；`null`（缺省）= 用 [resolution] 或 [source] 的解析结果。
+ * @param nightMode 是否用夜间色板（由设置层解析后的结果）。
  * @param source 皮肤数据源；缺省为 [SkinSource.BuiltIn]。
  * @param resolution **启动路径上已解析好的**皮肤结果。传入后不再重复解析
  *   （ADR-0006：解析只发生一次）；不传则回落到内置默认。
@@ -117,6 +118,7 @@ private fun withFontFamily(ff: FontFamily): Typography {
 @Composable
 fun NongyuAppPlusTheme(
     colors: NongyuColors? = null,
+    nightMode: Boolean = false,
     source: SkinSource = SkinSource.BuiltIn,
     resolution: SkinResolution? = null,
     fontFamily: FontFamily? = null,
@@ -124,7 +126,8 @@ fun NongyuAppPlusTheme(
 ) {
     // 已解析结果优先；没传就造一个「全回落」的结果，语义等价于内置默认。
     val effective = resolution ?: SkinResolution(null, null, source.builtIn)
-    val resolved = colors ?: effective.palette()
+    // 夜间优先：选了暗色就用内置暗色色板（皮肤目前只有亮色，无暗色版本）。
+    val resolved = if (nightMode) NongyuColors.Dark else (colors ?: effective.palette())
     val colorScheme = remember(resolved) { resolved.toColorScheme() }
 
     // 字体：从已解析资源段派生，失败在 factory 内部静默回落（ADR-0006）。

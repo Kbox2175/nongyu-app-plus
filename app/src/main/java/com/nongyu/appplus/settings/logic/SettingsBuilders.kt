@@ -11,6 +11,7 @@ import com.nongyu.appplus.settings.model.SettingsSection
 import com.nongyu.appplus.settings.model.SettingsSectionKey
 import com.nongyu.appplus.settings.model.SettingsSnapshot
 import com.nongyu.appplus.settings.model.SettingsSwitchEntry
+import com.nongyu.appplus.settings.model.NightMode
 import com.nongyu.appplus.settings.model.TimetableAlertMode
 import com.nongyu.appplus.settings.model.BrowserUaMode
 import com.nongyu.appplus.timetable.logic.TimetableColorPreset
@@ -738,22 +739,28 @@ object PermissionsSettings {
  */
 object SkinSettings {
     object Keys {
-        val ProfileNightMode = SettingsEntryKey("skin.profileNightMode")
+        /** 夜间模式三态（跟随系统 / 开 / 关）。 */
+        val NightMode = SettingsEntryKey("skin.nightMode")
         val CurrentSkin = SettingsEntryKey("skin.currentSkin")
     }
 
     fun build(
-        profileNightMode: Boolean,
+        nightMode: NightMode,
         skinLabel: String,
     ): SettingsSection = SettingsSection(
         key = SettingsSectionKey.Skin,
         title = "皮肤设置",
         entries = listOf(
-            SettingsSwitchEntry(
-                key = Keys.ProfileNightMode,
-                title = "个人页夜间氛围",
-                subtitle = if (profileNightMode) "当前为星夜模式" else "当前为晴日模式",
-                isOn = profileNightMode,
+            SettingsChoiceEntry(
+                key = Keys.NightMode,
+                title = "夜间模式",
+                subtitle = when (nightMode) {
+                    NightMode.SYSTEM -> "跟随系统深色模式"
+                    NightMode.ON -> "始终使用夜间主题"
+                    NightMode.OFF -> "始终使用白天主题"
+                },
+                options = NightMode.entries.map { it.label },
+                selectedIndex = nightMode.index,
             ),
             SettingsInfoEntry(
                 key = Keys.CurrentSkin,
@@ -822,7 +829,7 @@ object SettingsBuilders {
             ),
             PermissionsSettings.build(),
             SkinSettings.build(
-                profileNightMode = snapshot.profileNightMode,
+                nightMode = snapshot.nightMode,
                 skinLabel = skinLabel,
             ),
             AboutShortcutSettings.build(),

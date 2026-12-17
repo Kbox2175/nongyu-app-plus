@@ -112,6 +112,23 @@ enum class TimetableAlertMode(val index: Int, val label: String) {
     }
 }
 
+/**
+ * 夜间模式（三态）：跟随系统 / 开 / 关。
+ *
+ * 默认 [SYSTEM]：跟系统深色模式走。用户显式选 开/关 后不再跟随系统。
+ * 升格自原来的 `profileNightMode` 布尔（当时只管个人页局部夜间氛围）。
+ */
+enum class NightMode(val index: Int, val label: String) {
+    SYSTEM(0, "跟随系统"),
+    ON(1, "开"),
+    OFF(2, "关");
+
+    companion object {
+        fun fromIndex(index: Int): NightMode =
+            entries.firstOrNull { it.index == index } ?: SYSTEM
+    }
+}
+
 /** 震动频率（单次 / 间歇 / 连续）。 */
 enum class VibrationFrequency(val index: Int, val label: String) {
     SINGLE(0, "单次"),
@@ -166,7 +183,8 @@ data class SettingsSnapshot(
     val dayMode: Boolean = false,
     val showWeekends: Boolean = true,
     val quietRefresh: Boolean = false,
-    val profileNightMode: Boolean = false,
+    /** 全局夜间模式（默认跟随系统）。 */
+    val nightMode: NightMode = NightMode.SYSTEM,
     val startupTab: Int = 0,
     val autoCompletePastAttendance: Boolean = false,
     val notifyBeforeEvent: Boolean = false,
