@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
+import com.nongyu.appplus.design.NongyuTheme
 import kotlin.math.PI
 import kotlin.math.sin
 
@@ -44,9 +45,9 @@ fun WaterLine(
     /** 水平仪倾斜角（度），0 = 水平。 */
     tiltDegrees: Float,
     modifier: Modifier = Modifier,
-    /** 水面渐变的顶部（浓）与底部（淡）。 */
-    topColor: Color = Color(0xFF0A7C59),
-    bottomColor: Color = Color(0xFF0A7C59),
+    /** 水面渐变的顶部（浓）与底部（淡）。默认取主题品牌色。 */
+    topColor: Color = NongyuTheme.colors.brand.colorBrand,
+    bottomColor: Color = NongyuTheme.colors.brand.colorBrand,
 ) {
     var phase by remember { mutableFloatStateOf(0f) }
     var omega by remember { mutableFloatStateOf(6f) }

@@ -14,6 +14,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.nongyu.appplus.design.NongyuTheme
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -39,6 +40,8 @@ import kotlin.math.sin
 fun NebulaBackdrop(
     modifier: Modifier = Modifier,
 ) {
+    // 主题色：在组合内取好，Canvas 的 DrawScope lambda 里不能调 @Composable
+    val theme = NongyuTheme.colors
     // 相位：0→1 无限循环，驱动所有光斑公转
     val transition = rememberInfiniteTransition(label = "nebula")
     val phase by transition.animateFloat(
@@ -67,6 +70,12 @@ fun NebulaBackdrop(
         val base = minOf(w, h)
 
         NEBULA_BLOBS.forEach { blob ->
+            // 主题来源的颜色在组合内解析（色板变了 / 将来加夜间色板，光斑自动跟着变）
+            val blobColor = when (blob.ink) {
+                NebulaInk.BrandGreen -> theme.brand.colorBrand
+                NebulaInk.NebulaYellow -> theme.aiOrb.colorNebulaYellow
+                null -> blob.color
+            }
             // 公转：每个光斑角速度不同，形成相对流动
             val angle = phase * 2f * Math.PI.toFloat() * blob.orbit + blob.phase
             val ox = cos(angle) * blob.orbitR * w
@@ -81,10 +90,10 @@ fun NebulaBackdrop(
             drawCircle(
                 brush = Brush.radialGradient(
                     colorStops = arrayOf(
-                        0.00f to blob.color.copy(alpha = blob.alpha),
-                        0.28f to blob.color.copy(alpha = blob.alpha * 0.72f),
-                        0.55f to blob.color.copy(alpha = blob.alpha * 0.34f),
-                        0.80f to blob.color.copy(alpha = blob.alpha * 0.10f),
+                        0.00f to blobColor.copy(alpha = blob.alpha),
+                        0.28f to blobColor.copy(alpha = blob.alpha * 0.72f),
+                        0.55f to blobColor.copy(alpha = blob.alpha * 0.34f),
+                        0.80f to blobColor.copy(alpha = blob.alpha * 0.10f),
                         1.00f to Color.Transparent,
                     ),
                     center = Offset(cx, cy),
@@ -108,11 +117,22 @@ fun NebulaBackdrop(
  * @param orbitR 公转半径（相对屏宽/屏高）
  * @param phase 初始相位（让光斑分布错开）
  */
+/**
+ * 星云光斑的**颜色来源**。
+ *
+ * 只有「值与主题色板重合」的那几种颜色走这里，由 [NebulaBackdrop] 在组合内从
+ * [com.nongyu.appplus.design.NongyuTheme.colors] 解析 —— 色板改了、或将来加了夜间
+ * 色板，光斑自动跟着变。其余装饰色（星云自己的绿/蓝等过渡色）仍是字面量。
+ */
+private enum class NebulaInk { BrandGreen, NebulaYellow }
+
 private data class NebulaBlob(
     val cx: Float,
     val cy: Float,
     val r: Float,
-    val color: Color,
+    /** 主题色来源；非 null 时忽略 [color]，由主题解析。 */
+    val ink: NebulaInk? = null,
+    val color: Color = Color.Transparent,
     val alpha: Float,
     val orbit: Float,
     val orbitR: Float,
@@ -127,13 +147,13 @@ private data class NebulaBlob(
  */
 private val NEBULA_BLOBS: List<NebulaBlob> = listOf(
     // ---- 绿：主调，占多数且面积最大 ----
-    NebulaBlob(cx = 0.20f, cy = 0.16f, r = 0.78f, color = Color(0xFF0A7C59), alpha = 0.18f, orbit = 1.0f, orbitR = 0.030f, phase = 0.0f),
+    NebulaBlob(cx = 0.20f, cy = 0.16f, r = 0.78f, ink = NebulaInk.BrandGreen, alpha = 0.18f, orbit = 1.0f, orbitR = 0.030f, phase = 0.0f),
     NebulaBlob(cx = 0.82f, cy = 0.30f, r = 0.70f, color = Color(0xFF12A06F), alpha = 0.28f, orbit = -0.7f, orbitR = 0.026f, phase = 1.9f),
-    NebulaBlob(cx = 0.28f, cy = 0.78f, r = 0.66f, color = Color(0xFF0A7C59), alpha = 0.27f, orbit = 0.5f, orbitR = 0.022f, phase = 3.4f),
+    NebulaBlob(cx = 0.28f, cy = 0.78f, r = 0.66f, ink = NebulaInk.BrandGreen, alpha = 0.27f, orbit = 0.5f, orbitR = 0.022f, phase = 3.4f),
     NebulaBlob(cx = 0.72f, cy = 0.90f, r = 0.62f, color = Color(0xFF1FB183), alpha = 0.24f, orbit = -1.2f, orbitR = 0.020f, phase = 5.1f),
 
     // ---- 黄：点缀，面积小、数量少 ----
-    NebulaBlob(cx = 0.88f, cy = 0.62f, r = 0.44f, color = Color(0xFFE9C46A), alpha = 0.28f, orbit = 0.9f, orbitR = 0.034f, phase = 2.2f),
+    NebulaBlob(cx = 0.88f, cy = 0.62f, r = 0.44f, ink = NebulaInk.NebulaYellow, alpha = 0.28f, orbit = 0.9f, orbitR = 0.034f, phase = 2.2f),
     NebulaBlob(cx = 0.12f, cy = 0.54f, r = 0.36f, color = Color(0xFFF2D488), alpha = 0.30f, orbit = -0.6f, orbitR = 0.028f, phase = 4.3f),
 
     // ---- 白：提亮核心，压在中心附近 ----

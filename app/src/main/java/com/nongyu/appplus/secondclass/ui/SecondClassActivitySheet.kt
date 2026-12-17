@@ -954,7 +954,7 @@ private fun SecondClassDetailHero(
     val heroSubColor = if (isNight) Color(0xFFB5C7BE) else colors.surface.colorTextSecondary
     val tagBg = if (isNight) Color(0x28FFFFFF) else Color.White.copy(alpha = 0.82f)
     val tagBorder = if (isNight) Color(0x38FFFFFF) else brandColor.copy(alpha = 0.22f)
-    val tagTextColor = if (isNight) Color(0xFFD4E9DF) else brandColor
+    val tagTextColor = if (isNight) colors.brand.colorBrandMuted else brandColor
 
     Row(
         modifier = Modifier
