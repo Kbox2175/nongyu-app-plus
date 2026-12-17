@@ -993,6 +993,6 @@ private suspend fun uploadLocalFile(context: android.content.Context, path: Stri
         val body = bytes.toRequestBody("image/jpeg".toMediaTypeOrNull())
         val part = MultipartBody.Part.createFormData("file", file.name, body)
         val resp = NetHolder.posts(context).uploadAttachment(part)
-        if (resp.isSuccessful) resp.body()?.id else null
+        if (resp.isSuccessful) resp.body()?.key else null
     }.getOrNull()
 }

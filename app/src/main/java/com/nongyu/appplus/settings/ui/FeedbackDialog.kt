@@ -47,14 +47,17 @@ import com.nongyu.appplus.design.NongyuTheme
 import com.nongyu.appplus.design.showTextToast
 import com.nongyu.appplus.net.NetHolder
 import com.nongyu.appplus.net.model.CreatePostRequest
+import com.nongyu.appplus.settings.logic.FeedbackPayloadBuilder
 import com.nongyu.appplus.shell.state.CurrentPageHolder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.JsonPrimitive
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.toRequestBody
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 private const val MAX_SCREENSHOTS = 4
 private const val MAX_LOG_BYTES = 32 * 1024
@@ -73,8 +76,10 @@ private data class SelectedScreenshot(
 )
 
 /**
- * 独立问题反馈弹窗，支持 6 种问题类型、截图与运行日志上传（POST /posts/attachments），
- * 并以 type=feedback 特殊贴提交到 POST /posts。
+ * 独立问题反馈弹窗，支持 6 种问题类型、截图与运行日志，并提交到 `POST /posts`（`board = feedback`）。
+ *
+ * 截图走 `POST /posts/attachments` 上传拿 `key`（只接受图片）；
+ * 运行日志以正文文本附在帖子内容里（附件端点只收图片，文本日志会被 415 拒绝）。
  */
 @Composable
 fun FeedbackDialog(
@@ -408,29 +413,18 @@ fun FeedbackDialog(
                             showTextToast(context, "请填写问题描述或添加截图/日志", uiScale = uiScale)
                             return@clickable
                         }
-                        val finalBody = if (trimmed.isNotEmpty()) {
-                            trimmed
-                        } else {
-                            "用户提交了${selectedCategory.second}「${selectedIssue.second}」反馈（见附件）"
-                        }
-                        val finalTitle = if (trimmed.isNotEmpty()) {
-                            "[${selectedCategory.second}·${selectedIssue.second}] ${trimmed.take(28)}"
-                        } else {
-                            "[${selectedCategory.second}·${selectedIssue.second}] 问题反馈"
-                        }
                         submitting = true
                         scope.launch {
                             val result = withContext(Dispatchers.IO) {
                                 submitFeedbackWithAttachments(
                                     context = context,
+                                    draft = trimmed,
                                     categoryKey = selectedCategory.first,
                                     categoryLabel = selectedCategory.second,
                                     issueKey = selectedIssue.first,
                                     issueLabel = selectedIssue.second,
                                     freqKey = selectedFreq.first,
                                     freqLabel = selectedFreq.second,
-                                    title = finalTitle,
-                                    body = finalBody,
                                     steps = steps.trim(),
                                     contact = contact.trim(),
                                     screenshots = screenshots,
@@ -467,90 +461,58 @@ private data class FeedbackSubmitResult(
 
 private suspend fun submitFeedbackWithAttachments(
     context: Context,
+    draft: String,
     categoryKey: String,
     categoryLabel: String,
     issueKey: String,
     issueLabel: String,
     freqKey: String,
     freqLabel: String,
-    title: String,
-    body: String,
     steps: String,
     contact: String,
     screenshots: List<SelectedScreenshot>,
     includeLogs: Boolean,
 ): FeedbackSubmitResult {
     val api = NetHolder.posts(context)
-    val uploadedIds = mutableListOf<String>()
+    val uploadedKeys = mutableListOf<String>()
 
+    // 截图是图片，走 POST /posts/attachments 上传拿 key。
     for (shot in screenshots) {
         val part = buildUriMultipart(context, shot.uri, shot.displayName)
             ?: return FeedbackSubmitResult(false, "读取截图失败：${shot.displayName}")
         val uploadResp = runCatching { api.uploadAttachment(part) }.getOrNull()
-        val idOrUrl = uploadResp?.takeIf { it.isSuccessful }?.body()?.let { it.id ?: it.url }
-        if (idOrUrl.isNullOrBlank()) {
+        val key = uploadResp?.takeIf { it.isSuccessful }?.body()?.key
+        if (key.isNullOrBlank()) {
             val code = uploadResp?.code()
             return FeedbackSubmitResult(
                 false,
                 if (code != null) "截图上传失败（HTTP $code）" else "截图上传网络异常",
             )
         }
-        uploadedIds.add(idOrUrl)
+        uploadedKeys.add(key)
     }
 
-    var logUploaded = false
-    if (includeLogs) {
-        val logText = captureRecentLogcat()
-        if (logText.isNotEmpty()) {
-            val logBytes = logText.toByteArray(Charsets.UTF_8)
-            val logPart = MultipartBody.Part.createFormData(
-                "file",
-                "nongyu-logcat-${System.currentTimeMillis()}.txt",
-                logBytes.toRequestBody("text/plain; charset=utf-8".toMediaTypeOrNull()),
-            )
-            val logResp = runCatching { api.uploadAttachment(logPart) }.getOrNull()
-            val logId = logResp?.takeIf { it.isSuccessful }?.body()?.let { it.id ?: it.url }
-            if (logId.isNullOrBlank()) {
-                val code = logResp?.code()
-                return FeedbackSubmitResult(
-                    false,
-                    if (code != null) "日志上传失败（HTTP $code）" else "日志上传网络异常",
-                )
-            }
-            uploadedIds.add(logId)
-            logUploaded = true
-        }
-    }
-
-    val detailMap = buildMap {
-        put("type", JsonPrimitive("feedback"))
-        put("category", JsonPrimitive(categoryKey))
-        put("categoryLabel", JsonPrimitive(categoryLabel))
-        put("issueType", JsonPrimitive(issueKey))
-        put("issueTypeLabel", JsonPrimitive(issueLabel))
-        put("frequency", JsonPrimitive(freqKey))
-        put("frequencyLabel", JsonPrimitive(freqLabel))
-        if (steps.isNotEmpty()) {
-            put("steps", JsonPrimitive(steps))
-        }
-        if (contact.isNotEmpty()) {
-            put("contact", JsonPrimitive(contact))
-        }
-        put("hasLogs", JsonPrimitive(logUploaded))
-        put("screenshotCount", JsonPrimitive(screenshots.size))
-        put("appVersion", JsonPrimitive("${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"))
-        put("osVersion", JsonPrimitive("Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})"))
-        put("device", JsonPrimitive("${Build.MANUFACTURER} ${Build.MODEL}"))
-        put("sourcePage", JsonPrimitive(CurrentPageHolder.current))
-        put("clientTimeMs", JsonPrimitive(System.currentTimeMillis()))
-    }
-
+    // 附件端点按内容嗅探只收图片，文本日志不能作为附件上传（会 415）；
+    // feedback 板块也没有 detail 字段规则（带 detail 会 400）。两者都拼进正文。
+    val submittedAt = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.CHINA).format(Date())
+    val meta = FeedbackPayloadBuilder.Meta(
+        categoryLabel = "$categoryLabel（$categoryKey）",
+        issueLabel = "$issueLabel（$issueKey）",
+        frequencyLabel = "$freqLabel（$freqKey）",
+        steps = steps,
+        contact = contact,
+        appVersion = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+        osVersion = "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
+        device = "${Build.MANUFACTURER} ${Build.MODEL}",
+        sourcePage = CurrentPageHolder.current,
+        submittedAt = submittedAt,
+    )
+    val logText = if (includeLogs) captureRecentLogcat() else null
     val req = CreatePostRequest(
         board = "feedback",
-        title = title,
-        body = body,
-        attachments = uploadedIds,
-        detail = detailMap,
+        title = FeedbackPayloadBuilder.buildTitle(categoryLabel, issueLabel, draft),
+        body = FeedbackPayloadBuilder.buildBody(draft, meta, logText),
+        attachments = uploadedKeys.takeIf { it.isNotEmpty() },
     )
     val postResp = runCatching { api.create(req) }.getOrNull()
     return if (postResp != null && postResp.isSuccessful) {

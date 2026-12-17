@@ -191,14 +191,14 @@ data class PostReplyEnvelopeDto(
 )
 
 /**
- * `POST /posts/attachments` 的上传响应。
+ * `POST /posts/attachments` 的上传响应：`{"key":"posts/yyyy/MM/uuid.ext"}`。
  *
- * 上传成功后把返回的标识填进 [CreatePostRequest] 的 `attachments`。
+ * 后端 `UploadResult` 只返回对象 key（不是 id / url）；上传成功后把 [key] 填进
+ * [CreatePostRequest] 的 `attachments` 再发帖。
  */
 @Serializable
 data class UploadAttachmentDto(
-    val id: String? = null,
-    val url: String? = null,
+    val key: String? = null,
 )
 
 /**
