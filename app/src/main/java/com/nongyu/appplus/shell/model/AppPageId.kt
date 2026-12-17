@@ -32,6 +32,7 @@ object AppPageId {
     // Tab 1：课程表
     const val TIMETABLE = "timetable"
     const val TIMETABLE_SETTING = "timetable:setting"
+    const val TIMETABLE_COLOR_SCHEME = "timetable:color_scheme"
     const val TIMETABLE_ADD_SCHEDULE = "timetable:add_schedule"
     const val TIMETABLE_SCHEDULE_DETAIL = "timetable:schedule_detail"
     const val TIMETABLE_COURSE_DETAIL = "timetable:course_detail"
@@ -115,6 +116,7 @@ object AppPageId {
         ALL,
         TIMETABLE,
         TIMETABLE_SETTING,
+        TIMETABLE_COLOR_SCHEME,
         TIMETABLE_ADD_SCHEDULE,
         TIMETABLE_SCHEDULE_DETAIL,
         TIMETABLE_COURSE_DETAIL,

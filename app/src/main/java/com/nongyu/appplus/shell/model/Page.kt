@@ -96,6 +96,7 @@ sealed interface Page {
         override val path: String get() = "${Timetable.path}:$childPath"
 
         data object Setting : TimetableSub { override val childPath = "setting" }
+        data object ColorScheme : TimetableSub { override val childPath = "color_scheme" }
         data object AddSchedule : TimetableSub { override val childPath = "add_schedule" }
         data object ScheduleDetail : TimetableSub { override val childPath = "schedule_detail" }
         data object Ruler : TimetableSub { override val childPath = "ruler" }

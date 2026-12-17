@@ -188,6 +188,17 @@ fun MainShell() {
                 pendingExploreNavigation = null
                 PageNavigator.consumePending(nav.id)
             }
+            ParsedPageTarget.TimetableColorScheme -> {
+                selectedTab = TIMETABLE_TAB
+                settingsState.sectionKey = SettingsSectionKey.Timetable
+                settingsState.gearCenterPx = null
+                settingsState.pendingColorSchemeDialog = true
+                settingsState.open = true
+                secondClassPage = null
+                pendingProfileNavigation = null
+                pendingExploreNavigation = null
+                PageNavigator.consumePending(nav.id)
+            }
             is ParsedPageTarget.ExplorePage -> {
                 selectedTab = AppPageId.TAB_EXPLORE
                 settingsState.open = false

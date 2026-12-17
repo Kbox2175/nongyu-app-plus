@@ -47,9 +47,9 @@ class CoursePaletteTest {
         assertEquals(24, CoursePalette.SLOT_COUNT)
         val hues = (0 until CoursePalette.SLOT_COUNT).map { CoursePalette.hueForSlot(it) }
         assertEquals(24, hues.toSet().size)
-        // 相邻槽间隔 15°
+        // 全色环模式下相邻槽间隔 15°（按模 360° 计算）
         hues.zipWithNext().forEach { (a, b) ->
-            assertEquals(15f, b - a, 0.001f)
+            assertEquals(15f, (b - a + 360f) % 360f, 0.001f)
         }
         assertTrue(hues.all { it >= 0f && it < 360f })
     }

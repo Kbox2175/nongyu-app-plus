@@ -20,8 +20,9 @@ class SchedulePaletteTest {
     }
 
     @Test
-    fun `第一个是品牌绿`() {
-        assertEquals(0xFF0A7C59L, SchedulePalette.argbAt(0))
+    fun `与课程色板共用同一套色系`() {
+        assertEquals(CoursePalette.swatchArgb(0), SchedulePalette.argbAt(0))
+        assertEquals(CoursePalette.backgroundArgb(0, false), SchedulePalette.backgroundArgb(0))
     }
 
     @Test

@@ -28,7 +28,7 @@ object PageCodec {
         )
         addAll(
             listOf(
-                Page.TimetableSub.Setting, Page.TimetableSub.AddSchedule,
+                Page.TimetableSub.Setting, Page.TimetableSub.ColorScheme, Page.TimetableSub.AddSchedule,
                 Page.TimetableSub.ScheduleDetail, Page.TimetableSub.Ruler,
                 Page.TimetableSub.CourseDetail.Root, Page.TimetableSub.CourseDetail.Location,
                 Page.TimetableSub.CourseDetail.Week, Page.TimetableSub.CourseDetail.Nav,

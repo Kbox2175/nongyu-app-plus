@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -99,6 +100,7 @@ sealed interface SettingsSubpage {
     data object TimetableImportExams : SettingsSubpage
     data object TimetableCourses : SettingsSubpage
     data object TimetableBackground : SettingsSubpage
+    data object TimetableColorScheme : SettingsSubpage
     data object TimetableReminder : SettingsSubpage
     data object TimetableTutorial : SettingsSubpage
     data object AddDesktopWidget : SettingsSubpage
@@ -144,6 +146,7 @@ fun SettingsSubpageBody(
             SettingsSubpage.TimetableImportExams -> "考试安排加入课程表"
             SettingsSubpage.TimetableCourses -> "本学期全部课程"
             SettingsSubpage.TimetableBackground -> "课程表背景图片"
+            SettingsSubpage.TimetableColorScheme -> "卡片色系"
             SettingsSubpage.TimetableReminder -> "课程提醒设置"
             SettingsSubpage.TimetableTutorial -> "课程表完整教程"
             SettingsSubpage.AddDesktopWidget -> "添加桌面小组件"
@@ -542,6 +545,14 @@ fun SettingsSubpageBody(
                                 }
                             }
                         }
+                    }
+
+                    SettingsSubpage.TimetableColorScheme -> {
+                        TimetableColorSchemeSubpage(
+                            settingsState = settingsState,
+                            titleColor = titleColor,
+                            subColor = subColor,
+                        )
                     }
 
                     SettingsSubpage.TimetableBackground -> {
@@ -1257,6 +1268,7 @@ fun SettingsSubpageOverlay(
     subpage: SettingsSubpage?,
     uiScale: Float,
     onDismiss: () -> Unit,
+    settingsState: SettingsPanelState? = null,
 ) {
     when (subpage) {
         is SettingsSubpage.Feedback -> FeedbackDialog(
@@ -1269,6 +1281,55 @@ fun SettingsSubpageOverlay(
             properties = DialogProperties(usePlatformDefaultWidth = false),
         ) {
             OriginalTimetableWebDialog(uiScale = uiScale, onDismiss = onDismiss)
+        }
+        SettingsSubpage.TimetableColorScheme -> if (settingsState != null) {
+            Dialog(onDismissRequest = onDismiss) {
+                val colors = NongyuTheme.colors
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(colors.surface.colorBackground)
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "卡片色系",
+                            color = colors.surface.colorText,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                        )
+                        Text(
+                            text = "完成",
+                            color = colors.brand.colorBrand,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable(onClick = onDismiss)
+                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                        )
+                    }
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 460.dp)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        TimetableColorSchemeSubpage(
+                            settingsState = settingsState,
+                            titleColor = colors.surface.colorText,
+                            subColor = colors.surface.colorTextSecondary,
+                        )
+                    }
+                }
+            }
         }
         else -> Unit
     }
