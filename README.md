@@ -2,11 +2,12 @@
 
 农屿 App 翻新版的 Android 原生客户端，Kotlin + Jetpack Compose。
 
-> **状态**：已进入功能开发阶段（**15 个能力域、344 个 Kotlin 文件、约 55k 行**，
-> 另有 142 个测试文件）。
+> **状态**：已进入功能开发阶段（**17 个能力域、415 个 Kotlin 文件、约 76k 行**，
+> 另有 161 个测试文件）。
 > 已完成登录（含 WebVPN 校外接入）、课表、皮肤、网络层、全局设置、
-> 「我」页（学籍 / 绩点 / 综测 / 二课）、校内网站、探索（校园地图）等；
-> 当前版本 `0.0.71test`（versionCode 79）。
+> 「我」页（学籍 / 绩点 / 综测 / 二课）、校内网站、探索（校园地图 / 实时聊天）、
+> 新手引导、夜间主题、应用内增量更新等；
+> 当前版本 `0.0.85test`（versionCode 93）。
 
 ## 技术栈
 
@@ -39,18 +40,21 @@ and applications that depend on it to compile against version 37 or later of the
 ## 构建与测试
 
 ```bash
-./gradlew :app:assembleRelease          # 发布包（R8 + 资源收缩 + 不 debuggable）
-./gradlew :app:assembleDebug            # 调试包
-./gradlew :app:testDebugUnitTest        # 单元测试（纯 JVM）
+./gradlew :app:assembleUserRelease      # 普通用户发布包（R8 + 资源收缩 + 不 debuggable）
+./gradlew :app:assembleUserDebug         # 调试包
+./gradlew :app:testUserDebugUnitTest     # 单元测试（纯 JVM）
 ```
 
 Windows 下用 `gradlew.bat`。
 
-当前用例规模：**1233** 个，全部通过。
+> 工程有 `user` / `admin` 两个 product flavor，命令必须带 flavor 名；
+> 裸 `:app:assembleRelease` 会因变体不唯一而失败。管理端（`admin`）源码不进公开仓库，见 `AGENTS.md`。
+
+测试用例规模见 `app/src/test/`（当前 161 个测试文件），全部通过。
 
 产物位置：
-- release：`app/build/outputs/apk/release/app-release.apk`
-- debug：`app/build/outputs/apk/debug/app-debug.apk`
+- release：`app/build/outputs/apk/user/release/app-user-release.apk`
+- debug：`app/build/outputs/apk/user/debug/app-user-debug.apk`
 
 ### 后端地址
 
@@ -80,7 +84,8 @@ app/src/main/java/com/nongyu/appplus/
 ├── MainActivity.kt    单 Activity 入口
 ├── NongyuApp.kt       Compose 根（挂弹窗宿主、主题、页面栈）
 ├── design/        主题 token（CompositionLocal 承载）、UI 尺度、纯文字 Toast（扁平，无子包）
-├── explore/       探索页：校园地图与入口
+├── explore/       探索页：校园地图、入口、内容流与实时聊天
+├── guide/         新手引导覆盖层：配置下发 / 已看版本 / 锚点 / UI
 ├── icon/          图标几何与内置矢量图回落
 ├── login/         统一身份认证：data / model / session / ui
 ├── map/           地图能力：栅格瓦片与坐标换算
@@ -92,6 +97,7 @@ app/src/main/java/com/nongyu/appplus/
 ├── shell/         应用外壳与底部栏：bar / content / dialogs / geometry / intent / logic / model / orb / overlay / state
 ├── skin/          皮肤包：加载、校验、色值与资源通道
 ├── timetable/     课表：data / logic / model / ui
+├── update/        应用内版本更新：整包 + hdiff 增量补丁
 ├── webpage/       内嵌网页：model / logic（无自己的 ui，复用 shell）
 └── webvpn/        校外接入：data / logic / model / ui
 ```
@@ -183,12 +189,26 @@ app/src/main/java/com/nongyu/appplus/
 详见 `docs/specs/校内网站浏览器-20261204.md`。
 
 ### 探索
-校园地图与入口聚合（ADR-0017）。
+校园地图与入口聚合（ADR-0017）；内容流（`/feed`）与实时聊天（会话列表 / 单聊 / 群聊）。
+下拉刷新先刷新二课并回灌内容流，再重新请求 `GET /feed`。
+
+### 主题
+`NongyuColors` 是配色唯一真源，经 `LocalNongyuColors` 下发。含 `Green`（亮色）与 `Dark`（夜间）两套。
+夜间模式三态：**跟随系统**（默认）/ 开 / 关，由 `NightModeHolder` 从设置层广播到根主题，切换即整 App 换色。
+皮肤资源走独立通道，与主题色板并存。
+
+### 新手引导
+按 `guideKey` 从后端下发多步配置（遮挡 / 高亮锚点 / 说明文字框 / 确认按钮），
+`GuideConfigDto` 是契约真源；已看版本按用户持久化，本地版本落后才展示。
+
+### 应用内更新
+`update/` 域支持整包与 hdiff 增量补丁：从后端取版本清单，匹配当前版本后的补丁链，
+逐补丁下载应用；发布流程由 CI 为最近 10 个旧版本生成补丁。
 
 ### 网络层
-`net/api/` 目前定义 **16** 个子域：`Identity` / `School` / `Cache` / `WebVpn` / `Presence` /
+`net/api/` 目前定义 **18** 个子域：`Identity` / `School` / `Cache` / `WebVpn` / `Presence` /
 `Announcement` / `Message` / `Post` / `About` / `Classroom` / `Publish` / `Release` /
-`SchoolSite` / `SecondClass` / `SecondClassSession` / `Weather`。
+`SchoolSite` / `SecondClass` / `SecondClassSession` / `Weather` / `Feed` / `Social`。
 请求准入、签名、错误码分类见 `docs/specs/网络层.md`。
 
 响应形状**按端点各自解**，不写通用解包器（本后端成功响应没有统一 Result 信封）。
@@ -199,7 +219,7 @@ app/src/main/java/com/nongyu/appplus/
 
 `app/build.gradle.kts` 的 `versionCode` / `versionName` 每次打包必须递增，且与 Release tag 一一对应。
 
-> 工程有两个 product flavor 的版本号：正式线 `versionCode 79 / 0.0.71test`，
+> 工程有两个 product flavor 的版本号：正式线（`user`）当前 `versionCode 93 / 0.0.85test`，
 > admin 线 `versionCode 999 / 9.9.9admin`（`com.nongyu.appplus.admin`，管理端调试用）。
 > 递增时要认准改哪一个，别把 admin 的 999 当成正式版本。
 
@@ -227,7 +247,7 @@ app/src/main/java/com/nongyu/appplus/
   逐条含依据与取舍
 - `docs/specs/` —— 规格与实施记录：`网络层.md`（唯一真源，含 N1-N9 实施记录）、
   `界面层.md`、`WebVPN接入-20261118.md`、`WebVPN登录弹窗.md`、`校内网站浏览器-20261204.md`、
-  `后端新功能对接-20261123.md`、`活动层-H5-节日页.md` 等
+  `应用内自动更新-20261214.md`、`后端新功能对接-20261123.md`、`活动层-H5-节日页.md` 等
 - `AGENTS.md` —— 工程约定（包结构硬约束、构建发布流程、Kotlin 注释规则、契约纪律）
 
 ### 后端契约文档在另一个仓库
@@ -256,7 +276,6 @@ app/src/main/java/com/nongyu/appplus/
 
 - **生产域名未落地**：release 现指向公网测试后端 `103.236.88.53:57979`，生产地址与 HTTPS 见 issue #70
 - **皮肤字体**只构造未消费（issue #54）
-- **设置项的开关值只存内存**，重启丢失；持久化方案待定
 - 图标线宽 `iconStrokes` 的调节在图标资源化后对导航图标失效（已知取舍）
 - 课表详情卡暂只展示 6 个字段（学分/学时等未进 DTO，按「谁消费谁声明」推迟）
 - **成绩范围：数据层已通，界面只接了两种**
