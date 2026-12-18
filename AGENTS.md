@@ -71,6 +71,10 @@ Windows 下用 `gradlew.bat`。详细版本约束与踩坑见 `README.md`（尤�
    - 2026-12-18 起：也可以只推送 `v<versionName>` 标签，由 `.github/workflows/release.yml`
      自动跑单测 + `assembleUserRelease`、创建/更新 GitHub Release、推送 `release-assets`
      分支到 Gitee 并触发后端 Gitee Go 登记整包/生成增量补丁；仍须先完成第 1 步递增版本号。
+   - **发布签名必须固定**：`release.yml` 从 GitHub Secrets 取 `RELEASE_KEYSTORE_B64` 等四个
+     Secret 解出 keystore 签名；本机无这些环境变量时 `build.gradle.kts` 退回 debug 签名，
+     只用于本地开发。同一 applicationId 的更新必须与已安装包证书指纹一致，否则安装器报
+     「签名不一致」。当前沿用的证书是 `SHA256=5A7EA1FF88548BECBA5AAF42EDC73D5A4E44E8613D4377EE3599DD8B385AD96B`。
 
 版本号、Release tag、APK 三者必须一一对应。
 

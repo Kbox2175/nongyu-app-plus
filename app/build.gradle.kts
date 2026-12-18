@@ -94,6 +94,21 @@ android {
         }
     }
 
+    // 发布签名：CI 通过环境变量注入固定 keystore（GitHub Secrets 的 base64 在 runner 上解码）。
+    // 本机没有这些环境变量时退回 Android debug keystore（仅本地开发；不能用于对外发布，
+    // 因为每台机器的 debug keystore 指纹不同，会导致「安装包签名不一致」无法覆盖升级）。
+    val releaseKeystoreFile = System.getenv("RELEASE_KEYSTORE_FILE")?.takeIf { it.isNotBlank() }
+    if (releaseKeystoreFile != null) {
+        signingConfigs {
+            create("release") {
+                storeFile = file(releaseKeystoreFile)
+                storePassword = System.getenv("RELEASE_KEYSTORE_PASSWORD").orEmpty()
+                keyAlias = System.getenv("RELEASE_KEY_ALIAS").orEmpty()
+                keyPassword = System.getenv("RELEASE_KEY_PASSWORD").orEmpty()
+            }
+        }
+    }
+
     buildTypes {
         debug {
             // 调试包保持不收缩，保证断点/栈可读
@@ -110,9 +125,13 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
-            // 尚未上架应用商店，沿用 debug 签名，让 release 包可以直接装到测试设备上验证；
-            // 将来上架时改为读取 keystore.properties（勿把密钥写入仓库）。
-            signingConfig = signingConfigs.getByName("debug")
+            // 有固定发布 keystore 时优先用它；否则本机开发回退 debug 签名。
+            // 同一 applicationId 的更新必须使用同一指纹签名，否则安装器报签名不一致。
+            signingConfig = if (releaseKeystoreFile != null) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
         }
     }
 

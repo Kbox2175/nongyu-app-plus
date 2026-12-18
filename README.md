@@ -212,7 +212,13 @@ app/src/main/java/com/nongyu/appplus/
    - 推送 `release-assets` 分支到 Gitee，并触发后端仓库的 Gitee Go 服务端发布
      （登记整包 + 用 hdiffz 为最近 10 个旧版本生成增量补丁）；
    - 也可在 Actions 页面手动 `workflow_dispatch` 指定已有 tag 重跑发布。
-   - 仓库 Secrets 需要 `GITEE_USER`、`GITEE_PASS`、`GOOGLE_SERVICES_JSON_B64`。
+   - 仓库 Secrets 需要 `GITEE_USER`、`GITEE_PASS`、`GOOGLE_SERVICES_JSON_B64`、
+     `RELEASE_KEYSTORE_B64`、`RELEASE_KEYSTORE_PASSWORD`、`RELEASE_KEY_ALIAS`、`RELEASE_KEY_PASSWORD`；
+   - **固定发布签名**：CI 从上述 Secret 解出 keystore 并用它签名 release 包。
+     不要依赖 `debug` 签名发布——GitHub runner 的 debug keystore 是每次/每台机器随机生成的，
+     会让新包与旧包签名指纹不同，安装器报「签名不一致」无法覆盖安装。
+     当前沿用的 keystore 指纹 `SHA256=5A:7E:A1:FF:88:54:8B:EC:BA:5A:AF:42:ED:C7:3D:5A:4E:44:E8:61:3D:43:77:EE:35:99:DD:8B:38:5A:D9:6B`
+     （与 0.0.83 及更早版本一致）。将来更换签名密钥会让老用户无法覆盖安装，必须保留同一证书。
 3. **release 包装机验证不崩** —— R8 的风险不是构建失败，而是「构建成功但运行时某个入口崩」
 
 ## 文档
