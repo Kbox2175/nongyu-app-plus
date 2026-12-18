@@ -204,21 +204,6 @@ data class PatchNongyuProfileRequest(
 )
 
 /**
- * 所有非 2xx 的错误信封。
- *
- * 两种形状并存（`#46`）：
- * - `{"code":"...","message":"..."}`（school 域、部分 handler）
- * - `{"code":"..."}`（identity 域、中间件，**连 message 都没有**）
- *
- * 所以两个字段都必须可空。
- */
-@Serializable
-data class ApiErrorDto(
-    val code: String? = null,
-    val message: String? = null,
-)
-
-/**
  * 一台登录设备（后端 `internal/identity/flow/account.go` 的 `DeviceView`）。
  *
  * ## 只有 5 个字段，且时间都是 **Unix 秒（JSON 数字）**

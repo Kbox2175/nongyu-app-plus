@@ -6,7 +6,6 @@ import kotlinx.serialization.SerializationException
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import retrofit2.Response
@@ -17,26 +16,29 @@ import java.net.SocketTimeoutException
 /**
  * [ApiCall] 的纯 JVM 单测（规格 §5.1、§5.4）。
  *
- * 核心是验证 **catch 顺序**与**重试执行**：
+ * 2026-12-18 收口后 `ApiCall.execute` 只做**单次尝试的 catch 顺序与结果分类**；
+ * 429 退避、重试已在 `BackendResponseInterceptor` 层，对应测试见
+ * `BackendResponseInterceptorTest`。这里仍验证：
  * - `CancellationException` 必须重抛，不能变成返回值；
- * - `SerializationException` → `Parse`；
- * - `IOException("Canceled")` → `Cancelled`（不是 Network，否则会触发重试）；
- * - `POST` 即使 500 也只发一次。
+ * - `SerializationException` → `Parse`；`IOException("Canceled")` → `Cancelled`；
+ * - `execute` 本身不重试（调用次数 = 1），重试是拦截器的职责。
  */
 class ApiCallTest {
 
     private val json = "application/json".toMediaType()
 
-    private fun ok(body: String): Response<String> =
-        Response.success(body)
+    private fun ok(body: String): Response<String> = Response.success(body)
 
-    private fun err(status: Int, code: String?, message: String?): Response<String> =
-        Response.error("".toResponseBody(json), okhttp3.Response.Builder()
-            .code(status)
-            .message("err")
-            .protocol(okhttp3.Protocol.HTTP_1_1)
-            .request(okhttp3.Request.Builder().url("http://h/x").build())
-            .build())
+    private fun err(status: Int): Response<String> =
+        Response.error(
+            "".toResponseBody(json),
+            okhttp3.Response.Builder()
+                .code(status)
+                .message("err")
+                .protocol(okhttp3.Protocol.HTTP_1_1)
+                .request(okhttp3.Request.Builder().url("http://h/x").build())
+                .build(),
+        )
 
     // ---------- 成功路径 ----------
 
@@ -59,7 +61,7 @@ class ApiCallTest {
     @Test
     fun `非 2xx 走 Http 并且 errorBody 被解析`() = runTest {
         val parser = ApiCall.ErrorEnvelopeParser { ApiCall.ParsedEnvelope("unauthorized", "no token") }
-        val r = ApiCall.execute("GET", "/x?secret=abc", parser) { err(401, "unauthorized", "no token") }
+        val r = ApiCall.execute("GET", "/x?secret=abc", parser) { err(401) }
 
         val f = (r as ApiCall.Outcome.Failure).failure as ApiFailure.Http
         assertEquals(401, f.status)
@@ -72,7 +74,7 @@ class ApiCallTest {
     @Test
     fun `errorBody 解析不出时 code 与 message 为 null`() = runTest {
         val parser = ApiCall.ErrorEnvelopeParser { null }
-        val r = ApiCall.execute("GET", "/x", parser) { err(404, null, null) }
+        val r = ApiCall.execute("GET", "/x", parser) { err(404) }
 
         val f = (r as ApiCall.Outcome.Failure).failure as ApiFailure.Http
         assertEquals(404, f.status)
@@ -111,7 +113,6 @@ class ApiCallTest {
 
     @Test
     fun `IOException Canceled 归 Cancelled 而不是 Network`() = runTest {
-        // 这条关键：若归成 Network，RetryPolicy 会放行重试 → 取消后请求又发一次
         val r = ApiCall.execute<String>("GET", "/x") { throw IOException("Canceled") }
         val f = (r as ApiCall.Outcome.Failure).failure
         assertEquals("应为 Cancelled，实际 ${f::class.simpleName}", ApiFailure.Cancelled, f)
@@ -129,57 +130,16 @@ class ApiCallTest {
         assertTrue("应为 Parse，实际 ${f::class.simpleName}", f is ApiFailure.Parse)
     }
 
-    // ---------- 重试执行 ----------
+    // ---------- 不重试（执行层已上移到拦截器） ----------
 
     @Test
-    fun `GET 网络失败会重试一次`() = runTest {
-        var calls = 0
-        val r = ApiCall.execute("GET", "/x") {
-            calls++
-            if (calls == 1) throw IOException("first fails") else ok("ok")
-        }
-        assertEquals("应重试一次后成功", 2, calls)
-        assertTrue(r is ApiCall.Outcome.Success)
-    }
-
-    @Test
-    fun `GET 一直失败时最多发两次`() = runTest {
+    fun `execute 只做单次尝试，GET 失败不在这里重试`() = runTest {
         var calls = 0
         val r = ApiCall.execute<String>("GET", "/x") {
             calls++
-            throw IOException("always fails")
-        }
-        assertEquals("首发 + 1 次重试 = 2", 2, calls)
-        assertTrue(r is ApiCall.Outcome.Failure)
-    }
-
-    @Test
-    fun `POST 网络失败也只发一次`() = runTest {
-        var calls = 0
-        ApiCall.execute<String>("POST", "/x") {
-            calls++
             throw IOException("fails")
         }
-        assertEquals("写操作绝不重试", 1, calls)
-    }
-
-    @Test
-    fun `POST 500 也只发一次`() = runTest {
-        var calls = 0
-        ApiCall.execute<String>("POST", "/x") {
-            calls++
-            err(500, "internal_error", "boom")
-        }
-        assertEquals("写操作即使 5xx 也不重试", 1, calls)
-    }
-
-    @Test
-    fun `GET 401 不重试`() = runTest {
-        var calls = 0
-        ApiCall.execute<String>("GET", "/x") {
-            calls++
-            err(401, "unauthorized", "no")
-        }
-        assertEquals("4xx 不重试", 1, calls)
+        assertEquals("execute 不做重试，重试归拦截器", 1, calls)
+        assertTrue(r is ApiCall.Outcome.Failure)
     }
 }

@@ -57,6 +57,8 @@ class InterceptorTest {
         sessionInvalidListener = listener,
         loggingEnabled = logging,
         logger = collector,
+        // 本测试只验证单个拦截器行为，不启用后端重试/429 层（避免 503 用例触发重试等待）。
+        backendResponseHandling = false,
     )
 
     // ---------- AuthInterceptor ----------

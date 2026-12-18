@@ -54,10 +54,3 @@ data class IssuedCookieDto(
     val name: String? = null,
     val value: String? = null,
 )
-
-/** 后端错误信封（与 NetJson.parseErrorEnvelope 一致的最小形状）。 */
-@Serializable
-data class SiteErrorEnvelopeDto(
-    @SerialName("code") val code: String? = null,
-    @SerialName("message") val message: String? = null,
-)

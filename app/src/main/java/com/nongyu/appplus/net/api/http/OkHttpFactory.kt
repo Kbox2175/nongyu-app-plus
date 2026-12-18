@@ -65,6 +65,7 @@ object OkHttpFactory {
         requestSigner: AppRequestSigner? = null,
         webVpnTicketRequired: ((code: String?, status: Int) -> Unit)? = null,
         campusNetworkEnabled: Boolean = false,
+        backendResponseHandling: Boolean = true,
     ): OkHttpClient {
         val builder = OkHttpClient.Builder()
             .connectTimeout(CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
@@ -89,6 +90,11 @@ object OkHttpFactory {
         // 为 null 时完全不装配 —— 测试与无关调用点行为与改动前逐字一致。
         if (webVpnTicketRequired != null) {
             builder.addInterceptor(WebVpnTicketRequiredInterceptor(webVpnTicketRequired, logger))
+        }
+        // 全局后端响应处理（重试 / 429 退避 / 遮板 / 升级放行）：挂在日志之内，看见的是最终响应。
+        // 默认 true —— 生产装配与既有测试都走同一条链；显式传 false 可退出（个别测试用）。
+        if (backendResponseHandling) {
+            builder.addInterceptor(BackendResponseInterceptor())
         }
         return builder
             .addInterceptor(SafeLoggingInterceptor(enabled = loggingEnabled, logger = logger))

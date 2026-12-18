@@ -163,10 +163,11 @@ class NongyuGateWay internal constructor(
         call("GET", "/school/presence") { presence.decide() }
 
     /**
-     * 统一的调用包装。三项集中处理，业务方法里不再重复：
-     * 1. catch 顺序与失败分类（[ApiCall.execute]）
-     * 2. 重试判定（`RetryPolicy`，写操作永不重试）
-     * 3. errorBody → `(code, message)`（[NetJson.errorEnvelopeParser]）
+     * 统一的调用包装。业务方法里不再重复：
+     * 1. catch 顺序与结果分类（[ApiCall.execute]，只做单次尝试）；
+     * 2. errorBody → `(code, message)`（[NetJson.errorEnvelopeParser]）；
+     * 重试与 429 退避已统一在共享 OkHttpClient 的 `BackendResponseInterceptor` 层，
+     * 不在本方法里重复。
      */
     private suspend fun <T> call(
         method: String,

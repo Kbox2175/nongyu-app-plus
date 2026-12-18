@@ -87,16 +87,10 @@ import com.nongyu.appplus.profile.data.AvatarImageLoader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.Serializable
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.util.UUID
-
-@Serializable
-private data class ChatApiErrorPayload(
-    val message: String = "",
-)
 
 internal data class ChatLaunchTarget(
     val conversationId: Long? = null,
@@ -219,10 +213,7 @@ internal fun ExploreChatSheet(
                         showTextToast(context, "实时通道未连接，图片未发送", uiScale = uiScale)
                     }
                 } else {
-                    val rawErr = resp?.errorBody()?.string().orEmpty()
-                    val errMsg = runCatching {
-                        NetJson.instance.decodeFromString<ChatApiErrorPayload>(rawErr).message
-                    }.getOrDefault("")
+                    val errMsg = NetJson.backendErrorMessage(resp).orEmpty()
                     showTextToast(context, errMsg.ifBlank { "图片上传失败" }, uiScale = uiScale)
                 }
             }
@@ -260,10 +251,7 @@ internal fun ExploreChatSheet(
                 if (openResp?.isSuccessful == true) {
                     cid = openResp.body()?.id ?: 0L
                 } else {
-                    val rawErr = openResp?.errorBody()?.string().orEmpty()
-                    val msg = runCatching {
-                        NetJson.instance.decodeFromString<ChatApiErrorPayload>(rawErr).message
-                    }.getOrDefault("")
+                    val msg = NetJson.backendErrorMessage(openResp).orEmpty()
                     withContext(Dispatchers.Main) {
                         myUserId = uid
                         myAvatarUrl = selfAvatar
@@ -1040,10 +1028,7 @@ internal fun ExploreChatSheet(
                                                     showSettingsSheet = false
                                                     showTextToast(context, "已拉黑该用户", uiScale = uiScale)
                                                 } else {
-                                                    val rawErr = resp?.errorBody()?.string().orEmpty()
-                                                    val msg = runCatching {
-                                                        NetJson.instance.decodeFromString<ChatApiErrorPayload>(rawErr).message
-                                                    }.getOrDefault("")
+                                                    val msg = NetJson.backendErrorMessage(resp).orEmpty()
                                                     showTextToast(context, msg.ifBlank { "操作失败" }, uiScale = uiScale)
                                                 }
                                             }
@@ -1149,10 +1134,7 @@ internal fun ExploreChatSheet(
                                                                 editingNotice = false
                                                                 showTextToast(context, "群公告已更新", uiScale = uiScale)
                                                             } else {
-                                                                val rawErr = resp?.errorBody()?.string().orEmpty()
-                                                                val msg = runCatching {
-                                                                    NetJson.instance.decodeFromString<ChatApiErrorPayload>(rawErr).message
-                                                                }.getOrDefault("")
+                                                                val msg = NetJson.backendErrorMessage(resp).orEmpty()
                                                                 showTextToast(context, msg.ifBlank { "更新失败" }, uiScale = uiScale)
                                                             }
                                                         }

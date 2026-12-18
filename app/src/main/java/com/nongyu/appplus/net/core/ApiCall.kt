@@ -1,9 +1,6 @@
 package com.nongyu.appplus.net.core
 
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.SerializationException
 import okhttp3.ResponseBody
 import retrofit2.Response
@@ -12,10 +9,13 @@ import java.io.InterruptedIOException
 import java.net.SocketTimeoutException
 
 /**
- * 统一调用包装：**catch 顺序 + 重试执行 + `Response`/`errorBody` 拆解**（规格 §5、§3.2）。
+ * 统一结果分类：把一次 Retrofit「单次尝试」的结果拆成 [Outcome]，并做**catch 顺序**分类。
  *
- * 这是 `net/core` 的汇聚点。`ApiCall` 之外不应再有第二处做失败分类或 errorBody 解析的代码 ——
- * 那就是两份真源。
+ * ## 职责（2026-12-18 收口后）
+ * - **执行层**（429 退避/遮板、普通重试）已搬到 `BackendResponseInterceptor`，挂在共享
+ *   OkHttpClient 上，所有后端 Retrofit / OkHttp 请求都会经过——**不要再在这里做重试**。
+ * - **结果模型**（[Outcome]、[ApiFailure]）仍由登录域等调用方消费（错误文案决策依赖
+ *   `ApiFailure` 的六类区分），因此保留本类，但只做单次 attempt 的分类。
  *
  * ## 为什么分类落在这里，而不是 `Converter.Factory`
  * `kotlinx.serialization` 抛的 `SerializationException` **继承 `IllegalArgumentException`、
@@ -48,9 +48,9 @@ object ApiCall {
     data class ParsedEnvelope(val code: String?, val message: String?)
 
     /**
-     * 执行一次请求，失败时按 [RetryPolicy] 重试。
+     * 执行一次请求并做结果分类（**单次尝试**，不重试；重试在 OkHttp 拦截器层完成）。
      *
-     * @param method HTTP 方法（大小写不敏感），用于重试判定
+     * @param method HTTP 方法（仅用于分类上下文；重试判定见 `RetryPolicy` 与拦截器）
      * @param url 仅用于日志与错误信息（内部会剥掉 query）
      * @param errorEnvelopeParser 把 errorBody 解成 `(code, message)`；不传则两者恒为 `null`
      * @param block 真正的网络调用
@@ -62,59 +62,7 @@ object ApiCall {
         block: suspend () -> Response<T>,
     ): Outcome<T> {
         val safeUrl = UrlBuilder.stripQuery(url)
-        val trackedIo = NetworkOverlayState.beginForegroundIo(safeUrl)
-        var normalRetries = 0
-        var rateLimitRetries = 0
-
-        try {
-            while (true) {
-                // ⚠️ 规格 §5.4 第 3 条：重试前必须查 isActive。
-                // 否则「取消 → OkHttp 抛 IOException("Canceled") → 被判成 Network → 又发一次」。
-                currentCoroutineContext().ensureActive()
-
-                when (val result = attemptOnce(method, safeUrl, errorEnvelopeParser, block)) {
-                    is Outcome.Success -> return result
-                    is Outcome.Failure -> {
-                        val failure = result.failure
-                        if (failure is ApiFailure.Http && failure.status == 429) {
-                            when (
-                                val decision = RateLimitPolicy.decide429(
-                                    url = safeUrl,
-                                    code = failure.code,
-                                    rateLimitRetryCount = rateLimitRetries,
-                                )
-                            ) {
-                                RateLimitPolicy.Decision.PassThrough -> return result
-                                is RateLimitPolicy.Decision.RetryAfterDelay -> {
-                                    rateLimitRetries++
-                                    NetworkOverlayState.enterRetrying429()
-                                    try {
-                                        delay(decision.delayMs)
-                                    } finally {
-                                        NetworkOverlayState.exitRetrying429()
-                                    }
-                                    continue
-                                }
-                                RateLimitPolicy.Decision.ExhaustedShowTooltip -> {
-                                    NetworkOverlayState.showRateLimitTooltip("操作频繁，请稍后再试")
-                                    return result
-                                }
-                            }
-                        }
-
-                        if (normalRetries >= RetryPolicy.MAX_RETRIES ||
-                            !RetryPolicy.shouldRetry(method, failure)
-                        ) {
-                            return result
-                        }
-                        normalRetries++
-                        delay(RetryPolicy.RETRY_DELAY_MS)
-                    }
-                }
-            }
-        } finally {
-            NetworkOverlayState.endForegroundIo(trackedIo)
-        }
+        return attemptOnce(method, safeUrl, errorEnvelopeParser, block)
     }
 
     /**

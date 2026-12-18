@@ -447,6 +447,8 @@ object NetHolder {
             webVpnTicketRequired = { code, status -> onWebVpnTicketRequired?.invoke(code, status) },
             // 校内/校外判定头：唯一开启点（其它调用点默认 false）。
             campusNetworkEnabled = true,
+            // 全部后端请求统一在 OkHttp 层做 429 退避、遮板与升级放行。
+            backendResponseHandling = true,
         )
 
         // 4) baseUrl 规范化（空串会在这里抛带明确文案的异常，不静默失败）

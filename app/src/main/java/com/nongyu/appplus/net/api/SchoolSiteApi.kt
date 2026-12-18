@@ -50,7 +50,7 @@ interface SchoolSiteApi {
             return try {
                 NetJson.instance
                     .decodeFromString(
-                        com.nongyu.appplus.net.model.SiteErrorEnvelopeDto.serializer(),
+                        com.nongyu.appplus.net.model.ApiErrorDto.serializer(),
                         body,
                     )
                     .code

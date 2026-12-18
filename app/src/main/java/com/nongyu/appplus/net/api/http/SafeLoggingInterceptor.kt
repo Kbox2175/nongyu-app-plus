@@ -59,6 +59,9 @@ class SafeLoggingInterceptor(
         d("response: ${response.code} ${request.method} ${redactUrl(request.url.toString())}")
         logHeaders(response.headers)
 
+        // WebSocket 升级响应（101）没有可窥视的普通 body，窥视会碰升级后的流。
+        if (path == "/chat/ws" || response.code == 101) return response
+
         // ---- 响应体（peekBody，不消费） ----
         if (!shouldLogBody(path)) {
             d("response body: <redacted by path>")
