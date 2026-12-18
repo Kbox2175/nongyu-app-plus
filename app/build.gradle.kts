@@ -35,8 +35,10 @@ android {
         // 探索页头部/地图底色/黑白动效发帖按钮；指导覆盖层（guide）骨架与契约。
         // v81 → v82：修复问题反馈带日志发送 415（附件端点 text/plain 白名单放行，
         // 日志走 .txt 附件、正文只放反馈元信息）；二课详情跳转 QQ 补包可见性声明。
-        versionCode = 91
-        versionName = "0.0.83test"
+        // v83 → v84：后端请求统一走 OkHttp 拦截器做普通重试/429 退避/遮板/WS 升级放行，
+        // ApiCall 收敛为单次结果分类，清理重复错误 DTO。
+        versionCode = 92
+        versionName = "0.0.84test"
 
         // 调试期兜底 token（票 #43 Q5=A / 规格 §2.3）。
         // 默认空串：设了才有值，避免把真实 token 写进仓库。
