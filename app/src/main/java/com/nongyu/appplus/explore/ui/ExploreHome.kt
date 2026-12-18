@@ -44,9 +44,13 @@ import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.painterResource
 import com.nongyu.appplus.R
@@ -136,6 +140,7 @@ private enum class ExplorePhase {
  * 1. 进入即异步加载真实数据源（不立即显示卡片）；
  * 2. 学校地图轮廓淡入 → 探索位发出雷达波 → 雷达点锚定瀑布流坐标 → 放大地图 → 点变等宽不等高流动式卡片。
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ExploreHome(
     uiScale: Float,
@@ -341,6 +346,31 @@ fun ExploreHome(
     val radarWave2 = remember { Animatable(0f) }
     val radarWave3 = remember { Animatable(0f) }
     val feedScrollState = rememberScrollState()
+    var isPullRefreshing by remember { mutableStateOf(false) }
+    val pullRefreshState = rememberPullToRefreshState()
+    val pullRefreshScope = rememberCoroutineScope()
+
+    // 下拉刷新：先刷新二课（取配方/抓取/回灌内容流），回灌完成后再重新请求 GET /feed 首屏。
+    fun refreshExploreByPull() {
+        if (isPullRefreshing) return
+        isPullRefreshing = true
+        pullRefreshScope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    val tokenHeld = com.nongyu.appplus.secondclass.data.SecondClassSessionRepository(context)
+                        .isHeld()
+                    val cacheRepo = com.nongyu.appplus.secondclass.data.SecondClassCacheRepository.from(context)
+                    com.nongyu.appplus.secondclass.data.SecondClassIngestRepository(
+                        NetHolder.feed(context),
+                    ).refreshSecondClass(cacheRepo, tokenHeld)
+                }
+                snapshot = ExploreRepository.load(context, queryState)
+                feedScrollState.scrollTo(0)
+            } finally {
+                isPullRefreshing = false
+            }
+        }
+    }
 
     // 搜索防抖：停顿 280ms 后更新查询条件拉取 GET /feed
     LaunchedEffect(searchInputText) {
@@ -664,6 +694,7 @@ fun ExploreHome(
         }
 
         if (showDotsOrCards) {
+            val feedScrollContent: @Composable () -> Unit = {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -809,6 +840,30 @@ fun ExploreHome(
                         }
                     }
                 }
+            }
+            }
+            if (isCardMorphed) {
+                PullToRefreshBox(
+                    isRefreshing = isPullRefreshing,
+                    onRefresh = { refreshExploreByPull() },
+                    state = pullRefreshState,
+                    modifier = Modifier.fillMaxSize(),
+                    indicator = {
+                        PullToRefreshDefaults.Indicator(
+                            state = pullRefreshState,
+                            isRefreshing = isPullRefreshing,
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .padding(top = middleTopDp + 6.dp),
+                            containerColor = cardBg,
+                            color = accent,
+                        )
+                    },
+                ) {
+                    feedScrollContent()
+                }
+            } else {
+                feedScrollContent()
             }
         }
 
