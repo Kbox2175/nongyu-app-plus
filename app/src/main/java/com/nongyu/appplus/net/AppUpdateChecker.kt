@@ -49,7 +49,10 @@ object AppUpdateChecker {
         Choreographer.getInstance().postFrameCallback {
             owner.lifecycleScope.launch(Dispatchers.IO) {
                 try {
-                    val resp = NetHolder.release(appContext).latest(BuildConfig.APPLICATION_ID)
+                    val resp = NetHolder.release(appContext).latest(
+                        applicationId = BuildConfig.APPLICATION_ID,
+                        currentVersionCode = BuildConfig.VERSION_CODE,
+                    )
                     if (resp.isSuccessful) {
                         val body = resp.body()
                         if (body != null && body.hasUpdate()) {
@@ -76,7 +79,10 @@ object AppUpdateChecker {
         return try {
             val appContext = context.applicationContext
             val resp = withContext(Dispatchers.IO) {
-                NetHolder.release(appContext).latest(BuildConfig.APPLICATION_ID)
+                NetHolder.release(appContext).latest(
+                    applicationId = BuildConfig.APPLICATION_ID,
+                    currentVersionCode = BuildConfig.VERSION_CODE,
+                )
             }
             if (!resp.isSuccessful) {
                 ManualCheckOutcome.Failed("检查失败（HTTP ${resp.code()}）")

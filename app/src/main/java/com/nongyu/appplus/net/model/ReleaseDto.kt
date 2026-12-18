@@ -23,6 +23,20 @@ import kotlinx.serialization.Serializable
  */
 
 /**
+ * `GET /releases/android/latest` 命中增量补丁时的 `patch` 对象。
+ */
+@Serializable
+data class ReleasePatchDto(
+    val algorithm: String? = null,
+    val fromVersionCode: Long? = null,
+    val toVersionCode: Long? = null,
+    val size: Long? = null,
+    val sha256: String? = null,
+    val targetApkSha256: String? = null,
+    val downloadUrl: String? = null,
+)
+
+/**
  * `GET /releases/android/latest` 的响应（后端 `latestView`）。
  *
  * ⚠️ `hasRelease=false` 表示「该应用还没有任何已发布版本」，是**正常状态不是错误**，
@@ -52,6 +66,8 @@ data class ReleaseLatestDto(
     val downloadUrl: String? = null,
     /** RFC3339 字符串。 */
     val updatedAt: String? = null,
+    /** 命中增量补丁时由后端返回；未命中或未传 currentVersionCode 时为 null。 */
+    val patch: ReleasePatchDto? = null,
 ) {
     /** 是否有可用版本。 */
     fun hasUpdate(): Boolean = hasRelease == true && versionCode != null

@@ -68,3 +68,6 @@
 # ---------------------------------------------------------------------------
 -keep class com.google.android.filament.** { *; }
 -dontwarn com.google.android.filament.**
+
+# HDiffPatch JNI 保活（增量更新合成）
+-keep class com.github.sisong.HPatch { *; }

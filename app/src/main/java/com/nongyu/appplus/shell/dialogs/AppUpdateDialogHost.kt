@@ -317,6 +317,7 @@ fun AppUpdateDialogHost() {
                                             versionCode = dto.versionCode,
                                             sha256 = dto.sha256.orEmpty(),
                                             size = dto.size ?: 0L,
+                                            patch = dto.patch,
                                         )
                                     }
                                 } else {

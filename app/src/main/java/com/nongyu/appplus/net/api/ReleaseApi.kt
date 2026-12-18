@@ -36,7 +36,10 @@ interface ReleaseApi {
      * `hasRelease=false` 表示还没有任何已发布版本（正常状态，不是错误）。
      */
     @GET("releases/android/latest")
-    suspend fun latest(@Query("applicationId") applicationId: String): Response<ReleaseLatestDto>
+    suspend fun latest(
+        @Query("applicationId") applicationId: String,
+        @Query("currentVersionCode") currentVersionCode: Int? = null,
+    ): Response<ReleaseLatestDto>
 
     /**
      * `GET /releases/android/latest/pack?applicationId=` —— 下载最新版本 APK。

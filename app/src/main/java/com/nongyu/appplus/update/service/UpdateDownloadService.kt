@@ -13,7 +13,12 @@ import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import com.nongyu.appplus.BuildConfig
+import android.util.Log
+import com.github.sisong.HPatch
 import com.nongyu.appplus.MainActivity
+import com.nongyu.appplus.net.model.ReleasePatchDto
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withContext
 import com.nongyu.appplus.R
 import com.nongyu.appplus.update.data.ApkDownloader
 import com.nongyu.appplus.update.data.ApkInstaller
@@ -68,6 +73,11 @@ class UpdateDownloadService : Service() {
         val versionCode = intent?.getLongExtra(EXTRA_VERSION_CODE, 0L) ?: 0L
         val sha256 = intent?.getStringExtra(EXTRA_SHA256).orEmpty()
         val size = intent?.getLongExtra(EXTRA_SIZE, 0L) ?: 0L
+        val patchAlgorithm = intent?.getStringExtra(EXTRA_PATCH_ALGO).orEmpty()
+        val patchFromVc = intent?.getLongExtra(EXTRA_PATCH_FROM_VC, 0L) ?: 0L
+        val patchSize = intent?.getLongExtra(EXTRA_PATCH_SIZE, 0L) ?: 0L
+        val patchSha256 = intent?.getStringExtra(EXTRA_PATCH_SHA256).orEmpty()
+        val patchTargetSha256 = intent?.getStringExtra(EXTRA_PATCH_TARGET_SHA256).orEmpty()
 
         if (versionCode <= 0L) {
             stopSelf(startId)
@@ -75,29 +85,131 @@ class UpdateDownloadService : Service() {
         }
 
         // 必须先把通知挂上，否则 startForeground 在 Android 8+ 会抛异常
+        val initialTotal = if (patchSize > 0L) patchSize else size
         startForegroundCompat(buildNotification(UpdateState(
             phase = UpdatePhase.DOWNLOADING,
             versionCode = versionCode,
-            totalBytes = size,
+            totalBytes = initialTotal,
             message = "准备下载",
         )))
 
         if (job?.isActive == true) return START_NOT_STICKY
 
         job = scope.launch {
-            runDownload(versionCode, sha256, size)
+            runDownload(
+                versionCode = versionCode,
+                sha256 = sha256,
+                size = size,
+                patchAlgorithm = patchAlgorithm,
+                patchFromVc = patchFromVc,
+                patchSize = patchSize,
+                patchSha256 = patchSha256,
+                patchTargetSha256 = patchTargetSha256,
+            )
             stopSelf(startId)
         }
         return START_NOT_STICKY
     }
 
-    private suspend fun runDownload(versionCode: Long, sha256: String, size: Long) {
-        val dir = File(filesDir, DIR_NAME)
+    private suspend fun runDownload(
+        versionCode: Long,
+        sha256: String,
+        size: Long,
+        patchAlgorithm: String,
+        patchFromVc: Long,
+        patchSize: Long,
+        patchSha256: String,
+        patchTargetSha256: String,
+    ) {
+        val dir = File(filesDir, DIR_NAME).apply { mkdirs() }
         val downloader = ApkDownloader(this, dir)
 
-        publish(UpdateState(UpdatePhase.DOWNLOADING, 0L, size, versionCode, "正在下载"))
-        val outcome = downloader.download(versionCode, sha256, size) { done, total ->
-            publish(UpdateState(UpdatePhase.DOWNLOADING, done, total, versionCode, null))
+        val baseApk = runCatching { File(applicationInfo.sourceDir) }.getOrNull()
+        val hasEnoughSpace = size <= 0L || dir.usableSpace >= size * 2L
+        val canTryPatch = patchAlgorithm.equals("hdiffpatch", ignoreCase = true) &&
+            patchFromVc > 0L &&
+            patchSha256.isNotBlank() &&
+            patchTargetSha256.isNotBlank() &&
+            hasEnoughSpace &&
+            baseApk?.isFile == true
+
+        var outcome: ApkDownloader.Outcome? = null
+
+        if (canTryPatch && baseApk != null) {
+            val expectedTotal = if (patchSize > 0L) patchSize else size
+            publish(UpdateState(UpdatePhase.DOWNLOADING, 0L, expectedTotal, versionCode, "正在下载增量更新包"))
+            val patchOutcome = downloader.downloadPatch(
+                versionCode = versionCode,
+                fromVersionCode = patchFromVc,
+                expectedSha256 = patchSha256,
+                expectedSize = patchSize,
+            ) { done, total ->
+                publish(UpdateState(UpdatePhase.DOWNLOADING, done, total, versionCode, null))
+            }
+
+            when (patchOutcome) {
+                ApkDownloader.Outcome.Cancelled -> {
+                    outcome = ApkDownloader.Outcome.Cancelled
+                }
+                is ApkDownloader.Outcome.Success -> {
+                    val patchFile = patchOutcome.file
+                    val tempPatched = File(dir, "$versionCode.patched.tmp")
+                    val finalApk = downloader.apkFile(versionCode)
+                    publish(
+                        UpdateState(
+                            phase = UpdatePhase.VERIFYING,
+                            bytesDownloaded = patchFile.length(),
+                            totalBytes = patchFile.length(),
+                            versionCode = versionCode,
+                            message = "正在合成增量更新包...",
+                        ),
+                    )
+                    val patchedOk = withContext(Dispatchers.IO) {
+                        runCatching {
+                            if (tempPatched.exists()) tempPatched.delete()
+                            val rc = HPatch.patch(
+                                baseApk.absolutePath,
+                                patchFile.absolutePath,
+                                tempPatched.absolutePath,
+                            )
+                            val verified = rc == 0 && ApkDownloader.verifySha256(tempPatched, patchTargetSha256)
+                            if (verified) {
+                                if (finalApk.exists()) finalApk.delete()
+                                tempPatched.renameTo(finalApk)
+                            } else {
+                                false
+                            }
+                        }.onFailure { t ->
+                            if (t is CancellationException) throw t
+                            Log.w(TAG, "增量合成异常，静默降级全量包: ${t.message}")
+                        }.getOrDefault(false)
+                    }
+                    patchFile.delete()
+                    if (patchedOk && finalApk.isFile) {
+                        outcome = ApkDownloader.Outcome.Success(
+                            com.nongyu.appplus.update.model.ApkArtifact(
+                                versionCode = versionCode,
+                                sha256 = patchTargetSha256,
+                                size = finalApk.length(),
+                            ),
+                            finalApk,
+                        )
+                    } else {
+                        tempPatched.delete()
+                        Log.w(TAG, "增量合成或校验失败，静默降级为全量包下载")
+                    }
+                }
+                is ApkDownloader.Outcome.Failed -> {
+                    Log.w(TAG, "增量补丁下载失败(${patchOutcome.reason})，静默降级为全量包下载")
+                }
+            }
+        }
+
+        if (outcome == null) {
+            publish(UpdateState(UpdatePhase.DOWNLOADING, 0L, size, versionCode, "正在下载完整安装包"))
+            outcome = downloader.download(versionCode, sha256, size) { done, total ->
+                publish(UpdateState(UpdatePhase.DOWNLOADING, done, total, versionCode, null))
+            }
         }
 
         when (outcome) {
@@ -238,6 +350,12 @@ class UpdateDownloadService : Service() {
         private const val EXTRA_VERSION_CODE = "versionCode"
         private const val EXTRA_SHA256 = "sha256"
         private const val EXTRA_SIZE = "size"
+        private const val EXTRA_PATCH_ALGO = "patch_algo"
+        private const val EXTRA_PATCH_FROM_VC = "patch_from_vc"
+        private const val EXTRA_PATCH_SIZE = "patch_size"
+        private const val EXTRA_PATCH_SHA256 = "patch_sha256"
+        private const val EXTRA_PATCH_TARGET_SHA256 = "patch_target_sha256"
+        private const val TAG = "NongyuUpdate"
 
         private val _state = MutableStateFlow(UpdateState())
 
@@ -247,12 +365,25 @@ class UpdateDownloadService : Service() {
         @Volatile
         private var currentInstance: UpdateDownloadService? = null
 
-        /** 启动下载（幂等：同一时间只有一个任务）。 */
-        fun start(context: Context, versionCode: Long, sha256: String, size: Long) {
+        /** 启动下载（优先走增量补丁，失败时自动静默降级全量包）。 */
+        fun start(
+            context: Context,
+            versionCode: Long,
+            sha256: String,
+            size: Long,
+            patch: ReleasePatchDto? = null,
+        ) {
             val intent = Intent(context, UpdateDownloadService::class.java).apply {
                 putExtra(EXTRA_VERSION_CODE, versionCode)
                 putExtra(EXTRA_SHA256, sha256)
                 putExtra(EXTRA_SIZE, size)
+                if (patch != null) {
+                    putExtra(EXTRA_PATCH_ALGO, patch.algorithm.orEmpty())
+                    putExtra(EXTRA_PATCH_FROM_VC, patch.fromVersionCode ?: 0L)
+                    putExtra(EXTRA_PATCH_SIZE, patch.size ?: 0L)
+                    putExtra(EXTRA_PATCH_SHA256, patch.sha256.orEmpty())
+                    putExtra(EXTRA_PATCH_TARGET_SHA256, patch.targetApkSha256.orEmpty())
+                }
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 context.startForegroundService(intent)

@@ -40,4 +40,24 @@ internal object UpdateHttp {
         }
         return NetHolder.sharedOkHttpClient(context).newCall(builder.build()).execute()
     }
+
+    /** 下载指定版本对的增量补丁（支持 Range 断点续传，调用方必须 close）。 */
+    fun fetchPatch(
+        context: Context,
+        applicationId: String,
+        versionCode: Long,
+        fromVersionCode: Long,
+        rangeHeader: String?,
+    ): Response {
+        val base = UrlBuilder.normalize(com.nongyu.appplus.net.NetConfig.BASE_URL)
+        val url = UrlBuilder.join(
+            base,
+            "releases/android/$versionCode/patches/$fromVersionCode?applicationId=$applicationId",
+        )
+        val builder = Request.Builder().url(url).get()
+        if (rangeHeader != null) {
+            builder.header("Range", rangeHeader)
+        }
+        return NetHolder.sharedOkHttpClient(context).newCall(builder.build()).execute()
+    }
 }

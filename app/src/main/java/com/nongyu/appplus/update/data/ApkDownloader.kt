@@ -50,38 +50,90 @@ class ApkDownloader(
 
     fun apkFile(versionCode: Long): File = File(dir, "$versionCode.apk")
 
+    fun patchPartFile(versionCode: Long, fromVersionCode: Long): File =
+        File(dir, "$versionCode.from$fromVersionCode.patch.part")
+
+    fun patchFile(versionCode: Long, fromVersionCode: Long): File =
+        File(dir, "$versionCode.from$fromVersionCode.patch")
+
     /**
-     * 下载并校验一个版本。
-     *
-     * 永不抛异常（协程取消除外）：失败一律转成 [Outcome.Failed]。
-     *
-     * @param expectedSha256 服务端声明的整包 sha256（小写 hex），空串表示不校验摘要
-     * @param expectedSize 服务端声明的字节数，0 表示未知
-     * @param onProgress (已下载, 总长)，每写一块回调一次
+     * 下载并校验一个完整版本。
      */
     suspend fun download(
         versionCode: Long,
         expectedSha256: String,
         expectedSize: Long,
         onProgress: (downloaded: Long, total: Long) -> Unit,
+    ): Outcome = downloadInternal(
+        versionCode = versionCode,
+        part = partFile(versionCode),
+        target = apkFile(versionCode),
+        expectedSha256 = expectedSha256,
+        expectedSize = expectedSize,
+        onProgress = onProgress,
+    ) { rangeHeader ->
+        UpdateHttp.fetchPack(
+            context = context,
+            applicationId = BuildConfig.APPLICATION_ID,
+            versionCode = versionCode,
+            rangeHeader = rangeHeader,
+        )
+    }
+
+    /**
+     * 下载并校验指定版本对的增量补丁。
+     */
+    suspend fun downloadPatch(
+        versionCode: Long,
+        fromVersionCode: Long,
+        expectedSha256: String,
+        expectedSize: Long,
+        onProgress: (downloaded: Long, total: Long) -> Unit,
+    ): Outcome = downloadInternal(
+        versionCode = versionCode,
+        part = patchPartFile(versionCode, fromVersionCode),
+        target = patchFile(versionCode, fromVersionCode),
+        expectedSha256 = expectedSha256,
+        expectedSize = expectedSize,
+        onProgress = onProgress,
+    ) { rangeHeader ->
+        UpdateHttp.fetchPatch(
+            context = context,
+            applicationId = BuildConfig.APPLICATION_ID,
+            versionCode = versionCode,
+            fromVersionCode = fromVersionCode,
+            rangeHeader = rangeHeader,
+        )
+    }
+
+    private suspend fun downloadInternal(
+        versionCode: Long,
+        part: File,
+        target: File,
+        expectedSha256: String,
+        expectedSize: Long,
+        onProgress: (downloaded: Long, total: Long) -> Unit,
+        fetcher: (rangeHeader: String?) -> okhttp3.Response,
     ): Outcome {
         dir.mkdirs()
-        val part = partFile(versionCode)
-        val target = apkFile(versionCode)
 
         // 已有成品且长度吻合：直接复用（同一版本不可变，见契约 §3.2）
         if (target.isFile && expectedSize > 0L && target.length() == expectedSize) {
-            log("已存在成品 ${target.name}（${target.length()} B），直接复用")
-            return Outcome.Success(
-                ApkArtifact(versionCode, expectedSha256, target.length()),
-                target,
-            )
+            if (expectedSha256.isBlank() || verifySha256(target, expectedSha256)) {
+                log("已存在成品 ${target.name}（${target.length()} B），直接复用")
+                return Outcome.Success(
+                    ApkArtifact(versionCode, expectedSha256, target.length()),
+                    target,
+                )
+            } else {
+                target.delete()
+            }
         }
 
         var attempt = 0
         while (true) {
             attempt++
-            val result = tryOnce(versionCode, part, expectedSha256, expectedSize, onProgress)
+            val result = tryOnce(versionCode, part, expectedSha256, expectedSize, onProgress, fetcher)
             when (result) {
                 is Outcome.Success -> {
                     if (target.exists()) target.delete()
@@ -101,24 +153,19 @@ class ApkDownloader(
         }
     }
 
-    /** 一次下载尝试。 */
     private suspend fun tryOnce(
         versionCode: Long,
         part: File,
         expectedSha256: String,
         expectedSize: Long,
         onProgress: (Long, Long) -> Unit,
+        fetcher: (rangeHeader: String?) -> okhttp3.Response,
     ): Outcome {
         val localBytes = if (part.isFile) part.length() else 0L
         val rangeHeader = ResumePolicy.rangeHeader(localBytes, expectedSize)
 
         val resp = try {
-            UpdateHttp.fetchPack(
-                context = context,
-                applicationId = BuildConfig.APPLICATION_ID,
-                versionCode = versionCode,
-                rangeHeader = rangeHeader,
-            )
+            fetcher(rangeHeader)
         } catch (t: Throwable) {
             if (t is CancellationException) throw t
             return Outcome.Failed("网络异常：${t.message}", retryable = true)
@@ -232,5 +279,20 @@ class ApkDownloader(
     companion object {
         private const val TAG = "NongyuUpdate"
         private const val BUFFER = 64 * 1024
+
+        fun verifySha256(file: File, expectedSha256: String): Boolean {
+            if (!file.isFile || expectedSha256.isBlank()) return false
+            val digest = MessageDigest.getInstance("SHA-256")
+            file.inputStream().use { input ->
+                val buf = ByteArray(BUFFER)
+                while (true) {
+                    val n = input.read(buf)
+                    if (n <= 0) break
+                    digest.update(buf, 0, n)
+                }
+            }
+            val actual = digest.digest().joinToString("") { "%02x".format(it) }
+            return actual.equals(expectedSha256.trim(), ignoreCase = true)
+        }
     }
 }
