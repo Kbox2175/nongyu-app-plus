@@ -147,6 +147,8 @@ fun rememberScheduleFormState(): ScheduleFormState {
     val context = LocalContext.current
     return remember {
         val store = ScheduleLocalStore(context)
+        // 启动时先清理已结束二课活动的日程（设置开启时才生效），再加载到内存状态
+        com.nongyu.appplus.secondclass.data.SecondClassScheduleCleanup.cleanupIfEnabled(context)
         ScheduleFormState(localStore = store).also { state ->
             TimetableScheduleApiHolder.bind(state)
         }

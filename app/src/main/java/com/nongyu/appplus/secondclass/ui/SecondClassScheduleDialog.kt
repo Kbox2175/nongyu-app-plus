@@ -131,6 +131,7 @@ fun SecondClassAddScheduleDialog(
     uiScale: Float,
     onDismiss: () -> Unit,
     onSaved: () -> Unit,
+    activityEndTime: String? = null,
 ) {
     val context = LocalContext.current
     val colors = NongyuTheme.colors
@@ -163,6 +164,7 @@ fun SecondClassAddScheduleDialog(
     }
     var reminderEnabled by remember { mutableStateOf(true) }
     var showDatePicker by remember { mutableStateOf(false) }
+    var pendingConflict by remember { mutableStateOf<String?>(null) }
 
     Dialog(onDismissRequest = onDismiss) {
         Column(
@@ -235,6 +237,7 @@ fun SecondClassAddScheduleDialog(
                         { _, h, m ->
                             val picked = (h * 60 + m).coerceIn(0, 24 * 60 - 15)
                             startMinute = picked
+                            pendingConflict = null
                             if (endMinute <= picked) {
                                 endMinute = (picked + 60).coerceAtMost(24 * 60)
                             }
@@ -261,6 +264,7 @@ fun SecondClassAddScheduleDialog(
                         { _, h, m ->
                             val picked = h * 60 + m
                             endMinute = picked.coerceIn(startMinute + 15, 24 * 60)
+                            pendingConflict = null
                         },
                         initMin / 60,
                         initMin % 60,
@@ -299,6 +303,15 @@ fun SecondClassAddScheduleDialog(
             }
 
             Spacer(Modifier.height(16.dp))
+            if (pendingConflict != null) {
+                Text(
+                    text = "与「${pendingConflict}」时间冲突，再次点击「保存」仍要添加",
+                    color = Color(0xFFC6362B),
+                    fontSize = (11f * uiScale).sp,
+                    lineHeight = (15f * uiScale).sp,
+                    modifier = Modifier.padding(bottom = 8.dp),
+                )
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 DialogActionButton(
                     text = "取消",
@@ -369,9 +382,58 @@ fun SecondClassAddScheduleDialog(
                                 nowIso = now,
                             ).copy(reminderEnabled = reminderEnabled)
                         }
+                        // 时间冲突提示：首次遇到冲突只提示，再次点保存才继续写入
+                        if (settings.activityScheduleConflictWarn && pendingConflict == null) {
+                            val existingSchedules =
+                                com.nongyu.appplus.shell.state.CurrentSchedulesHolder.schedules
+                            val courses = runCatching {
+                                com.nongyu.appplus.timetable.data.LocalCourseReader.read(context)
+                            }.getOrDefault(emptyList())
+                            val conflict = entries.mapIndexedNotNull { idx, entry ->
+                                val entryWeek = if (idx == 0) {
+                                    week
+                                } else {
+                                    SecondClassScheduleLogic.termWeekOf(
+                                        defaultEnd?.toLocalDate() ?: date,
+                                        TermStartHolder.current,
+                                    )
+                                }
+                                com.nongyu.appplus.secondclass.logic.SecondClassScheduleConflict.findConflict(
+                                    target = entry,
+                                    targetWeek = entryWeek,
+                                    existingSchedules = existingSchedules + entries.take(idx),
+                                    courses = courses,
+                                )
+                            }.firstOrNull()
+                            if (conflict != null) {
+                                pendingConflict = conflict.title
+                                showTextToast(context, "时间冲突：${conflict.title}", uiScale)
+                                return@DialogActionButton
+                            }
+                        }
                         api.upsertAll(entries)
+                        // 关注这个活动（已加课表日程）→ 按设置排报名开始/截止提醒
+                        com.nongyu.appplus.secondclass.data.SecondClassActivityReminderStore(context).upsert(
+                            com.nongyu.appplus.secondclass.data.WatchedSecondClassActivity(
+                                actId = actId,
+                                title = title,
+                                signupStartTime = signupStartTime,
+                                signupEndTime = signupEndTime,
+                                fromSchedule = true,
+                            ),
+                        )
+                        // 记录二课活动日程关联，供「活动结束后自动清理日程」使用
+                        com.nongyu.appplus.secondclass.data.SecondClassScheduleLinkStore(context).upsert(
+                            actId = actId,
+                            scheduleIds = entries.map { it.id },
+                            cleanupAtTime = activityEndTime ?: signupEndTime,
+                        )
                         // 日程有独立的 per-entry 提醒，写入后立即按最新日程重排提醒
                         CourseReminderScheduler.reschedule(context, SettingsStore(context).read())
+                        com.nongyu.appplus.secondclass.data.SecondClassActivityReminderScheduler.reschedule(
+                            context,
+                            SettingsStore(context).read(),
+                        )
                         showTextToast(context, "已添加到课表日程", uiScale)
                         onSaved()
                     },
@@ -386,7 +448,7 @@ fun SecondClassAddScheduleDialog(
             currentDate = date,
             uiScale = uiScale,
             classDays = emptySet(),
-            onPick = { picked -> date = picked },
+            onPick = { picked -> date = picked; pendingConflict = null },
             onDismiss = { showDatePicker = false },
         )
     }

@@ -13,6 +13,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -51,6 +52,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -151,6 +154,8 @@ fun TimetableScreen(
     /** 外部持久化的日/周视图状态（与设置页同步）。 */
     externalDayMode: Boolean? = null,
     onExternalDayModeChange: ((Boolean) -> Unit)? = null,
+    /** 设置「显示周末」：关闭后周视图只渲染周一..周五，日视图不切到周末。 */
+    showWeekends: Boolean = true,
 ) {
     val colors = NongyuTheme.colors
     val density = LocalDensity.current
@@ -220,6 +225,9 @@ fun TimetableScreen(
             }
         }
         var currentDay by remember { mutableStateOf(today.dayOfWeek.value - 1) }
+        LaunchedEffect(showWeekends) {
+            if (!showWeekends && currentDay > 4) currentDay = 4
+        }
         // 点左上角周次表头 → 打开日历快速跳转（周模式跳周、天模式跳天）
         var showJumpDialog by remember { mutableStateOf(false) }
 
@@ -374,6 +382,29 @@ fun TimetableScreen(
             )
         }
 
+        // ---- 课表背景图（基础版：选图 + 遮罩透明度，铺在最底层）----
+        val backgroundConfig by com.nongyu.appplus.timetable.data.TimetableBackgroundHolder.config
+        val backgroundBitmap = remember(backgroundConfig.imagePath) {
+            backgroundConfig.imagePath?.let { path ->
+                runCatching {
+                    android.graphics.BitmapFactory.decodeFile(path)?.asImageBitmap()
+                }.getOrNull()
+            }
+        }
+        if (backgroundBitmap != null) {
+            Image(
+                bitmap = backgroundBitmap,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.matchParentSize(),
+            )
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(Color.Black.copy(alpha = backgroundConfig.scrimAlpha)),
+            )
+        }
+
         // ---- 真实数据为空时的提示 ----
         //
         // 换掉 mock 之后，未登录 / 缓存未命中 / 解析后无可落格课程 都会让课表整片空白。
@@ -428,12 +459,16 @@ fun TimetableScreen(
                                 when {
                                     dragAccum <= -swipeThresholdPx -> {
                                         // 左滑：下一周 / 下一天，夹在合法范围内
-                                        if (dayMode) currentDay = (currentDay + 1) % 7
-                                        else currentWeek = (currentWeek + 1).coerceAtMost(maxWeek)
+                                        if (dayMode) {
+                                            val dayCount = if (showWeekends) 7 else 5
+                                            currentDay = (currentDay + 1) % dayCount
+                                        } else currentWeek = (currentWeek + 1).coerceAtMost(maxWeek)
                                     }
                                     dragAccum >= swipeThresholdPx -> {
-                                        if (dayMode) currentDay = (currentDay + 6) % 7
-                                        else currentWeek = (currentWeek - 1).coerceAtLeast(1)
+                                        if (dayMode) {
+                                            val dayCount = if (showWeekends) 7 else 5
+                                            currentDay = (currentDay + dayCount - 1) % dayCount
+                                        } else currentWeek = (currentWeek - 1).coerceAtLeast(1)
                                     }
                                 }
                                 dragAccum = 0f
@@ -459,8 +494,9 @@ fun TimetableScreen(
                     currentWeek = currentWeek,
                     totalWeeks = if (hasPostTermSchedules) maxWeek else TOTAL_WEEKS,
                     courses = weekCourses,
-                    // 按天模式只渲染那一天；-1 表示按周（七天全显）
+                    // 按天模式只渲染那一天；-1 表示按周
                     onlyDay = if (dayMode) currentDay else null,
+                    showWeekends = showWeekends,
                     scrollState = gridScrollState,
                     todayColumnIndex = if (currentWeek == thisWeek) today.dayOfWeek.value - 1 else -1,
                     nowMinuteOfDay = nowMinute.hour * 60 + nowMinute.minute,
@@ -617,15 +653,19 @@ fun TimetableScreen(
                             onDismissMorphedBar()
                         } else {
                             // 不带格子位置：由 Shell 弹「添加日程」表单（默认当前周的今天第 1 节）
-                            onAddScheduleFromToolbar(currentWeek, today.dayOfWeek.value - 1)
+                            onAddScheduleFromToolbar(
+                                currentWeek,
+                                (today.dayOfWeek.value - 1).coerceIn(0, if (showWeekends) 6 else 4),
+                            )
                         }
                     },
                 )
             }
 
             // ---- 非本周/非今日时的「回到本周」按钮（#16 决策：右侧贴边半圆）----
+            val todayDayIndex = (today.dayOfWeek.value - 1).coerceIn(0, if (showWeekends) 6 else 4)
             val showBack = if (dayMode) {
-                currentWeek != thisWeek || currentDay != (today.dayOfWeek.value - 1)
+                currentWeek != thisWeek || currentDay != todayDayIndex
             } else {
                 currentWeek != thisWeek
             }
@@ -641,7 +681,7 @@ fun TimetableScreen(
                         uiScale = uiScale,
                         onClick = {
                             currentWeek = thisWeek
-                            currentDay = today.dayOfWeek.value - 1
+                            currentDay = todayDayIndex
                         },
                     )
                 }

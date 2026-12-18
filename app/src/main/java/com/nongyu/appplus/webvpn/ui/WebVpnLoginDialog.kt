@@ -92,6 +92,7 @@ fun WebVpnLoginDialog(
     // 凭据来源：主登录页临时记忆优先；否则读弹窗里保存过的加密凭据。
     val settingsStore = remember { com.nongyu.appplus.settings.data.SettingsStore(context.applicationContext) }
     val saveCredPref = remember(request.nonce) { settingsStore.read().saveWebVpnCredentials }
+    val browserSettings = remember(request.nonce) { settingsStore.read() }
     val snapshot = remember(request.nonce) { PendingCampusCredential.take() }
     val stored = remember(request.nonce) { if (saveCredPref) credentialStore.read() else null }
     val byPhone = snapshot?.method == LoginMethod.CAMPUS_PHONE ||
@@ -254,6 +255,7 @@ fun WebVpnLoginDialog(
                         settings.domStorageEnabled = true
                         settings.cacheMode = WebSettings.LOAD_DEFAULT
                         settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+                        com.nongyu.appplus.settings.data.BrowserWebViewConfig.applyUserAgent(this, browserSettings)
                         CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
                         addJavascriptInterface(
                             object {

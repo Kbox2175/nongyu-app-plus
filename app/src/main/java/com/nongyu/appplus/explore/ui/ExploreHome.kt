@@ -791,11 +791,23 @@ fun ExploreHome(
                                 subColor = subColor,
                                 accent = accent,
                                 onClick = { bounds ->
+                                    // 用户画像开启时上报点击信号（旁路，不阻塞跳转）
+                                    val feedId = place.item.feedId
+                                    if (feedId > 0L) {
+                                        pullRefreshScope.launch {
+                                            ExploreRepository.recordClick(context, feedId)
+                                        }
+                                    }
                                     // 二课卡片：带上上游活动 id 跳活动详情页
                                     // （ExploreCardItem.sourceId 就是 FeedItemDto.sourceId = actId）
                                     if (place.item.category == ExploreCategory.SECOND_CLASS &&
                                         place.item.sourceId > 0L
                                     ) {
+                                        if (feedId > 0L) {
+                                            pullRefreshScope.launch {
+                                                ExploreRepository.recordEngage(context, feedId)
+                                            }
+                                        }
                                         if (bounds != null) {
                                             val palette = categoryPalette(place.item.category, isNight, accent)
                                             CardExpandCoordinator.capture(

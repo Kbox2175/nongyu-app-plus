@@ -109,6 +109,15 @@ fun SchoolSiteSheet(
 ) {
     val context = LocalContext.current
     val repo = remember(context) { SchoolSiteRepository(NetHolder.schoolSites(context)) }
+    val browserSettings = remember(context) {
+        com.nongyu.appplus.settings.data.SettingsStore(context).read()
+    }
+    val handleDismiss: () -> Unit = {
+        if (browserSettings.clearBrowserOnClose) {
+            com.nongyu.appplus.settings.data.BrowserWebViewConfig.clearWebData()
+        }
+        onDismiss()
+    }
     val colors = NongyuTheme.colors
     val bgColor = if (isNight) Color(0xFF141815) else Color.White
     val cardBg = if (isNight) Color(0xFF1E2420) else colors.surface.colorCard
@@ -185,7 +194,7 @@ fun SchoolSiteSheet(
         title = "学校网站",
         isNight = isNight,
         uiScale = uiScale,
-        onDismiss = onDismiss,
+        onDismiss = handleDismiss,
         modifier = modifier,
         showHeader = false,
         edgeToEdge = true,
@@ -214,7 +223,7 @@ fun SchoolSiteSheet(
                     cardBg = cardBg,
                     cardBorder = cardBorder,
                     desc = "退出学校网站",
-                    onClick = onDismiss,
+                    onClick = handleDismiss,
                 )
                 // 标签区：可见数量按可用宽度算，放不下的收进 V 展开菜单
                 var overflowExpanded by remember { mutableStateOf(false) }
@@ -655,6 +664,7 @@ fun SchoolSiteSheet(
                                 tab = tab,
                                 backRequest = backRequest,
                                 navigateTo = navigateTo,
+                                browserSettings = browserSettings,
                                 modifier = Modifier.fillMaxSize(),
                                 onUrlChanged = { url ->
                                     if (url != currentUrl) currentUrl = url
@@ -759,6 +769,7 @@ private fun SchoolWebView(
     tab: BrowserTab,
     backRequest: Int,
     navigateTo: String?,
+    browserSettings: com.nongyu.appplus.settings.model.SettingsSnapshot,
     modifier: Modifier = Modifier,
     onUrlChanged: (String) -> Unit,
     onTitleChanged: (String) -> Unit,
@@ -784,6 +795,7 @@ private fun SchoolWebView(
                 settings.cacheMode = WebSettings.LOAD_DEFAULT
                 settings.loadWithOverviewMode = true
                 settings.useWideViewPort = true
+                com.nongyu.appplus.settings.data.BrowserWebViewConfig.applyUserAgent(this, browserSettings)
                 webViewClient = object : WebViewClient() {
                     override fun onPageFinished(view: WebView, url: String) {
                         super.onPageFinished(view, url)

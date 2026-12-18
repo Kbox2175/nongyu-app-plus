@@ -205,6 +205,8 @@ fun TimetableGrid(
     courses: List<CourseEntry> = emptyList(),
     /** 非 null = 按天模式，只渲染这一天（0..6），该列占满课程区宽度。 */
     onlyDay: Int? = null,
+    /** 是否显示周六/周日列；按天模式下仅影响可切换到哪一天，不影响单天渲染。 */
+    showWeekends: Boolean = true,
     /** 纵向滚动状态（支持脱离 08:10–21:10 上下滑动查看全天 00:00–24:00）。 */
     scrollState: ScrollState = rememberScrollState(),
     /** 当前页对应的「今天」列索引（0..6）；非本周时传 -1（不显示外发光）。 */
@@ -253,6 +255,9 @@ fun TimetableGrid(
     onWeekHeaderClick: () -> Unit = {},
 ) {
     val coursesByDay = remember(courses) { courses.groupedByDay() }
+    val visibleDays = remember(showWeekends) {
+        if (showWeekends) WEEKDAY_LABELS.indices.toList() else (0..4).toList()
+    }
     // 课程名 → 色槽：保证**同屏课程必然不同色**（撞槽自动顺延），
     // 且结果只取决于课程名集合，与渲染顺序无关。
     val hueSlots = remember(courses) { CoursePalette.assignHueSlots(courses.map { it.name }) }
@@ -392,7 +397,7 @@ fun TimetableGrid(
             // 七天：每天都独占一个圆角盒子，盒子之间用 Arrangement.spacedBy 隔开。
             // 表头与网格必须用**同一份**要渲染的天，否则按天模式会「表头七天、网格一天」，
             // 列宽也对不上（实测天模式下课程卡消失、七天表头还在）。
-            val headerDays = onlyDay?.let { listOf(it) } ?: WEEKDAY_LABELS.indices.toList()
+            val headerDays = onlyDay?.let { listOf(it) } ?: visibleDays
             headerDays.forEach { day ->
                 val label = WEEKDAY_LABELS[day]
                 // 只有「显示的是本周」时，今天才高亮；切到别的周一律不高亮。
@@ -500,7 +505,7 @@ fun TimetableGrid(
                             leftColumnWidth = leftColumnWidth,
                             gap = gap,
                             uiScale = uiScale,
-                            dayCount = if (onlyDay != null) 1 else WEEKDAY_LABELS.size,
+                            dayCount = if (onlyDay != null) 1 else visibleDays.size,
                             labelColor = colors.surface.colorTextSecondary.copy(alpha = 0.65f),
                             lineColor = colors.surface.colorOutline.copy(alpha = 0.35f),
                             onTap = if (isBarMorphed) onDismissMorphedBar else null,
@@ -566,7 +571,7 @@ fun TimetableGrid(
                             leftColumnWidth = leftColumnWidth,
                             gap = gap,
                             uiScale = uiScale,
-                            dayCount = if (onlyDay != null) 1 else WEEKDAY_LABELS.size,
+                            dayCount = if (onlyDay != null) 1 else visibleDays.size,
                             labelColor = colors.surface.colorTextSecondary.copy(alpha = 0.65f),
                             lineColor = colors.surface.colorOutline.copy(alpha = 0.35f),
                             onTap = if (isBarMorphed) onDismissMorphedBar else null,
@@ -597,7 +602,7 @@ fun TimetableGrid(
                                 .padding(start = gap),
                             horizontalArrangement = Arrangement.spacedBy(gap),
                         ) {
-                            val daysToRender = onlyDay?.let { listOf(it) } ?: WEEKDAY_LABELS.indices.toList()
+                            val daysToRender = onlyDay?.let { listOf(it) } ?: visibleDays
                             for (day in daysToRender) {
                                 CourseDayColumn(
                                     courses = coursesByDay[day],

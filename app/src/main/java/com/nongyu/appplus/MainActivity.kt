@@ -76,6 +76,8 @@ class MainActivity : ComponentActivity() {
         val settingsSnapshot = com.nongyu.appplus.settings.data.SettingsStore(applicationContext).read()
         // 夜间模式设置灌入全局 holder：主题挂在根层，靠它响应设置变化。
         com.nongyu.appplus.settings.data.NightModeHolder.set(settingsSnapshot.nightMode)
+        // 课表背景图配置灌入 holder（本地文件路径 + 遮罩透明度）。
+        com.nongyu.appplus.timetable.data.TimetableBackgroundHolder.initialize(applicationContext)
         // 统一「完全禁止 WebVPN」设置与弹窗自动调度闸门（冷启动首帧前同步）
         com.nongyu.appplus.webvpn.data.WebVpnConsentStore.setDisabledBySettings(settingsSnapshot.disableWebVpn)
 

@@ -205,6 +205,32 @@ object SecondClassActivityParser {
     }
 
     /**
+     * 活动列表默认排序（对应设置 `activityDefaultSort`）：
+     * - 0 = 报名开始时间升序（读 `signUpTime`）
+     * - 1 = 活动开始时间升序（读 `startTime`）
+     * - 2 = 最近发布：当前列表数据只有报名/活动时间，**没有发布时间字段**，
+     *   无法在客户端正确计算，保持后端返回顺序；需后端补发布时间后再接入。
+     *
+     * 时间缺失或解析失败的条目排在最后，避免把未知时间当成最早。
+     */
+    fun sortActivities(
+        items: List<SecondClassActivityItem>,
+        mode: Int,
+    ): List<SecondClassActivityItem> {
+        if (mode !in 0..1) return items
+        val pickTime: (SecondClassActivityItem) -> String? =
+            if (mode == 1) { item -> item.startTime } else { item -> item.signUpTime }
+        return items.sortedWith(
+            compareBy<SecondClassActivityItem> { parseTime(pickTime(it)) == null }
+                .thenBy { parseTime(pickTime(it)) ?: java.time.LocalDateTime.MAX }
+                .thenBy { it.id },
+        )
+    }
+
+    private fun parseTime(raw: String?): java.time.LocalDateTime? =
+        SecondClassScheduleLogic.parseDateTime(raw)
+
+    /**
      * 报名方式码值 → 文案。
      *
      * 来源：APK 布局 `activity_launchedcampaign_three.xml` 选项顺序 + 字节码

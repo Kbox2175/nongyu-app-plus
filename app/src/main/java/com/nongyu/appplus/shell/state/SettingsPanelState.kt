@@ -136,6 +136,8 @@ fun rememberSettingsPanelState(): SettingsPanelState {
         store.write(currentSnapshot)
         com.nongyu.appplus.webvpn.data.WebVpnConsentStore.setDisabledBySettings(currentSnapshot.disableWebVpn)
         CourseReminderScheduler.reschedule(context, currentSnapshot)
+        com.nongyu.appplus.secondclass.data.SecondClassActivityReminderScheduler.reschedule(context, currentSnapshot)
+        com.nongyu.appplus.secondclass.data.SecondClassScheduleCleanup.cleanupIfEnabled(context)
         // 开学日期写进课表层 SSOT，供周次/日历/考勤全链路消费
         TermStartHolder.initialize(
             if (currentSnapshot.termStartEpochDay == 0L) {

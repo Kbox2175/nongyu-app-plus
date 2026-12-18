@@ -85,6 +85,7 @@ fun TimetableTab(
         onExternalDayModeChange = { settingsState.dayMode = it },
         colorConfig = settingsState.cardColorConfig,
         nonUniformTimeAxis = settingsState.snapshot.nonUniformTimeAxis,
+        showWeekends = settingsState.showWeekends,
         onUpdateSchedule = onUpdateSchedule,
         onAddScheduleFromToolbar = onOpenFromToolbar,
         // 日程卡只有开/关两态（维护者：「只有开关两态，拉下去就是关了这个卡片」）：

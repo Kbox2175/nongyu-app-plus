@@ -5,6 +5,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -13,7 +14,10 @@ import android.webkit.WebStorage
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -37,6 +41,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -53,7 +58,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -556,11 +563,112 @@ fun SettingsSubpageBody(
                     }
 
                     SettingsSubpage.TimetableBackground -> {
+                        val bgStore = remember(context) {
+                            com.nongyu.appplus.timetable.data.TimetableBackgroundStore(context)
+                        }
+                        var bgConfig by remember {
+                            mutableStateOf(com.nongyu.appplus.timetable.data.TimetableBackgroundHolder.config.value)
+                        }
+                        val picker = rememberLauncherForActivityResult(
+                            contract = ActivityResultContracts.OpenDocument(),
+                        ) { uri ->
+                            if (uri != null) {
+                                val ok = bgStore.saveImageFromUri(uri)
+                                if (ok) {
+                                    val next = bgStore.load()
+                                    bgConfig = next
+                                    com.nongyu.appplus.timetable.data.TimetableBackgroundHolder.set(next)
+                                    showTextToast(context, "已设置课表背景", uiScale = uiScale)
+                                } else {
+                                    showTextToast(context, "图片保存失败，请换一张图片", uiScale = uiScale)
+                                }
+                            }
+                        }
+                        val preview = remember(bgConfig.imagePath) {
+                            bgConfig.imagePath?.let { path ->
+                                runCatching { BitmapFactory.decodeFile(path)?.asImageBitmap() }.getOrNull()
+                            }
+                        }
                         SubpageInfoCard(
-                            title = "课表背景图片",
-                            body = "当前使用主题默认浅绿网格背景；自定义课表背景图裁剪与透明度调节将在皮肤包扩展中开放。",
+                            title = "当前背景",
+                            body = if (bgConfig.imagePath != null) {
+                                "已设置自定义课表背景；下方可调整遮罩透明度，让文字保持可读。"
+                            } else {
+                                "当前使用主题默认背景；可从相册选择一张图片作为课表背景。"
+                            },
                             titleColor = titleColor,
                             subColor = subColor,
+                        )
+                        if (preview != null) {
+                            Image(
+                                bitmap = preview,
+                                contentDescription = "课表背景预览",
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(160.dp)
+                                    .clip(RoundedCornerShape(14.dp)),
+                                contentScale = ContentScale.Crop,
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(accent)
+                                    .clickable { picker.launch(arrayOf("image/*")) }
+                                    .padding(vertical = 11.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = if (bgConfig.imagePath != null) "更换图片" else "选择图片",
+                                    color = Color.White,
+                                    fontSize = (13f * uiScale).sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
+                            if (bgConfig.imagePath != null) {
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(titleColor.copy(alpha = 0.08f))
+                                        .clickable {
+                                            bgStore.clearImage()
+                                            val next = bgStore.load()
+                                            bgConfig = next
+                                            com.nongyu.appplus.timetable.data.TimetableBackgroundHolder.set(next)
+                                            showTextToast(context, "已移除课表背景", uiScale = uiScale)
+                                        }
+                                        .padding(vertical = 11.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = "移除背景",
+                                        color = titleColor,
+                                        fontSize = (13f * uiScale).sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                }
+                            }
+                        }
+                        Text(
+                            text = "遮罩透明度：${(bgConfig.scrimAlpha * 100).toInt()}%",
+                            color = subColor,
+                            fontSize = (12f * uiScale).sp,
+                        )
+                        Slider(
+                            value = bgConfig.scrimAlpha,
+                            onValueChange = { value ->
+                                val next = bgConfig.copy(scrimAlpha = value)
+                                bgConfig = next
+                                bgStore.saveScrimAlpha(value)
+                                com.nongyu.appplus.timetable.data.TimetableBackgroundHolder.set(next)
+                            },
+                            valueRange = 0f..0.8f,
                         )
                     }
 
@@ -1249,6 +1357,28 @@ fun SettingsSubpageBody(
                             titleColor = titleColor,
                             subColor = subColor,
                         )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(accent)
+                                .clickable {
+                                    val intent = Intent(
+                                        Intent.ACTION_VIEW,
+                                        Uri.parse("https://github.com/NongyuSystem"),
+                                    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    runCatching { context.startActivity(intent) }
+                                }
+                                .padding(vertical = 11.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = "打开农屿 GitHub 组织",
+                                color = Color.White,
+                                fontSize = (13f * uiScale).sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
                     }
 
             is SettingsSubpage.Feedback -> Unit
@@ -1346,11 +1476,7 @@ private fun OriginalTimetableWebDialog(
     val browserPrefs = remember(context) { SettingsStore(context).read() }
     val closeAndMaybeClear = {
         if (browserPrefs.clearBrowserOnClose) {
-            runCatching {
-                WebStorage.getInstance().deleteAllData()
-                CookieManager.getInstance().removeAllCookies(null)
-                CookieManager.getInstance().flush()
-            }
+            com.nongyu.appplus.settings.data.BrowserWebViewConfig.clearWebData()
         }
         onDismiss()
     }
@@ -1415,10 +1541,7 @@ private fun OriginalTimetableWebDialog(
                     WebView(ctx).apply {
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
-                        if (browserPrefs.browserUaMode == BrowserUaMode.DESKTOP) {
-                            settings.userAgentString =
-                                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
-                        }
+                        com.nongyu.appplus.settings.data.BrowserWebViewConfig.applyUserAgent(this, browserPrefs)
                         webViewClient = WebViewClient()
                         val targetUrl = if (browserPrefs.alwaysUseWebVpnInBrowser && !browserPrefs.disableWebVpn) {
                             com.nongyu.appplus.webvpn.model.WebVpnGateway.ORIGIN

@@ -218,6 +218,31 @@ class SecondClassActivityParserTest {
     }
 
     @Test
+    fun `sortActivities 按报名开始或活动开始升序且未知时间排最后`() {
+        val list = SecondClassActivityParser.parseMyActList(
+            Json.parseToJsonElement(
+                """
+                [
+                  {"id":"1","title":"B","signUpTime":"2026-12-03 08:00","startTime":"2026-12-10 09:00"},
+                  {"id":"2","title":"A","signUpTime":"2026-12-01 08:00","startTime":"2026-12-20 09:00"},
+                  {"id":"3","title":"C","startTime":"2026-12-05 09:00"}
+                ]
+                """.trimIndent(),
+            ),
+        )
+        assertEquals(
+            listOf("2", "1", "3"),
+            SecondClassActivityParser.sortActivities(list, 0).map { it.id },
+        )
+        assertEquals(
+            listOf("3", "1", "2"),
+            SecondClassActivityParser.sortActivities(list, 1).map { it.id },
+        )
+        // 最近发布需要发布时间字段，当前没有时保持后端原顺序
+        assertEquals(listOf("1", "2", "3"), SecondClassActivityParser.sortActivities(list, 2).map { it.id })
+    }
+
+    @Test
     fun `signUpTypeLabel 码值映射报名方式`() {
         // 码值来自 APK activity_launchedcampaign_three 布局 + LaunchedCampaignThreeActivity 字节码
         assertEquals("报名制", SecondClassActivityParser.signUpTypeLabel("1"))

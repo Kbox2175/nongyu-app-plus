@@ -8,6 +8,7 @@ import com.nongyu.appplus.explore.model.ExploreFeedSnapshot
 import com.nongyu.appplus.explore.model.ExploreQueryState
 import com.nongyu.appplus.net.NetHolder
 import com.nongyu.appplus.net.model.FeedItemDto
+import com.nongyu.appplus.net.model.FeedItemRefRequest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -63,6 +64,31 @@ object ExploreRepository {
             isLoadingMore = false,
             errorMessage = "暂时无法连接到校园服务，请检查网络后重试",
         )
+    }
+
+    /**
+     * 上报一次内容流点击信号。`userProfilingEnabled` 关闭时完全不上报。
+     * 失败静默（信号上报是旁路，不影响浏览）。
+     */
+    suspend fun recordClick(context: Context, itemId: Long) {
+        if (itemId <= 0L) return
+        val appCtx = context.applicationContext
+        if (!com.nongyu.appplus.settings.data.SettingsStore(appCtx).read().userProfilingEnabled) return
+        withContext(Dispatchers.IO) {
+            runCatching { NetHolder.feed(appCtx).recordClick(FeedItemRefRequest(itemId)) }
+        }
+    }
+
+    /**
+     * 上报一次内容流互动信号（如打开二课活动详情）。`userProfilingEnabled` 关闭时完全不上报。
+     */
+    suspend fun recordEngage(context: Context, itemId: Long) {
+        if (itemId <= 0L) return
+        val appCtx = context.applicationContext
+        if (!com.nongyu.appplus.settings.data.SettingsStore(appCtx).read().userProfilingEnabled) return
+        withContext(Dispatchers.IO) {
+            runCatching { NetHolder.feed(appCtx).recordEngage(FeedItemRefRequest(itemId)) }
+        }
     }
 
     private fun mapFeedItem(dto: FeedItemDto, idx: Int): ExploreCardItem {

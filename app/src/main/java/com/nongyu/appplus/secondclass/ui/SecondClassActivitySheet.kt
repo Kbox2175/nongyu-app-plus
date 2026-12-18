@@ -54,6 +54,7 @@ import com.nongyu.appplus.design.rememberCardExpandBounds
 import com.nongyu.appplus.design.showTextToast
 import com.nongyu.appplus.profile.ui.ProfileSubpageScaffold
 import com.nongyu.appplus.secondclass.data.SecondClassActivityRepository
+import com.nongyu.appplus.secondclass.data.SecondClassListFilterStore
 import com.nongyu.appplus.secondclass.logic.SecondClassActivityParser
 import com.nongyu.appplus.secondclass.logic.SecondClassScheduleLogic
 import com.nongyu.appplus.secondclass.model.SecondClassActivityContact
@@ -92,9 +93,35 @@ fun SecondClassActivityListSheet(
     var loading by remember { mutableStateOf(false) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
     var activities by remember { mutableStateOf<List<SecondClassActivityItem>>(emptyList()) }
-    var searchQuery by remember { mutableStateOf("") }
-    var showFilterBar by remember { mutableStateOf(false) }
-    var selectedType by remember { mutableStateOf<String?>(null) }
+    val settings = remember(visible) {
+        com.nongyu.appplus.settings.data.SettingsStore(context).read()
+    }
+    val filterStore = remember(context) { SecondClassListFilterStore(context) }
+    val restoredFilter = remember(visible, settings.activityRememberFilter) {
+        if (settings.activityRememberFilter) {
+            filterStore.load()
+        } else {
+            SecondClassListFilterStore.SavedFilter()
+        }
+    }
+    var searchQuery by remember(visible, settings.activityRememberFilter) {
+        mutableStateOf(restoredFilter.query)
+    }
+    var showFilterBar by remember(visible, settings.activityRememberFilter) {
+        mutableStateOf(restoredFilter.selectedType != null)
+    }
+    var selectedType by remember(visible, settings.activityRememberFilter) {
+        mutableStateOf(restoredFilter.selectedType)
+    }
+
+    LaunchedEffect(visible, searchQuery, selectedType, settings.activityRememberFilter) {
+        if (!visible) return@LaunchedEffect
+        if (settings.activityRememberFilter) {
+            filterStore.save(searchQuery, selectedType)
+        } else {
+            filterStore.clear()
+        }
+    }
 
     LaunchedEffect(visible) {
         if (!visible) return@LaunchedEffect
@@ -118,8 +145,11 @@ fun SecondClassActivityListSheet(
     val typeOptions = remember(activities) {
         activities.mapNotNull { it.typeName?.takeIf { t -> t.isNotBlank() } }.distinct()
     }
-    val filtered = remember(activities, searchQuery, selectedType) {
-        SecondClassActivityParser.filterActivities(activities, searchQuery, selectedType)
+    val filtered = remember(activities, searchQuery, selectedType, settings.activityDefaultSort) {
+        SecondClassActivityParser.sortActivities(
+            SecondClassActivityParser.filterActivities(activities, searchQuery, selectedType),
+            settings.activityDefaultSort,
+        )
     }
 
     Box {
@@ -356,7 +386,39 @@ fun SecondClassActivityDetailSheet(
         detail = null
         contact = SecondClassActivityContact()
         when (val res = repo.activityDetail(actId)) {
-            is SecondClassActivityRepository.DetailResult.Ok -> detail = res.detail
+            is SecondClassActivityRepository.DetailResult.Ok -> {
+                detail = res.detail
+                // 已收藏的活动也纳入报名提醒；取消收藏后移除收藏来源的关注
+                val watchStore = com.nongyu.appplus.secondclass.data.SecondClassActivityReminderStore(context)
+                when (res.detail.collectFlag) {
+                    "1" -> {
+                        watchStore.upsert(
+                            com.nongyu.appplus.secondclass.data.WatchedSecondClassActivity(
+                                actId = actId,
+                                title = res.detail.title,
+                                signupStartTime = res.detail.signupStartTime,
+                                signupEndTime = res.detail.signupEndTime,
+                                fromCollect = true,
+                            ),
+                        )
+                        com.nongyu.appplus.secondclass.data.SecondClassActivityReminderScheduler.reschedule(
+                            context,
+                            com.nongyu.appplus.settings.data.SettingsStore(context).read(),
+                        )
+                    }
+                    null -> Unit
+                    else -> {
+                        watchStore.removeSource(
+                            actId,
+                            com.nongyu.appplus.secondclass.data.SecondClassActivityReminderStore.WatchSource.COLLECT,
+                        )
+                        com.nongyu.appplus.secondclass.data.SecondClassActivityReminderScheduler.reschedule(
+                            context,
+                            com.nongyu.appplus.settings.data.SettingsStore(context).read(),
+                        )
+                    }
+                }
+            }
             is SecondClassActivityRepository.DetailResult.Error -> errorMsg = res.message
         }
         contact = repo.activityContact(actId)
@@ -659,6 +721,7 @@ fun SecondClassActivityDetailSheet(
                 showScheduleDialog = false
                 showNearbyDialog = false
             },
+            activityEndTime = detail?.endTime,
         )
     }
 }
