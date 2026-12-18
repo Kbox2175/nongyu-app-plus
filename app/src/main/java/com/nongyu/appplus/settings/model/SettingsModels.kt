@@ -236,7 +236,7 @@ data class SettingsSnapshot(
     val activityScheduleTitlePrefix: Boolean = true,
     /** 日程备注带活动 ID。 */
     val activityScheduleNoteActId: Boolean = true,
-    /** 默认时长：0 = 取活动时长，1 = 固定 1 小时。 */
+    /** 默认时长：0 = 取报名截止时间（同日有截止时间则用，否则 1 小时），1 = 固定 1 小时。 */
     val activityScheduleDurationMode: Int = 0,
     /** 活动列表默认排序：0 报名开始、1 活动开始、2 最近发布。 */
     val activityDefaultSort: Int = 0,

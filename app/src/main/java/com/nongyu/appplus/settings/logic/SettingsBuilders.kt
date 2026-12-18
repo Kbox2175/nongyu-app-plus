@@ -325,9 +325,9 @@ object ActivitySettings {
             ),
             SettingsChoiceEntry(
                 key = Keys.ScheduleDuration,
-                title = "默认日程时长",
-                subtitle = "添加日程时自动填入的时长",
-                options = listOf("取活动时长", "固定 1 小时"),
+                title = "报名日程默认时长",
+                subtitle = "添加到课表时自动填入的时长：按报名开始到报名截止，同日无截止时间则按 1 小时",
+                options = listOf("取报名截止时间", "固定 1 小时"),
                 selectedIndex = snapshot.activityScheduleDurationMode.coerceIn(0, 1),
             ),
             SettingsActionEntry(
