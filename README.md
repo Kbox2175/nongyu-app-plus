@@ -203,9 +203,16 @@ app/src/main/java/com/nongyu/appplus/
 > admin 线 `versionCode 999 / 9.9.9admin`（`com.nongyu.appplus.admin`，管理端调试用）。
 > 递增时要认准改哪一个，别把 admin 的 999 当成正式版本。
 
-发布流程：
-1. 递增版本号并提交
-2. 推送分支，建 GitHub Release 并上传 `app-release.apk`
+发布流程（2026-12-18 起有 CI 自动化）：
+
+1. 递增版本号并提交到 `master`
+2. 推送 `v<versionName>` 标签（如 `v0.0.85test`），GitHub Actions `Release` 工作流会：
+   - 跑单测并构建 `app/build/outputs/apk/user/release/app-user-release.apk`；
+   - 创建/更新 GitHub Release 并上传 `app-user-release.apk`；
+   - 推送 `release-assets` 分支到 Gitee，并触发后端仓库的 Gitee Go 服务端发布
+     （登记整包 + 用 hdiffz 为最近 10 个旧版本生成增量补丁）；
+   - 也可在 Actions 页面手动 `workflow_dispatch` 指定已有 tag 重跑发布。
+   - 仓库 Secrets 需要 `GITEE_USER`、`GITEE_PASS`、`GOOGLE_SERVICES_JSON_B64`。
 3. **release 包装机验证不崩** —— R8 的风险不是构建失败，而是「构建成功但运行时某个入口崩」
 
 ## 文档

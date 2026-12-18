@@ -68,6 +68,9 @@ Windows 下用 `gradlew.bat`。详细版本约束与踩坑见 `README.md`（尤�
      文件用 `content=base64` + `encoding=base64`，必须经 `--input JSON 文件` 提交（`-f` 会把内容当字面量）。
    - 可复现命令见 `docs/research/build-0.0.1test.md`。
 3. **建 GitHub Release 并上传 APK**：`gh release create v<versionName> app/build/outputs/apk/release/app-release.apk --target master`，tag 用 `v<versionName>`。
+   - 2026-12-18 起：也可以只推送 `v<versionName>` 标签，由 `.github/workflows/release.yml`
+     自动跑单测 + `assembleUserRelease`、创建/更新 GitHub Release、推送 `release-assets`
+     分支到 Gitee 并触发后端 Gitee Go 登记整包/生成增量补丁；仍须先完成第 1 步递增版本号。
 
 版本号、Release tag、APK 三者必须一一对应。
 
