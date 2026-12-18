@@ -1,0 +1,174 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: '要发布的 tag（如 v0.0.85test）'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android platform/build-tools
+        run: |
+          set -euo pipefail
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager --install "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+
+      - name: Restore google-services.json
+        env:
+          GOOGLE_SERVICES_JSON_B64: ${{ secrets.GOOGLE_SERVICES_JSON_B64 }}
+        run: |
+          set -euo pipefail
+          if [ -z "${GOOGLE_SERVICES_JSON_B64:-}" ]; then
+            echo "缺少 GitHub Secret GOOGLE_SERVICES_JSON_B64" >&2
+            exit 1
+          fi
+          echo "$GOOGLE_SERVICES_JSON_B64" | base64 -d > app/google-services.json
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: 读取并校验版本号
+        id: ver
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="${{ inputs.tag }}"
+          else
+            TAG="${GITHUB_REF_NAME}"
+          fi
+          VERSION_NAME=$(grep -oP 'versionName\s*=\s*"\K[^"]+' app/build.gradle.kts | head -1)
+          VERSION_CODE=$(grep -oP 'versionCode\s*=\s*\K[0-9]+' app/build.gradle.kts | head -1)
+          if [ "v$VERSION_NAME" != "$TAG" ]; then
+            echo "tag=$TAG 与 app/build.gradle.kts versionName=$VERSION_NAME 不一致" >&2
+            exit 1
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
+          echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
+
+      - name: 测试 + 构建 Release APK
+        run: |
+          set -euo pipefail
+          chmod +x gradlew
+          ./gradlew --no-daemon :app:testUserDebugUnitTest :app:assembleUserRelease
+
+      - name: 准备发布产物（APK + release.json）
+        env:
+          VERSION_NAME: ${{ steps.ver.outputs.version_name }}
+          VERSION_CODE: ${{ steps.ver.outputs.version_code }}
+        run: |
+          set -euo pipefail
+          APK=app/build/outputs/apk/user/release/app-user-release.apk
+          test -f "$APK"
+          cp "$APK" app-user-release.apk
+          SHA=$(sha256sum app-user-release.apk | awk '{print $1}')
+          SIZE=$(stat -c%s app-user-release.apk)
+          CHANGELOG=$(git log -1 --pretty=%s)
+          jq -n \
+            --arg applicationId "com.nongyu.appplus" \
+            --argjson versionCode "$VERSION_CODE" \
+            --arg versionName "$VERSION_NAME" \
+            --argjson minSdk 26 \
+            --argjson minSupportedVersionCode 0 \
+            --arg changelog "$CHANGELOG" \
+            --arg sha256 "$SHA" \
+            --argjson size "$SIZE" \
+            '{applicationId:$applicationId, versionCode:$versionCode, versionName:$versionName, minSdk:$minSdk, minSupportedVersionCode:$minSupportedVersionCode, changelog:$changelog, sha256:$sha256, size:$size}' \
+            > release.json
+          echo "sha256=$SHA" >> "$GITHUB_OUTPUT"
+          echo "size=$SIZE" >> "$GITHUB_OUTPUT"
+
+      - name: 创建/更新 GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.ver.outputs.tag }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" app-user-release.apk --clobber
+          else
+            gh release create "$TAG" app-user-release.apk --title "$TAG" --notes "自动构建发布 $TAG" --verify-tag
+          fi
+
+      - name: 推送到 Gitee release-assets 分支
+        env:
+          GITEE_USER: ${{ secrets.GITEE_USER }}
+          GITEE_PASS: ${{ secrets.GITEE_PASS }}
+          VERSION_NAME: ${{ steps.ver.outputs.version_name }}
+        run: |
+          set -euo pipefail
+          if [ -z "${GITEE_USER:-}" ] || [ -z "${GITEE_PASS:-}" ]; then
+            echo "缺少 GITEE_USER / GITEE_PASS secrets" >&2
+            exit 1
+          fi
+          AUTH=$(printf '%s' "${GITEE_USER}:${GITEE_PASS}" | base64 -w0)
+          rm -rf /tmp/gitee-assets && mkdir -p /tmp/gitee-assets
+          cp app-user-release.apk release.json /tmp/gitee-assets/
+          cd /tmp/gitee-assets
+          git init -q
+          git config user.email "actions@nongyu.local"
+          git config user.name "nongyu-ci"
+          git add .
+          git commit -q -m "release ${VERSION_NAME}"
+          git branch -M release-assets
+          git -c http.extraHeader="Authorization: Basic ${AUTH}" push --force \
+            https://gitee.com/drayee/nongyu-app-plus.git release-assets
+
+      - name: 触发后端 Gitee Go 服务端发布（上传 APK + 生成增量补丁）
+        env:
+          GITEE_USER: ${{ secrets.GITEE_USER }}
+          GITEE_PASS: ${{ secrets.GITEE_PASS }}
+          VERSION_NAME: ${{ steps.ver.outputs.version_name }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          # 等 Gitee 客户端 master 上出现服务端发布脚本（镜像同步完成）
+          for i in $(seq 1 48); do
+            if curl -fsSL "https://gitee.com/drayee/nongyu-app-plus/raw/master/deploy/gitee_release.py" -o /dev/null; then
+              echo "Gitee 客户端 master 已同步发布脚本"
+              break
+            fi
+            echo "等待客户端 Gitee master 同步 ($i/48)"
+            sleep 5
+          done
+          if ! curl -fsSL "https://gitee.com/drayee/nongyu-app-plus/raw/master/deploy/gitee_release.py" -o /dev/null; then
+            echo "等待客户端 Gitee master 同步超时" >&2
+            exit 1
+          fi
+          AUTH=$(printf '%s' "${GITEE_USER}:${GITEE_PASS}" | base64 -w0)
+          rm -rf /tmp/backend-tag && mkdir -p /tmp/backend-tag
+          git clone --depth 1 https://gitee.com/drayee/nongyu-backend-plus.git /tmp/backend-tag
+          cd /tmp/backend-tag
+          DEPLOY_TAG="deploy-app-${VERSION_NAME}-${RUN_NUMBER}"
+          git tag "$DEPLOY_TAG"
+          git -c http.extraHeader="Authorization: Basic ${AUTH}" push \
+            https://gitee.com/drayee/nongyu-backend-plus.git "refs/tags/${DEPLOY_TAG}"
