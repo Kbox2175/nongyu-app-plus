@@ -49,36 +49,70 @@
 - 不要新建 `dev-run.ps1` 之类的并行启动脚本。
 
 ```bash
-./gradlew :app:assembleRelease        # 发布包（R8 + 资源收缩 + 不 debuggable）
-# 产物：app/build/outputs/apk/release/app-release.apk
+./gradlew :app:assembleUserRelease      # 普通用户发布包（R8 + 资源收缩 + 不 debuggable）
+# 产物：app/build/outputs/apk/user/release/app-user-release.apk
 ```
 
-调试时仍可用 `./gradlew :app:assembleDebug`（不收缩、断点/堆栈可读），但**对外发布的产物必须是 release 包**。
+调试时仍可用 `./gradlew :app:assembleUserDebug`（不收缩、断点/堆栈可读），但**对外发布的产物必须是 release 包**。
 
 Windows 下用 `gradlew.bat`。详细版本约束与踩坑见 `README.md`（尤其 Compose BOM 版本锁定的原因）。
 
-### 打包发布流程（强制）
+### 发版须知（强制，2026-12-19 更新）
 
-**每次打包都必须同时做三件事，缺一不可**：
+**发版只走 CI，不手工上传 APK 到服务器；单测必须先绿。**
 
-1. **递增版本号**：`app/build.gradle.kts` 的 `versionCode` 与 `versionName` 都要更新（`versionCode` 必须严格递增才能覆盖安装）。
-2. **提交到 GitHub**：按全局 AGENTS.md 的提交规范 `git add .` + `git commit`，然后推送。
-   - 本机 `git push` 可能被重置（`Recv failure: Connection was reset`）。此时用 `gh api` 走 GitHub Git Data API：
-     建 blob → create tree（`base_tree` = 远端 HEAD 的 tree sha）→ create commit（`parents` = 远端 HEAD）→ PATCH `git/refs/heads/master`。
-     文件用 `content=base64` + `encoding=base64`，必须经 `--input JSON 文件` 提交（`-f` 会把内容当字面量）。
-   - 可复现命令见 `docs/research/build-0.0.1test.md`。
-3. **建 GitHub Release 并上传 APK**：`gh release create v<versionName> app/build/outputs/apk/release/app-release.apk --target master`，tag 用 `v<versionName>`。
-   - 2026-12-18 起：也可以只推送 `v<versionName>` 标签，由 `.github/workflows/release.yml`
-     自动跑单测 + `assembleUserRelease`、创建/更新 GitHub Release、推送 `release-assets`
-     分支到 Gitee 并触发后端 Gitee Go 登记整包/生成增量补丁；仍须先完成第 1 步递增版本号。
-   - **发布签名必须固定**：`release.yml` 从 GitHub Secrets 取 `RELEASE_KEYSTORE_B64` 等四个
-     Secret 解出 keystore 签名；本机无这些环境变量时 `build.gradle.kts` 退回 debug 签名，
-     只用于本地开发。同一 applicationId 的更新必须与已安装包证书指纹一致，否则安装器报
-     「签名不一致」。当前沿用的证书是 `SHA256=5A7EA1FF88548BECBA5AAF42EDC73D5A4E44E8613D4377EE3599DD8B385AD96B`。
+1. **递增版本号**：`app/build.gradle.kts` 的 `defaultConfig` 里 `versionCode` 与
+   `versionName` 都要更新（`versionCode` 必须严格递增）。管理端 `admin` flavor 的
+   `versionCode = 999` / `versionName = "9.9.9admin"` 是独立版本线，不要拿它当正式版本。
+   已登记到服务器的 `versionCode` **不可覆盖**：同一版本号重复上传不会更新已有 APK/补丁，
+   要重新发布必须递增 `versionCode`；只有修历史坏版本时才按特殊流程先删服务器版本再重传。
+2. **构建任务**：`./gradlew --no-daemon :app:testUserDebugUnitTest :app:assembleUserRelease`。
+   产物在 `app/build/outputs/apk/user/release/app-user-release.apk`
+   （不要用 debug 包对外发布）。
+3. **先推 `master` 等 CI 绿**：`.github/workflows/ci.yml` 在 push `master` / PR 上跑
+   `testUserDebugUnitTest` + `assembleUserRelease`。CI 失败不得发版。
+4. **推 `v<versionName>` 标签自动发布**：
+   - `.github/workflows/release.yml` 监听 `v*` 标签；tag 必须与 `versionName` 完全一致
+     （`v0.0.85test` ↔ `versionName = "0.0.85test"`）；也可在 Actions 页面手动
+     `workflow_dispatch` 填 `tag` 重发。
+   - 流水线会：校验版本 → `assembleUserRelease` → 创建/更新 GitHub Release 并上传
+     `app-user-release.apk` → 把 APK + `release.json` 推到 **GitHub 的 `release-assets`
+     分支** → 等镜像同步到 Gitee → 推 `deploy-app-<versionName>-<run>` 标签到后端仓库 Gitee。
+   - 发布流水线**不再跑单测**（由第 3 步 CI 负责）；重发历史 tag 时必须确保该 tag 指向的
+     提交含当前 `build.gradle.kts` 的签名配置，否则仍会用旧构建配置。
+   - 后端仓库 `.workflow/app-release.yml`（Gitee Go 主机组 `nongyu-prod`，服务器执行）会拉
+     `release-assets`，通过 `POST /admin/releases` 登记整包，并用 hdiffz 为最近 K=10 个
+     旧版本生成 / 上传增量补丁（补丁先 hpatchz 回放校验，体积 ≥65% 整包跳过）。
+   - 客户端仓库不需要也不应再开通 Gitee Go；服务端流水线在 `nongyu-backend-plus` 仓库里。
+5. **发布签名必须固定**（实测 0.0.83→0.0.85 签名不一致的根因）：
+   - `release.yml` 在构建前从 GitHub Secrets 解出固定 keystore：
+     `RELEASE_KEYSTORE_B64`、`RELEASE_KEYSTORE_PASSWORD`、`RELEASE_KEY_ALIAS`、
+     `RELEASE_KEY_PASSWORD`；缺任何一项流水线会失败。
+   - `release` 构建类型优先用这个 keystore；本机没有这些环境变量时退回 debug 签名，
+     **只限本地开发**——debug keystore 每台机器/每个 runner 随机生成，绝不能用于对外发布。
+     同一 `applicationId` 的覆盖安装要求新旧 APK 证书指纹完全一致，否则安装器报
+     「签名不一致 / INSTALL_FAILED_UPDATE_INCOMPATIBLE」。
+   - 当前沿用证书（与 0.0.83 及更早版本一致）：
+     `SHA256=5A7EA1FF88548BECBA5AAF42EDC73D5A4E44E8613D4377EE3599DD8B385AD96B`。
+     0.0.85 已用该证书重签替换；若设备装过修复前 `391BAFEA…` 证书的 0.0.85，需卸载一次。
+   - 将来换发布密钥等于换证书：老用户无法覆盖安装，必须先做迁移方案，不要悄悄轮换。
+6. **Gitee 镜像须知**：
+   - 不要直接向 Gitee 客户端仓库推 `release-assets` 或其它额外分支：GitHub→Gitee 镜像
+     以 GitHub 为准，会清掉 Gitee 侧多出来的分支（已实测）。
+   - 客户端 Gitee 仓库需保持公开：服务端脚本从 Gitee raw 拉 `deploy/gitee_release.py`，
+     并拉 `release-assets`。`release-assets` 每次 force-push 覆盖，只保留最新发布物。
+7. **仓库 Secrets**（客户端 GitHub 仓库，值不进仓库/日志）：
+   `GITEE_USER`、`GITEE_PASS`、`GOOGLE_SERVICES_JSON_B64`、`RELEASE_KEYSTORE_B64`、
+   `RELEASE_KEYSTORE_PASSWORD`、`RELEASE_KEY_ALIAS`、`RELEASE_KEY_PASSWORD`。
+8. **实装验证不可省**：切 release 后 R8 的风险不是构建失败而是运行入口崩溃；发版前
+   至少手工过一遍四个 Tab 切换、AI 球（长按/点按/返回）、输入框展开收起、返键退出。
+   `proguard-rules.pro` 已注明将来引入反射 / 序列化 / JNI / XML 自定义 View 时要补 keep。
 
-版本号、Release tag、APK 三者必须一一对应。
+版本号、Release tag、APK、服务器发布记录四者必须一一对应。
 
-**切 release 后必须实装验证不崩**：R8 的风险不是「构建失败」（那会立刻报错），而是「构建成功但运行时某个入口崩」——只有装到设备上才发现。发版前至少手工过一遍：四个 Tab 切换、AI 球（长按/点按/返回）、输入框展开收起、返键退出。`proguard-rules.pro` 里已写明「将来引入反射 / 序列化 / JNI / XML 自定义 View 时必须回来补 keep」。
+> 2026-12-18 起：`.github/workflows/release.yml` 自动完成 GitHub Release 与 Gitee 服务端
+> 发布；旧的 `gh release create` 手工步骤仅在 CI 不可用时应急，且必须保证 tag/version 一致。
+
 
 ## Kotlin 代码规则
 
