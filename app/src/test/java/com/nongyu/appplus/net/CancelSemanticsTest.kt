@@ -104,8 +104,10 @@ class CancelSemanticsTest {
      */
     @Test
     fun `请求失败后 GET 重试一次，但取消不会产生额外请求`() = runBlocking {
-        // 第一发：连接被断（归 Network，GET 应重试）
-        server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AT_START))
+        // 第一发：收到请求后断开（归 Network，GET 应重试）
+        // 注意不能用 DISCONNECT_AT_START：它在部分平台会在读请求前就断开，
+        // MockWebServer 的 requestCount 不计这一发，导致「恰好 2 次请求」断言环境相关地失败。
+        server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST))
         server.enqueue(MockResponse().setResponseCode(200).setBody("""{"status":"ok"}"""))
 
         val result = buildApi().healthz()
