@@ -61,31 +61,60 @@ object ApiCall {
         errorEnvelopeParser: ErrorEnvelopeParser = ErrorEnvelopeParser { null },
         block: suspend () -> Response<T>,
     ): Outcome<T> {
-        var lastFailure: ApiFailure? = null
         val safeUrl = UrlBuilder.stripQuery(url)
+        val trackedIo = NetworkOverlayState.beginForegroundIo(safeUrl)
+        var normalRetries = 0
+        var rateLimitRetries = 0
 
-        repeat(RetryPolicy.MAX_RETRIES + 1) { attempt ->
-            // ⚠️ 规格 §5.4 第 3 条：重试前必须查 isActive。
-            // 否则「取消 → OkHttp 抛 IOException("Canceled") → 被判成 Network → 又发一次」。
-            currentCoroutineContext().ensureActive()
+        try {
+            while (true) {
+                // ⚠️ 规格 §5.4 第 3 条：重试前必须查 isActive。
+                // 否则「取消 → OkHttp 抛 IOException("Canceled") → 被判成 Network → 又发一次」。
+                currentCoroutineContext().ensureActive()
 
-            when (val result = attemptOnce(method, safeUrl, errorEnvelopeParser, block)) {
-                is Outcome.Success -> return result
-                is Outcome.Failure -> {
-                    lastFailure = result.failure
-                    val isLastAttempt = attempt == RetryPolicy.MAX_RETRIES
-                    if (isLastAttempt || !RetryPolicy.shouldRetry(method, result.failure)) {
-                        return result
+                when (val result = attemptOnce(method, safeUrl, errorEnvelopeParser, block)) {
+                    is Outcome.Success -> return result
+                    is Outcome.Failure -> {
+                        val failure = result.failure
+                        if (failure is ApiFailure.Http && failure.status == 429) {
+                            when (
+                                val decision = RateLimitPolicy.decide429(
+                                    url = safeUrl,
+                                    code = failure.code,
+                                    rateLimitRetryCount = rateLimitRetries,
+                                )
+                            ) {
+                                RateLimitPolicy.Decision.PassThrough -> return result
+                                is RateLimitPolicy.Decision.RetryAfterDelay -> {
+                                    rateLimitRetries++
+                                    NetworkOverlayState.enterRetrying429()
+                                    try {
+                                        delay(decision.delayMs)
+                                    } finally {
+                                        NetworkOverlayState.exitRetrying429()
+                                    }
+                                    continue
+                                }
+                                RateLimitPolicy.Decision.ExhaustedShowTooltip -> {
+                                    NetworkOverlayState.showRateLimitTooltip("操作频繁，请稍后再试")
+                                    return result
+                                }
+                            }
+                        }
+
+                        if (normalRetries >= RetryPolicy.MAX_RETRIES ||
+                            !RetryPolicy.shouldRetry(method, failure)
+                        ) {
+                            return result
+                        }
+                        normalRetries++
+                        delay(RetryPolicy.RETRY_DELAY_MS)
                     }
-                    delay(RetryPolicy.RETRY_DELAY_MS)
                 }
             }
+        } finally {
+            NetworkOverlayState.endForegroundIo(trackedIo)
         }
-
-        // 逻辑上不可达：上面循环必然在某一轮 return 或抛异常
-        return Outcome.Failure(
-            lastFailure ?: ApiFailure.Parse(IllegalStateException("unreachable"), null),
-        )
     }
 
     /**

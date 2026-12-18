@@ -1,6 +1,7 @@
 package com.nongyu.appplus
 
 import android.os.Bundle
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -109,7 +110,12 @@ class MainActivity : ComponentActivity() {
                 source = skin,
                 resolution = resolution,
             ) {
-                NongyuApp()
+                androidx.compose.foundation.layout.Box(
+                    modifier = androidx.compose.ui.Modifier.fillMaxSize(),
+                ) {
+                    NongyuApp()
+                    com.nongyu.appplus.design.GlobalNetworkOverlay()
+                }
             }
         }
 
