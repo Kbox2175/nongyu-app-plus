@@ -62,7 +62,4 @@ jobs:
         run: |
           set -euo pipefail
           chmod +x gradlew
-          ./gradlew --no-daemon :app:testUserDebugUnitTest :app:assembleUserRelease || {
-            cat app/build/test-results/testUserDebugUnitTest/TEST-com.nongyu.appplus.net.CancelSemanticsTest.xml 2>/dev/null || true
-            exit 1
-          }
+          ./gradlew --no-daemon :app:testUserDebugUnitTest :app:assembleUserRelease

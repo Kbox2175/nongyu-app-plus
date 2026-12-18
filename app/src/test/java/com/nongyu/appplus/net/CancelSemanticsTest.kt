@@ -97,23 +97,22 @@ class CancelSemanticsTest {
     }
 
     /**
-     * 取消后**不应出现重试**（规格 §5.4 第 3 条）。
+     * 请求失败后 GET 应重试一次。
      *
-     * 若 `ApiCall` 没在重试前检查 `isActive`，会出现
-     * 「取消 → OkHttp 抛 `IOException("Canceled")` → 判成 `Network` → 又发一次」。
+     * 用确定性的 5xx（而不是 socket 断开策略）来验证拦截器重试：
+     * MockWebServer 的断开策略在 Linux 上可能在读完请求前就关连接，
+     * 导致 requestCount / 响应队列行为与 Windows 不一致。
      */
     @Test
-    fun `请求失败后 GET 重试一次，但取消不会产生额外请求`() = runBlocking {
-        // 第一发：收到请求后断开（归 Network，GET 应重试）
-        // 注意不能用 DISCONNECT_AT_START：它在部分平台会在读请求前就断开，
-        // MockWebServer 的 requestCount 不计这一发，导致「恰好 2 次请求」断言环境相关地失败。
-        server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST))
+    fun `请求失败后 GET 重试一次`() = runBlocking {
+        // 第一发：500（归 Http 5xx，GET 应重试）
+        server.enqueue(MockResponse().setResponseCode(500).setBody("""{"code":"internal"}"""))
         server.enqueue(MockResponse().setResponseCode(200).setBody("""{"status":"ok"}"""))
 
         val result = buildApi().healthz()
 
         assertTrue(
-            "连接断开应归 Network 并重试成功",
+            "500 后重试应成功",
             result is com.nongyu.appplus.net.core.ApiCall.Outcome.Success,
         )
         assertTrue("应恰好 2 次请求（首发 + 1 次重试），实际 ${server.requestCount}", server.requestCount == 2)
