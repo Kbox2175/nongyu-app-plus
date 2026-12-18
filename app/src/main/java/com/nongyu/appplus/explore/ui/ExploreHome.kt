@@ -179,6 +179,7 @@ fun ExploreHome(
     var showMeScanSheet by remember { mutableStateOf(false) }
     var showMeCreateGroupDialog by remember { mutableStateOf(false) }
     var showMeMessagesSheet by remember { mutableStateOf(false) }
+    var meChatTarget by remember { mutableStateOf<ChatLaunchTarget?>(null) }
     var receivedStatsKind by remember { mutableStateOf<ReceivedStatsKind?>(null) }
 
     LaunchedEffect(
@@ -190,12 +191,15 @@ fun ExploreHome(
         showMeScanSheet,
         showMeCreateGroupDialog,
         showMeMessagesSheet,
+        meChatTarget,
         receivedStatsKind,
     ) {
         onSubpageChange(
             when {
                 showComposerSheet -> com.nongyu.appplus.shell.model.AppPageId.EXPLORE_COMPOSE
-                showMeSheet && showMeFriendsSheet && showMeScanSheet ->
+                showMeSheet && meChatTarget != null ->
+                    com.nongyu.appplus.shell.model.AppPageId.exploreMeChat(meChatTarget?.conversationId)
+                showMeScanSheet ->
                     com.nongyu.appplus.shell.model.AppPageId.EXPLORE_ME_SCAN
                 showMeSheet && showMeFriendsSheet && showMeQrDialog ->
                     com.nongyu.appplus.shell.model.AppPageId.EXPLORE_ME_QR
@@ -220,6 +224,11 @@ fun ExploreHome(
     LaunchedEffect(pendingNavigation?.id) {
         val nav = pendingNavigation ?: return@LaunchedEffect
         receivedStatsKind = null
+        if (nav.targetPage != com.nongyu.appplus.shell.model.AppPageId.EXPLORE_ME_CHAT &&
+            !nav.targetPage.startsWith("${com.nongyu.appplus.shell.model.AppPageId.EXPLORE_ME_CHAT}:")
+        ) {
+            meChatTarget = null
+        }
         when (nav.targetPage) {
             com.nongyu.appplus.shell.model.AppPageId.EXPLORE -> {
                 showComposerSheet = false
@@ -311,6 +320,17 @@ fun ExploreHome(
                 showMeSheet = true
                 showMeMessagesSheet = true
             }
+            com.nongyu.appplus.shell.model.AppPageId.EXPLORE_ME_CHAT -> {
+                showComposerSheet = false
+                showMeNewFriendsDialog = false
+                showMeQrDialog = false
+                showMeScanSheet = false
+                showMeCreateGroupDialog = false
+                showMeSheet = true
+                if (meChatTarget == null) {
+                    meChatTarget = ChatLaunchTarget()
+                }
+            }
             com.nongyu.appplus.shell.model.AppPageId.EXPLORE_ME_LIKES,
             com.nongyu.appplus.shell.model.AppPageId.EXPLORE_ME_FAVORITES,
             com.nongyu.appplus.shell.model.AppPageId.EXPLORE_ME_VIEWS -> {
@@ -331,6 +351,22 @@ fun ExploreHome(
             com.nongyu.appplus.shell.model.AppPageId.EXPLORE_USER -> {
                 val targetUid = nav.targetPage.substringAfter("?id=", "").toLongOrNull() ?: 570L
                 userDetailOpener?.invoke(targetUid, null)
+            }
+            else -> {
+                if (nav.targetPage.startsWith("${com.nongyu.appplus.shell.model.AppPageId.EXPLORE_ME_CHAT}:")) {
+                    val cid = nav.targetPage
+                        .removePrefix("${com.nongyu.appplus.shell.model.AppPageId.EXPLORE_ME_CHAT}:")
+                        .toLongOrNull()
+                    showComposerSheet = false
+                    showMeNewFriendsDialog = false
+                    showMeQrDialog = false
+                    showMeScanSheet = false
+                    showMeCreateGroupDialog = false
+                    showMeSheet = true
+                    if (meChatTarget == null || (cid != null && meChatTarget?.conversationId != cid)) {
+                        meChatTarget = ChatLaunchTarget(conversationId = cid)
+                    }
+                }
             }
         }
         onConsumeNavigation(nav.id)
@@ -939,6 +975,28 @@ fun ExploreHome(
                                 )
                             }
 
+                            // 扫码入口按钮（设置右侧）
+                            Box(
+                                modifier = Modifier
+                                    .size((34f * uiScale).dp)
+                                    .clip(CircleShape)
+                                    .background(cardBg)
+                                    .border(1.dp, cardBorder, CircleShape)
+                                    .clickable {
+                                        com.nongyu.appplus.shell.state.PageNavigator.navigateTo(
+                                            com.nongyu.appplus.shell.model.AppPageId.EXPLORE_ME_SCAN,
+                                        )
+                                    },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_me_scan),
+                                    contentDescription = "扫一扫",
+                                    tint = colors.brand.colorBrand,
+                                    modifier = Modifier.size((16f * uiScale).dp),
+                                )
+                            }
+
                             // 头像「我」入口（比设置图标更大：42dp）
                             com.nongyu.appplus.design.UserAvatar(
                                 avatarUrl = null,
@@ -1136,6 +1194,17 @@ fun ExploreHome(
                     )
                 },
                 onCloseMessages = { com.nongyu.appplus.shell.state.PageNavigator.goBack() },
+                chatTarget = meChatTarget,
+                onOpenChat = { target ->
+                    meChatTarget = target
+                    com.nongyu.appplus.shell.state.PageNavigator.navigateTo(
+                        com.nongyu.appplus.shell.model.AppPageId.exploreMeChat(target.conversationId),
+                    )
+                },
+                onChatConversationResolved = { cid ->
+                    meChatTarget = meChatTarget?.copy(conversationId = cid)
+                },
+                onCloseChat = { com.nongyu.appplus.shell.state.PageNavigator.goBack() },
                 receivedStatsKind = receivedStatsKind,
                 onOpenReceivedStats = { kind ->
                     val target = when (kind) {

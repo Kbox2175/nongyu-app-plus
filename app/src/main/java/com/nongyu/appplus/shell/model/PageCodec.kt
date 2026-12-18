@@ -44,6 +44,7 @@ object PageCodec {
                 Page.ExploreSub.MeScan,
                 Page.ExploreSub.MeCreateGroup,
                 Page.ExploreSub.MeMessages,
+                Page.ExploreSub.MeChat(),
                 Page.ExploreSub.MeLikes,
                 Page.ExploreSub.MeFavorites,
                 Page.ExploreSub.MeViews,
@@ -99,6 +100,10 @@ object PageCodec {
 
         // 探索页
         if (path.startsWith("${Page.Explore.path}:")) {
+            if (path.startsWith("${Page.Explore.path}:me:chat:")) {
+                val cid = path.removePrefix("${Page.Explore.path}:me:chat:").toLongOrNull()
+                return Page.ExploreSub.MeChat(cid)
+            }
             return ALL.firstOrNull { it is Page.ExploreSub && it.path == path }
         }
 

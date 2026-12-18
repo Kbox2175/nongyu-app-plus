@@ -5,8 +5,12 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -110,6 +114,10 @@ internal fun ExploreMeSheet(
     showMessagesSheet: Boolean,
     onOpenMessages: () -> Unit,
     onCloseMessages: () -> Unit,
+    chatTarget: ChatLaunchTarget? = null,
+    onOpenChat: (ChatLaunchTarget) -> Unit = {},
+    onChatConversationResolved: (Long) -> Unit = {},
+    onCloseChat: () -> Unit = {},
     receivedStatsKind: ReceivedStatsKind? = null,
     onOpenReceivedStats: (ReceivedStatsKind) -> Unit = {},
     onCloseReceivedStats: () -> Unit = {},
@@ -261,13 +269,17 @@ internal fun ExploreMeSheet(
         subColor
     }
 
-    // 底部预留导航栏空间（放到导航栏上方）
+    // 外层容器铺满全屏（供全屏聊天页等底栏延展到底），「我」内容区与列表页各自预留 94.dp 导航栏空间
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(bg)
-            .padding(bottom = 94.dp),
+            .background(bg),
     ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(bottom = 94.dp),
+        ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -1044,11 +1056,40 @@ internal fun ExploreMeSheet(
                 }
             }
         }
-        if (showFriendsSheet) {
+        }
+        var switchViaSwipe by remember { mutableStateOf(false) }
+        var lastChatTarget by remember { mutableStateOf<ChatLaunchTarget?>(null) }
+        LaunchedEffect(chatTarget) {
+            if (chatTarget != null) lastChatTarget = chatTarget
+        }
+
+        if (showFriendsSheet || showMessagesSheet) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(bg),
+            )
+        }
+
+        AnimatedVisibility(
+            visible = showFriendsSheet,
+            enter = if (switchViaSwipe) {
+                slideInHorizontally(animationSpec = tween(260)) { -it }
+            } else {
+                fadeIn(animationSpec = tween(140))
+            },
+            exit = if (switchViaSwipe) {
+                slideOutHorizontally(animationSpec = tween(260)) { -it }
+            } else {
+                ExitTransition.None
+            },
+        ) {
             ExploreMeFriendsSheet(
                 uiScale = uiScale,
                 isNight = isNight,
                 unreadMessageCount = unreadMessageCount,
+                animateStagger = !switchViaSwipe,
+                modifier = Modifier.padding(bottom = 94.dp),
                 showNewFriendsDialog = showNewFriendsDialog,
                 onOpenNewFriends = onOpenNewFriends,
                 onCloseNewFriends = onCloseNewFriends,
@@ -1061,19 +1102,64 @@ internal fun ExploreMeSheet(
                 showCreateGroupDialog = showCreateGroupDialog,
                 onOpenCreateGroup = onOpenCreateGroup,
                 onCloseCreateGroup = onCloseCreateGroup,
-                onSwitchToMessages = onOpenMessages,
-                onDismiss = onCloseFriends,
+                onSwitchToMessages = { viaSwipe ->
+                    switchViaSwipe = viaSwipe
+                    onOpenMessages()
+                },
+                onOpenChat = onOpenChat,
+                onDismiss = {
+                    switchViaSwipe = false
+                    onCloseFriends()
+                },
             )
         }
 
-        if (showMessagesSheet) {
+        AnimatedVisibility(
+            visible = showMessagesSheet,
+            enter = if (switchViaSwipe) {
+                slideInHorizontally(animationSpec = tween(260)) { it }
+            } else {
+                fadeIn(animationSpec = tween(140))
+            },
+            exit = if (switchViaSwipe) {
+                slideOutHorizontally(animationSpec = tween(260)) { it }
+            } else {
+                ExitTransition.None
+            },
+        ) {
             ExploreMeMessagesSheet(
                 uiScale = uiScale,
                 isNight = isNight,
+                animateStagger = !switchViaSwipe,
+                modifier = Modifier.padding(bottom = 94.dp),
                 onUnreadChanged = { unreadMessageCount = it },
-                onSwitchToFriends = onOpenFriends,
-                onDismiss = onCloseMessages,
+                onSwitchToFriends = { viaSwipe ->
+                    switchViaSwipe = viaSwipe
+                    onOpenFriends()
+                },
+                onOpenConversation = onOpenChat,
+                onDismiss = {
+                    switchViaSwipe = false
+                    onCloseMessages()
+                },
             )
+        }
+
+        AnimatedVisibility(
+            visible = chatTarget != null,
+            enter = slideInHorizontally(animationSpec = tween(280)) { it } + fadeIn(animationSpec = tween(220)),
+            exit = slideOutHorizontally(animationSpec = tween(240)) { it } + fadeOut(animationSpec = tween(180)),
+        ) {
+            val activeTarget = chatTarget ?: lastChatTarget
+            if (activeTarget != null) {
+                ExploreChatSheet(
+                    target = activeTarget,
+                    uiScale = uiScale,
+                    isNight = isNight,
+                    onConversationResolved = onChatConversationResolved,
+                    onDismiss = onCloseChat,
+                )
+            }
         }
 
         if (receivedStatsKind != null) {

@@ -55,6 +55,9 @@ object AppPageId {
     const val EXPLORE_ME_SCAN = "explore:me:scan"
     const val EXPLORE_ME_CREATE_GROUP = "explore:me:create-group"
     const val EXPLORE_ME_MESSAGES = "explore:me:messages"
+    const val EXPLORE_ME_CHAT = "explore:me:chat"
+    fun exploreMeChat(conversationId: Long? = null): String =
+        if (conversationId != null && conversationId > 0L) "$EXPLORE_ME_CHAT:$conversationId" else EXPLORE_ME_CHAT
     const val EXPLORE_ME_LIKES = "explore:me:likes"
     const val EXPLORE_ME_FAVORITES = "explore:me:favorites"
     const val EXPLORE_ME_VIEWS = "explore:me:views"

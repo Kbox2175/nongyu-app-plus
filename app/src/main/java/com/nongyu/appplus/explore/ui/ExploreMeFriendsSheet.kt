@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -79,6 +80,7 @@ internal fun ExploreMeFriendsSheet(
     uiScale: Float,
     isNight: Boolean,
     unreadMessageCount: Int,
+    animateStagger: Boolean = false,
     showNewFriendsDialog: Boolean,
     onOpenNewFriends: () -> Unit,
     onCloseNewFriends: () -> Unit,
@@ -91,7 +93,8 @@ internal fun ExploreMeFriendsSheet(
     showCreateGroupDialog: Boolean,
     onOpenCreateGroup: () -> Unit,
     onCloseCreateGroup: () -> Unit,
-    onSwitchToMessages: () -> Unit,
+    onSwitchToMessages: (viaSwipe: Boolean) -> Unit,
+    onOpenChat: ((ChatLaunchTarget) -> Unit)? = null,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -229,12 +232,30 @@ internal fun ExploreMeFriendsSheet(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(bg),
+            .background(bg)
+            .pointerInput(onSwitchToMessages) {
+                var totalDx = 0f
+                var triggered = false
+                detectHorizontalDragGestures(
+                    onDragStart = {
+                        totalDx = 0f
+                        triggered = false
+                    },
+                    onHorizontalDrag = { _, dragAmount ->
+                        totalDx += dragAmount
+                        if (!triggered && totalDx < -110f) {
+                            triggered = true
+                            onSwitchToMessages(true)
+                        }
+                    },
+                )
+            },
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             // 顶部栏：左侧返回 + 当前页标题「朋友」，右侧单按钮（XML 矢量图标「信息」+ 红点）快速切换
             Row(
                 modifier = Modifier
+                    .exploreStaggeredFadeUp(animateStagger, 0)
                     .fillMaxWidth()
                     .background(cardBg)
                     .border(1.dp, cardBorder)
@@ -274,7 +295,7 @@ internal fun ExploreMeFriendsSheet(
                         .clip(CircleShape)
                         .background(cardSoftBg)
                         .border(1.dp, cardBorder, CircleShape)
-                        .clickable(onClick = onSwitchToMessages),
+                        .clickable { onSwitchToMessages(false) },
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -299,6 +320,7 @@ internal fun ExploreMeFriendsSheet(
             // 父盒子 1：搜索
             Column(
                 modifier = Modifier
+                    .exploreStaggeredFadeUp(animateStagger, 1)
                     .fillMaxWidth()
                     .padding(horizontal = 14.dp, vertical = 10.dp)
                     .clip(RoundedCornerShape(16.dp))
@@ -477,6 +499,7 @@ internal fun ExploreMeFriendsSheet(
             // 独立盒子：「新朋友」（点击弹窗；仅在有待处理申请时显示红点数字）
             Row(
                 modifier = Modifier
+                    .exploreStaggeredFadeUp(animateStagger, 2)
                     .fillMaxWidth()
                     .padding(start = 14.dp, end = 14.dp, bottom = 10.dp)
                     .clip(RoundedCornerShape(16.dp))
@@ -521,6 +544,7 @@ internal fun ExploreMeFriendsSheet(
             // 父盒子 2：列表（按拼音/字母分组的好友与群聊 + 右侧字母滑动索引，紧贴导航栏上方）
             Box(
                 modifier = Modifier
+                    .exploreStaggeredFadeUp(animateStagger, 3)
                     .fillMaxWidth()
                     .weight(1f)
                     .padding(start = 14.dp, end = 14.dp, bottom = 8.dp)
@@ -586,11 +610,22 @@ internal fun ExploreMeFriendsSheet(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clickable {
-                                            showTextToast(
-                                                context,
-                                                "${if (contact.kind == ContactKind.GROUP) "群聊" else "好友"}：${contact.displayName}（会话详情页待接入）",
-                                                uiScale = uiScale,
-                                            )
+                                            if (onOpenChat != null) {
+                                                onOpenChat(
+                                                    ChatLaunchTarget(
+                                                        conversationId = if (contact.kind == ContactKind.GROUP) contact.id else null,
+                                                        peerUserId = if (contact.kind == ContactKind.FRIEND) contact.id else null,
+                                                        initialTitle = contact.displayName,
+                                                        isGroup = contact.kind == ContactKind.GROUP,
+                                                    ),
+                                                )
+                                            } else {
+                                                showTextToast(
+                                                    context,
+                                                    "${if (contact.kind == ContactKind.GROUP) "群聊" else "好友"}：${contact.displayName}（会话详情页待接入）",
+                                                    uiScale = uiScale,
+                                                )
+                                            }
                                         }
                                         .padding(horizontal = 14.dp, vertical = 10.dp),
                                     verticalAlignment = Alignment.CenterVertically,

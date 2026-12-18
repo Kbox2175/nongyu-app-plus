@@ -23,6 +23,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -56,8 +58,11 @@ import com.nongyu.appplus.design.showTextToast
 import com.nongyu.appplus.explore.model.ExploreCardItem
 import com.nongyu.appplus.net.NetHolder
 import com.nongyu.appplus.net.model.NetJson
+import com.nongyu.appplus.net.model.OpenDirectBody
 import com.nongyu.appplus.net.model.PublicProfileDto
 import com.nongyu.appplus.net.model.SendFriendRequestBody
+import com.nongyu.appplus.shell.model.AppPageId
+import com.nongyu.appplus.shell.state.PageNavigator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -209,6 +214,134 @@ fun ExploreUserDetailSheet(
 
                     val isFriend = p?.isFriend == true
                     if (p?.anonymous != true) {
+                        if (isFriend) {
+                            var showFriendMenu by remember { mutableStateOf(false) }
+                            var isOpeningChat by remember { mutableStateOf(false) }
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .background(accent)
+                                        .clickable(enabled = !isOpeningChat) {
+                                            isOpeningChat = true
+                                            scope.launch {
+                                                val (cid, err) = withContext(Dispatchers.IO) {
+                                                    val resp = runCatching {
+                                                        NetHolder.social(context).openDirectConversation(
+                                                            OpenDirectBody(peerId = userId),
+                                                        )
+                                                    }.getOrNull()
+                                                    if (resp?.isSuccessful == true) {
+                                                        (resp.body()?.id ?: 0L) to null
+                                                    } else {
+                                                        0L to NetJson.backendErrorMessage(resp)
+                                                    }
+                                                }
+                                                isOpeningChat = false
+                                                if (cid > 0L) {
+                                                    onDismiss()
+                                                    PageNavigator.navigateTo(AppPageId.exploreMeChat(cid))
+                                                } else {
+                                                    err?.let { showTextToast(context, it, uiScale = uiScale) }
+                                                }
+                                            }
+                                        }
+                                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                                ) {
+                                    Text(
+                                        text = if (isOpeningChat) "打开中..." else "发消息",
+                                        color = Color.White,
+                                        fontSize = (11.5f * uiScale).sp,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                }
+
+                                Box {
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(CircleShape)
+                                            .background(pillBg)
+                                            .border(1.dp, pillBorder, CircleShape)
+                                            .clickable { showFriendMenu = true }
+                                            .padding(horizontal = 11.dp, vertical = 6.dp),
+                                    ) {
+                                        Text(
+                                            text = "已是好友 ▾",
+                                            color = coverForeground,
+                                            fontSize = (11.5f * uiScale).sp,
+                                            fontWeight = FontWeight.Bold,
+                                        )
+                                    }
+                                    DropdownMenu(
+                                        expanded = showFriendMenu,
+                                        onDismissRequest = { showFriendMenu = false },
+                                        containerColor = cardBg,
+                                    ) {
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text(
+                                                    text = "删除好友",
+                                                    color = Color(0xFFDC2626),
+                                                    fontSize = (13f * uiScale).sp,
+                                                    fontWeight = FontWeight.Medium,
+                                                )
+                                            },
+                                            onClick = {
+                                                showFriendMenu = false
+                                                scope.launch {
+                                                    val (ok, msg) = withContext(Dispatchers.IO) {
+                                                        val resp = runCatching {
+                                                            NetHolder.social(context).removeFriend(userId)
+                                                        }.getOrNull()
+                                                        if (resp?.isSuccessful == true) {
+                                                            true to "已删除好友"
+                                                        } else {
+                                                            false to NetJson.backendErrorMessage(resp)
+                                                        }
+                                                    }
+                                                    if (ok) {
+                                                        profile = p?.copy(isFriend = false)
+                                                    }
+                                                    msg?.let { showTextToast(context, it, uiScale = uiScale) }
+                                                }
+                                            },
+                                        )
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text(
+                                                    text = "拉黑用户",
+                                                    color = Color(0xFFDC2626),
+                                                    fontSize = (13f * uiScale).sp,
+                                                    fontWeight = FontWeight.Medium,
+                                                )
+                                            },
+                                            onClick = {
+                                                showFriendMenu = false
+                                                scope.launch {
+                                                    val (ok, msg) = withContext(Dispatchers.IO) {
+                                                        val resp = runCatching {
+                                                            NetHolder.social(context).blockUser(userId)
+                                                        }.getOrNull()
+                                                        if (resp?.isSuccessful == true) {
+                                                            true to "已拉黑该用户"
+                                                        } else {
+                                                            false to NetJson.backendErrorMessage(resp)
+                                                        }
+                                                    }
+                                                    if (ok) {
+                                                        profile = p?.copy(isFriend = false)
+                                                    }
+                                                    msg?.let { showTextToast(context, it, uiScale = uiScale) }
+                                                }
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+                        } else {
                         Box(
                             modifier = Modifier
                                 .clip(CircleShape)
@@ -250,15 +383,15 @@ fun ExploreUserDetailSheet(
                         ) {
                             Text(
                                 text = when {
-                                    isFriend -> "已是好友"
                                     friendRequested -> "已申请"
                                     isSendingFriend -> "发送中..."
                                     else -> "添加好友"
                                 },
-                                color = if (isFriend || friendRequested) coverForeground else Color.White,
+                                color = if (friendRequested) coverForeground else Color.White,
                                 fontSize = (11.5f * uiScale).sp,
                                 fontWeight = FontWeight.Bold,
                             )
+                        }
                         }
                     }
                 }

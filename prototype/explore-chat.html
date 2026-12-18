@@ -3,61 +3,56 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>农屿 · 聊天页原型（会话列表 / 单聊 / 群聊）</title>
+<title>农屿 · 聊天与朋友原型（对齐实际界面）</title>
 <style>
   :root {
-    --bg: #F7FAF8;
+    --bg: #F4F7F5;
     --card: #FFFFFF;
-    --soft: #EEF4F1;
+    --soft: #EEF4F0;
     --text: #0F1A14;
     --sub: #4A564F;
     --border: #CFE3DA;
     --brand: #0A7C59;
     --brand-soft: rgba(10, 124, 89, 0.12);
     --on-brand: #FFFFFF;
-    --rose: #E11D48;
-    --rose-soft: rgba(225, 29, 72, 0.12);
-    --amber: #B45309;
-    --amber-soft: rgba(180, 83, 9, 0.12);
-    --blue: #1D4ED8;
-    --blue-soft: rgba(29, 78, 216, 0.10);
-    --av-green-bg: #D4E9DF; --av-green-fg: #0A7C59;
-    --av-amber-bg: #FDEBC8; --av-amber-fg: #B45309;
-    --av-blue-bg: #DCEAFE; --av-blue-fg: #1D4ED8;
-    --av-purple-bg: #ECE4FF; --av-purple-fg: #6D28D9;
-    --av-rose-bg: #FCE0E8; --av-rose-fg: #BE123C;
-    --av-teal-bg: #D5F1EE; --av-teal-fg: #0F766E;
+    --purple: #7C3AED;
+    --purple-soft: rgba(124, 58, 237, 0.16);
+    --blue: #2463EB;
+    --blue-soft: rgba(36, 99, 235, 0.12);
+    --amber: #C76A0B;
+    --amber-soft: rgba(199, 106, 11, 0.12);
+    --danger: #DC2626;
+    --danger-soft: rgba(220, 38, 38, 0.12);
+    --nav-bg: rgba(255, 255, 255, 0.94);
     --shadow: 0 8px 24px rgba(17, 36, 26, 0.08);
   }
   body.night {
-    --bg: #101914;
-    --card: #1E2420;
+    --bg: #0E1412;
+    --card: #19221D;
     --soft: #212D27;
-    --text: #F2F5F3;
-    --sub: #A7B5AC;
-    --border: #2E3831;
-    --brand: #A3E3C2;
-    --brand-soft: rgba(163, 227, 194, 0.16);
-    --on-brand: #0F1A14;
-    --rose: #FB7185;
-    --rose-soft: rgba(251, 113, 133, 0.16);
-    --amber: #FBBF6A;
-    --amber-soft: rgba(251, 191, 106, 0.14);
-    --blue: #93C5FD;
-    --blue-soft: rgba(147, 197, 253, 0.14);
-    --av-green-bg: #1F3A2F; --av-green-fg: #A3E3C2;
-    --av-amber-bg: #3A2C1A; --av-amber-fg: #FBBF6A;
-    --av-blue-bg: #1B2C44; --av-blue-fg: #93C5FD;
-    --av-purple-bg: #2B2340; --av-purple-fg: #C4B5FD;
-    --av-rose-bg: #3C1F28; --av-rose-fg: #FDA4AF;
-    --av-teal-bg: #183A38; --av-teal-fg: #5EEAD4;
+    --text: #EEF4F0;
+    --sub: #9EB0A5;
+    --border: #2A3730;
+    --brand: #34A87B;
+    --brand-soft: rgba(52, 168, 123, 0.16);
+    --on-brand: #0E1412;
+    --purple: #A78BFA;
+    --purple-soft: rgba(167, 139, 250, 0.16);
+    --blue: #60A5FA;
+    --blue-soft: rgba(96, 165, 250, 0.16);
+    --amber: #FB923C;
+    --amber-soft: rgba(251, 146, 60, 0.16);
+    --danger: #F87171;
+    --danger-soft: rgba(248, 113, 113, 0.16);
+    --nav-bg: rgba(25, 34, 29, 0.94);
     --shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
   }
+
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { min-height: 100%; }
   body {
     font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
-    background: #1b221e;
+    background: #1B221E;
     color: var(--text);
     min-height: 100vh;
     display: flex;
@@ -67,28 +62,32 @@
     padding: 16px;
     gap: 12px;
   }
+
+  /* ── 原型调试栏 ── */
   .toolbar {
     display: flex; align-items: center; gap: 8px;
-    color: #dbe6df; font-size: 12px; flex-wrap: wrap; justify-content: center;
-    max-width: 760px;
+    color: #DBE6DF; font-size: 12px; flex-wrap: wrap; justify-content: center;
+    max-width: 820px;
   }
   .toolbar button {
     background: rgba(255,255,255,0.1);
     border: 1px solid rgba(255,255,255,0.18);
-    color: #e8f0eb; border-radius: 999px;
+    color: #E8F0EB; border-radius: 999px;
     padding: 6px 12px; font-size: 12px; cursor: pointer;
+    font-family: inherit;
   }
   .toolbar button:hover { background: rgba(255,255,255,0.18); }
   .toolbar button.on {
     background: rgba(52, 168, 123, 0.32);
     border-color: rgba(140, 227, 185, 0.7);
-    color: #eafff3;
+    color: #EAFFF3;
   }
   .toolbar .hint {
     flex-basis: 100%; text-align: center;
-    color: #9db4a8; font-size: 11.5px;
+    color: #9DB4A8; font-size: 11.5px;
   }
 
+  /* ── 手机壳 ── */
   .phone {
     width: 390px; height: 820px;
     border-radius: 38px;
@@ -109,115 +108,290 @@
   }
   .view.active { display: flex; }
 
-  /* ── 顶部栏（照 ProfileSubpageScaffold：40dp 圆返回键 + 粗体标题） ── */
-  .page-head {
-    display: flex; align-items: center; gap: 12px;
-    padding: 14px 20px 10px;
-    flex-shrink: 0;
-  }
-  .circle-btn {
-    width: 40px; height: 40px; border-radius: 50%;
+  /* ── 顶部栏（对齐 ExploreMeFriendsSheet / ExploreMeMessagesSheet） ── */
+  .topbar {
+    display: flex; align-items: center; gap: 10px;
+    padding: 12px 14px 10px;
     background: var(--card);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+    position: relative;
+  }
+  .back-btn {
+    width: 34px; height: 34px; border-radius: 50%;
+    background: var(--soft);
     border: 1px solid var(--border);
     display: flex; align-items: center; justify-content: center;
-    color: var(--text); cursor: pointer; flex-shrink: 0;
-    padding: 0;
+    color: var(--text); cursor: pointer; flex-shrink: 0; padding: 0;
   }
-  .circle-btn:active { transform: scale(0.96); }
-  .page-title {
-    font-size: 18px; font-weight: 700; letter-spacing: .2px;
+  .back-btn:active, .action-circle:active { transform: scale(0.95); }
+  .action-circle {
+    width: 36px; height: 36px; border-radius: 50%;
+    background: var(--soft);
+    border: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    color: var(--text); cursor: pointer; flex-shrink: 0; padding: 0;
+    position: relative;
+  }
+  .red-dot {
+    position: absolute; top: 6px; right: 6px;
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--danger);
+  }
+  .topbar-title {
+    font-size: 16px; font-weight: 800; color: var(--text);
+    flex: 1; min-width: 0;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
-  .chat-title-col { min-width: 0; flex: 1; display: flex; flex-direction: column; }
-  .chat-title { font-size: 16.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .chat-sub { font-size: 11px; color: var(--sub); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .head-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+  .chat-title-col { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .chat-title {
+    font-size: 15.5px; font-weight: 800; color: var(--text);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .chat-sub {
+    font-size: 11px; color: var(--sub); margin-top: 1px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .pill-btn {
+    padding: 5px 11px; border-radius: 999px;
+    background: var(--brand-soft); color: var(--brand);
+    border: none; font-size: 12px; font-weight: 600;
+    cursor: pointer; flex-shrink: 0; font-family: inherit;
+  }
 
-  /* ── 搜索与筛选 ── */
-  .search-box {
-    margin: 2px 20px 10px;
-    height: 40px; border-radius: 14px;
-    background: var(--soft);
-    display: flex; align-items: center; gap: 8px;
-    padding: 0 12px; color: var(--sub);
+  /* ── 朋友页：父盒子 1（搜索） + 新朋友盒子 + 父盒子 2（通讯录列表） ── */
+  .friends-body {
+    flex: 1; min-height: 0;
+    display: flex; flex-direction: column;
+    padding: 10px 14px 82px; /* 底部留出悬浮导航栏空间 */
+    gap: 10px;
+  }
+  .card-box {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+  }
+  .search-card {
+    padding: 10px 12px;
+    display: flex; flex-direction: column; gap: 8px;
     flex-shrink: 0;
+    position: relative;
+  }
+  .search-row { display: flex; align-items: center; gap: 8px; }
+  .search-input-box {
+    flex: 1; min-width: 0;
+    background: var(--soft); border-radius: 12px;
+    padding: 8px 12px;
+    display: flex; align-items: center; gap: 8px;
     border: 1px solid transparent;
     transition: border-color .15s, background .15s;
   }
-  .search-box:focus-within { border-color: var(--brand); background: var(--card); }
-  .search-box input {
-    flex: 1; border: none; outline: none; background: transparent;
-    color: var(--text); font-size: 13.5px; font-family: inherit;
+  .search-input-box:focus-within { border-color: var(--brand); background: var(--card); }
+  .search-input-box input {
+    flex: 1; min-width: 0; border: none; outline: none; background: transparent;
+    color: var(--text); font-size: 13px; font-family: inherit;
   }
-  .search-box input::placeholder { color: var(--sub); opacity: .8; }
-  .chips { display: flex; gap: 8px; padding: 0 20px 8px; flex-shrink: 0; }
-  .chip {
-    padding: 6px 14px; border-radius: 999px;
-    font-size: 12.5px; background: var(--soft); color: var(--sub);
-    cursor: pointer; border: none; font-family: inherit;
-    transition: background .15s, color .15s;
+  .search-input-box input::placeholder { color: var(--sub); opacity: .85; }
+  .clear-x {
+    width: 16px; height: 16px; border: none; background: transparent;
+    color: var(--sub); cursor: pointer; display: none; align-items: center; justify-content: center; padding: 0;
   }
-  .chip.active { background: var(--brand); color: var(--on-brand); font-weight: 600; }
+  .clear-x.show { display: flex; }
 
-  /* ── 会话列表 ── */
-  .conv-scroll { flex: 1; overflow-y: auto; padding: 2px 12px 14px; }
-  .conv-scroll::-webkit-scrollbar, .chat-scroll::-webkit-scrollbar, .sheet-body::-webkit-scrollbar { width: 0; height: 0; }
-  .conv-row {
-    display: flex; align-items: center; gap: 12px;
-    padding: 10px 10px; border-radius: 16px; cursor: pointer;
-    position: relative; transition: background .15s;
+  /* + 下拉菜单 */
+  .add-menu {
+    position: absolute; top: 54px; right: 12px;
+    width: 152px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    box-shadow: var(--shadow);
+    padding: 4px;
+    display: none; flex-direction: column;
+    z-index: 30;
   }
-  .conv-row:hover { background: var(--soft); }
-  .conv-row:not(:last-child)::after {
-    content: ''; position: absolute; left: 74px; right: 10px; bottom: 0;
-    height: 1px; background: var(--border); opacity: .55;
+  .add-menu.show { display: flex; }
+  .add-menu-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 12px; border-radius: 10px;
+    border: none; background: transparent;
+    color: var(--text); font-size: 13px; font-weight: 500;
+    cursor: pointer; text-align: left; font-family: inherit;
   }
-  .conv-main { flex: 1; min-width: 0; }
-  .conv-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-  .conv-name { font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .conv-time { font-size: 11px; color: var(--sub); flex-shrink: 0; display: inline-flex; align-items: center; gap: 4px; }
-  .conv-bottom { display: flex; align-items: center; gap: 6px; margin-top: 3px; }
-  .conv-msg { font-size: 12.5px; color: var(--sub); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
-  .unread {
-    min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
-    background: var(--rose); color: #fff; font-size: 10.5px; font-weight: 700;
+  .add-menu-item:hover { background: var(--soft); }
+
+  /* 搜索结果卡片 */
+  .search-results {
+    display: none; flex-direction: column; gap: 6px;
+    max-height: 210px; overflow-y: auto;
+    padding-top: 4px; border-top: 1px solid var(--border);
+  }
+  .search-results.show { display: flex; }
+  .search-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 7px 8px; border-radius: 12px;
+    background: var(--soft); cursor: pointer;
+  }
+  .search-item-info { flex: 1; min-width: 0; }
+  .search-item-name { font-size: 13.5px; font-weight: 700; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .search-item-id { font-size: 11px; color: var(--sub); margin-top: 1px; }
+  .mini-tag {
+    padding: 4px 10px; border-radius: 999px; border: none;
+    background: var(--brand); color: var(--on-brand);
+    font-size: 11.5px; font-weight: 600; cursor: pointer; font-family: inherit; flex-shrink: 0;
+  }
+  .mini-tag.soft { background: var(--brand-soft); color: var(--brand); }
+
+  /* 新朋友独立盒子 */
+  .new-friends-card {
+    padding: 11px 14px;
+    display: flex; align-items: center; gap: 10px;
+    cursor: pointer; flex-shrink: 0;
+  }
+  .new-friends-card:active { opacity: 0.88; }
+  .nf-icon {
+    width: 34px; height: 34px; border-radius: 10px;
+    background: var(--brand-soft); color: var(--brand);
     display: flex; align-items: center; justify-content: center; flex-shrink: 0;
   }
-  .muted-ic { width: 12px; height: 12px; color: var(--sub); flex-shrink: 0; }
-  .empty { padding: 48px 20px; text-align: center; color: var(--sub); font-size: 13px; }
+  .nf-title { font-size: 14px; font-weight: 700; flex: 1; }
+  .badge-num {
+    min-width: 19px; height: 19px; padding: 0 6px; border-radius: 999px;
+    background: var(--danger); color: #fff;
+    font-size: 11px; font-weight: 700;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
 
-  /* ── 头像 ── */
-  .avatar {
-    width: 52px; height: 52px; border-radius: 50%;
+  /* 父盒子 2：联系人+群聊列表卡片 + 右侧字母索引 */
+  .contacts-card {
+    flex: 1; min-height: 0;
+    position: relative;
+    overflow: hidden;
+    display: flex; flex-direction: column;
+  }
+  .contacts-scroll {
+    flex: 1; overflow-y: auto;
+    padding-right: 22px;
+  }
+  .contacts-scroll::-webkit-scrollbar,
+  .msg-scroll::-webkit-scrollbar,
+  .chat-scroll::-webkit-scrollbar,
+  .sheet-body::-webkit-scrollbar { width: 0; height: 0; }
+  .sec-header {
+    background: var(--soft);
+    padding: 4px 14px;
+    font-size: 11.5px; font-weight: 800; color: var(--brand);
+    position: sticky; top: 0; z-index: 2;
+  }
+  .contact-row {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 14px; cursor: pointer;
+    position: relative; transition: background .12s;
+  }
+  .contact-row:hover { background: var(--soft); }
+  .contact-row:not(:last-child)::after {
+    content: ''; position: absolute; left: 62px; right: 12px; bottom: 0;
+    height: 1px; background: var(--border); opacity: .6;
+  }
+  .contact-main { flex: 1; min-width: 0; }
+  .contact-top { display: flex; align-items: center; gap: 6px; }
+  .contact-name {
+    font-size: 14px; font-weight: 700; color: var(--text);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .kind-pill {
+    font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 6px; flex-shrink: 0;
+  }
+  .kind-pill.group { background: var(--purple-soft); color: var(--purple); }
+  .contact-time { margin-left: auto; font-size: 11px; color: var(--sub); flex-shrink: 0; }
+  .contact-bottom { display: flex; align-items: center; gap: 6px; margin-top: 2px; }
+  .contact-preview {
+    font-size: 12px; color: var(--sub); flex: 1; min-width: 0;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+
+  /* 右侧 A-Z 字母索引条（上下留空） */
+  .index-bar {
+    position: absolute; right: 4px; top: 18px; bottom: 18px;
+    width: 18px;
+    display: flex; flex-direction: column; align-items: center; justify-content: space-evenly;
+    z-index: 5; user-select: none;
+  }
+  .index-letter {
+    font-size: 10px; font-weight: 700; color: var(--sub);
+    width: 16px; height: 16px; border-radius: 50%;
     display: flex; align-items: center; justify-content: center;
-    font-size: 18px; font-weight: 700; flex-shrink: 0; overflow: hidden;
-    position: relative; user-select: none;
+    cursor: pointer;
   }
-  .avatar.sm { width: 34px; height: 34px; font-size: 13px; }
-  .avatar.md { width: 44px; height: 44px; font-size: 15px; }
-  .avatar.lg { width: 60px; height: 60px; font-size: 22px; }
-  .av-green  { background: var(--av-green-bg);  color: var(--av-green-fg); }
-  .av-amber  { background: var(--av-amber-bg);  color: var(--av-amber-fg); }
-  .av-blue   { background: var(--av-blue-bg);   color: var(--av-blue-fg); }
-  .av-purple { background: var(--av-purple-bg); color: var(--av-purple-fg); }
-  .av-rose   { background: var(--av-rose-bg);   color: var(--av-rose-fg); }
-  .av-teal   { background: var(--av-teal-bg);   color: var(--av-teal-fg); }
-  .av-self   { background: var(--brand);        color: var(--on-brand); }
-  .avatar.group {
-    display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr;
-    gap: 3px; padding: 9px; background: var(--brand-soft); overflow: hidden;
-    align-items: stretch; justify-content: stretch;
+  .index-letter.active { background: var(--brand); color: var(--on-brand); }
+  .letter-toast {
+    position: absolute; right: 34px; top: 50%; transform: translateY(-50%);
+    width: 44px; height: 44px; border-radius: 12px;
+    background: var(--brand); color: var(--on-brand);
+    font-size: 20px; font-weight: 800;
+    display: none; align-items: center; justify-content: center;
+    box-shadow: var(--shadow); z-index: 10;
   }
-  .avatar.group.lg { padding: 11px; }
-  .avatar.group i { display: block; width: 100%; height: 100%; border-radius: 50%; }
-  .avatar.group .g-amber { background: #E5A24A; }
-  .avatar.group .g-green { background: #3E9C78; }
-  .avatar.group .g-blue { background: #5B8DEF; }
-  .avatar.group .g-purple { background: #9B7BF0; }
+  .letter-toast.show { display: flex; }
 
-  /* ── 聊天页 ── */
+  /* ── 头像规范（对齐 UserAvatar + 群聊 11dp 圆角紫底） ── */
+  .av {
+    width: 38px; height: 38px; border-radius: 50%;
+    background: var(--brand-soft); color: var(--brand);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px; font-weight: 800; flex-shrink: 0; user-select: none;
+    position: relative;
+  }
+  .av.group {
+    border-radius: 11px;
+    background: var(--purple-soft); color: var(--purple);
+  }
+  .av.sm { width: 34px; height: 34px; font-size: 13px; }
+  .av.lg { width: 46px; height: 46px; font-size: 17px; }
+  .av.self { background: var(--brand); color: var(--on-brand); }
+
+  /* ── 信息/会话页（对齐 ExploreMeMessagesSheet） ── */
+  .msg-body {
+    flex: 1; min-height: 0;
+    display: flex; flex-direction: column;
+    padding: 10px 14px 82px;
+    gap: 10px;
+  }
+  .seg-tabs {
+    display: flex; gap: 6px; flex-shrink: 0;
+  }
+  .seg-tab {
+    flex: 1; padding: 8px 10px; border-radius: 12px;
+    background: var(--card); border: 1px solid var(--border);
+    color: var(--sub); font-size: 13px; font-weight: 600;
+    cursor: pointer; font-family: inherit;
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+  }
+  .seg-tab.active {
+    background: var(--brand-soft); border-color: var(--brand); color: var(--brand); font-weight: 700;
+  }
+  .msg-scroll {
+    flex: 1; min-height: 0; overflow-y: auto;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .notice-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 12px 14px;
+    cursor: pointer;
+    display: flex; flex-direction: column; gap: 5px;
+  }
+  .notice-card.unread { border-color: var(--blue); }
+  .notice-top { display: flex; align-items: center; gap: 8px; }
+  .notice-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--blue); flex-shrink: 0; }
+  .notice-title { font-size: 14px; font-weight: 700; flex: 1; }
+  .notice-time { font-size: 11px; color: var(--sub); }
+  .notice-content { font-size: 12.5px; color: var(--sub); line-height: 1.5; }
+
+  /* ── 聊天详情页（全屏，无底部导航栏） ── */
   .group-notice {
-    margin: 0 16px 8px; padding: 8px 12px; border-radius: 12px;
+    margin: 8px 14px 0; padding: 8px 12px; border-radius: 12px;
     background: var(--brand-soft); color: var(--brand);
     font-size: 12px; display: flex; align-items: center; gap: 8px;
     cursor: pointer; flex-shrink: 0;
@@ -225,7 +399,7 @@
   .group-notice .txt { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .conn-bar {
     display: none; align-items: center; gap: 8px;
-    margin: 0 16px 8px; padding: 8px 12px; border-radius: 12px;
+    margin: 8px 14px 0; padding: 8px 12px; border-radius: 12px;
     background: var(--amber-soft); color: var(--amber);
     font-size: 12px; flex-shrink: 0;
   }
@@ -238,29 +412,29 @@
   @keyframes spin { to { transform: rotate(360deg); } }
 
   .chat-scroll {
-    flex: 1; overflow-y: auto;
-    padding: 4px 14px 12px;
+    flex: 1; min-height: 0; overflow-y: auto;
+    padding: 8px 14px 12px;
     display: flex; flex-direction: column;
   }
   .date-sep {
-    align-self: center; margin: 10px auto 4px;
+    align-self: center; margin: 8px auto 4px;
     font-size: 11px; color: var(--sub);
     background: var(--soft); padding: 3px 10px; border-radius: 999px;
   }
   .sys-line {
-    align-self: center; margin: 8px auto; max-width: 90%;
+    align-self: center; margin: 6px auto; max-width: 90%;
     font-size: 11px; color: var(--sub); background: var(--soft);
     padding: 4px 10px; border-radius: 999px; text-align: center; line-height: 1.4;
   }
   .msg { display: flex; align-items: flex-start; gap: 8px; margin: 5px 0; }
   .msg.out { flex-direction: row-reverse; }
-  .bubble-wrap { display: flex; flex-direction: column; max-width: 252px; min-width: 0; }
+  .bubble-wrap { display: flex; flex-direction: column; max-width: 248px; min-width: 0; }
   .msg.in .bubble-wrap { align-items: flex-start; }
   .msg.out .bubble-wrap { align-items: flex-end; }
   .sender-name { font-size: 11px; color: var(--sub); margin: 0 0 3px 2px; }
   .bubble {
     padding: 9px 12px; border-radius: 16px;
-    font-size: 14px; line-height: 1.45;
+    font-size: 13.5px; line-height: 1.45;
     word-break: break-word; white-space: pre-wrap;
   }
   .msg.in .bubble {
@@ -276,10 +450,8 @@
     padding: 4px; background: var(--card); color: var(--text);
     border: 1px solid var(--border);
   }
-  .msg.out .bubble.image { border-top-right-radius: 5px; }
-  .msg.in .bubble.image { border-top-left-radius: 5px; }
   .photo {
-    width: 188px; height: 122px; border-radius: 12px; overflow: hidden;
+    width: 186px; height: 118px; border-radius: 12px; overflow: hidden;
     display: block; line-height: 0; background: #D3EBDD;
   }
   .photo svg { width: 100%; height: 100%; display: block; }
@@ -289,45 +461,66 @@
   .chat-footer {
     flex-shrink: 0; background: var(--card);
     border-top: 1px solid var(--border);
-    padding: 8px 12px 10px;
+    padding: 8px 12px 12px;
   }
   .composer { display: flex; align-items: flex-end; gap: 8px; }
   .icon-btn {
-    width: 38px; height: 38px; border-radius: 50%;
-    background: var(--soft); border: none;
+    width: 36px; height: 36px; border-radius: 50%;
+    background: var(--soft); border: 1px solid var(--border);
     display: flex; align-items: center; justify-content: center;
     color: var(--sub); cursor: pointer; flex-shrink: 0; padding: 0;
   }
   .input-wrap {
     flex: 1; min-width: 0; background: var(--soft);
-    border-radius: 19px; padding: 8px 14px;
+    border-radius: 18px; padding: 8px 12px;
     border: 1px solid transparent;
     transition: border-color .15s, background .15s;
   }
   .input-wrap:focus-within { border-color: var(--brand); background: var(--card); }
   .input-wrap textarea {
     width: 100%; display: block; border: none; outline: none; background: transparent;
-    resize: none; font-family: inherit; font-size: 14px; line-height: 1.4;
-    color: var(--text); max-height: 84px; overflow-y: auto;
+    resize: none; font-family: inherit; font-size: 13.5px; line-height: 1.4;
+    color: var(--text); max-height: 80px; overflow-y: auto;
   }
   .input-wrap textarea::placeholder { color: var(--sub); opacity: .8; }
   .send-btn {
-    width: 38px; height: 38px; border-radius: 50%;
+    width: 36px; height: 36px; border-radius: 50%;
     background: var(--brand); color: var(--on-brand);
     border: none; display: flex; align-items: center; justify-content: center;
     cursor: pointer; flex-shrink: 0; padding: 0;
-    transition: background .15s, opacity .15s;
   }
   .send-btn:disabled { background: var(--soft); color: var(--sub); cursor: default; }
-  .blocked-bar { display: none; align-items: center; gap: 10px; font-size: 12.5px; color: var(--sub); min-height: 38px; }
+  .blocked-bar { display: none; align-items: center; gap: 10px; font-size: 12.5px; color: var(--sub); min-height: 36px; }
   .blocked-bar .txt { flex: 1; line-height: 1.35; }
-  .ghost-btn {
-    padding: 7px 14px; border-radius: 999px;
-    background: var(--brand-soft); color: var(--brand);
-    border: none; font-size: 12.5px; font-weight: 600; cursor: pointer; flex-shrink: 0;
+
+  /* ── 底部悬浮胶囊导航栏（对齐 MainShell FloatingNavBar） ── */
+  .floating-nav {
+    position: absolute; left: 14px; right: 14px; bottom: 12px;
+    height: 60px; border-radius: 30px;
+    background: var(--nav-bg);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow);
+    backdrop-filter: blur(12px);
+    display: flex; align-items: center; justify-content: space-around;
+    padding: 0 8px;
+    z-index: 20;
+  }
+  .floating-nav.hide { display: none; }
+  .nav-item {
+    display: flex; flex-direction: column; align-items: center; gap: 2px;
+    color: var(--sub); font-size: 10px; font-weight: 600;
+    cursor: pointer; padding: 4px 10px;
+  }
+  .nav-item.active { color: var(--brand); }
+  .nav-orb {
+    width: 44px; height: 44px; border-radius: 50%;
+    background: radial-gradient(circle at 32% 30%, #FFFFFF 0%, #D9F2E4 55%, #84D3AF 100%);
+    border: 2px solid var(--card);
+    box-shadow: 0 4px 12px rgba(10, 124, 89, 0.25);
+    margin-top: -12px;
   }
 
-  /* ── 底部弹层 ── */
+  /* ── 底部抽屉 ── */
   .sheet-mask {
     position: absolute; inset: 0; background: rgba(0,0,0,0.42);
     opacity: 0; pointer-events: none; transition: opacity .2s;
@@ -357,14 +550,14 @@
     border-bottom: 1px solid var(--border);
     flex-shrink: 0;
   }
-  .sheet-title { flex: 1; font-size: 16px; font-weight: 700; }
+  .sheet-title { flex: 1; font-size: 15.5px; font-weight: 800; }
   .sheet-close {
     width: 30px; height: 30px; border-radius: 50%;
     background: var(--soft); border: none; color: var(--sub);
     display: flex; align-items: center; justify-content: center;
     font-size: 13px; cursor: pointer; flex-shrink: 0;
   }
-  .sheet-body { flex: 1; min-height: 0; overflow-y: auto; padding: 10px 16px 20px; }
+  .sheet-body { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 16px 22px; }
   .sheet-sub { font-size: 12px; color: var(--sub); line-height: 1.5; margin: 2px 0 10px; }
   .sheet-row {
     display: flex; align-items: center; gap: 12px;
@@ -373,8 +566,8 @@
     width: 100%; text-align: left; font-family: inherit;
   }
   .sheet-row:not(:last-child) { border-bottom: 1px solid var(--border); }
-  .sheet-row.danger { color: var(--rose); }
-  .sheet-row .chev { margin-left: auto; color: var(--sub); font-size: 18px; line-height: 1; }
+  .sheet-row.danger { color: var(--danger); }
+  .sheet-row .chev { margin-left: auto; color: var(--sub); font-size: 16px; }
   .switch {
     position: relative; width: 42px; height: 24px; border-radius: 12px;
     background: var(--soft); border: none; cursor: pointer;
@@ -392,16 +585,15 @@
   .sheet-primary {
     width: 100%; margin-top: 12px; padding: 11px;
     border-radius: 14px; background: var(--brand); color: var(--on-brand);
-    border: none; font-weight: 600; font-size: 14px; font-family: inherit; cursor: pointer;
+    border: none; font-weight: 700; font-size: 14px; font-family: inherit; cursor: pointer;
   }
   .sheet-primary:disabled { background: var(--soft); color: var(--sub); cursor: default; }
 
   .pick-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border); }
   .pick-row:last-child { border-bottom: none; }
-  .pick-main { flex: 1; display: flex; align-items: center; gap: 12px; cursor: pointer; min-width: 0; }
-  .pick-info { min-width: 0; }
-  .pick-name { font-size: 14.5px; font-weight: 600; }
-  .pick-sub { font-size: 11.5px; color: var(--sub); margin-top: 2px; }
+  .pick-main { flex: 1; display: flex; align-items: center; gap: 10px; cursor: pointer; min-width: 0; }
+  .pick-name { font-size: 14px; font-weight: 700; }
+  .pick-sub { font-size: 11.5px; color: var(--sub); margin-top: 1px; }
   .check {
     width: 22px; height: 22px; border-radius: 7px;
     border: 1.5px solid var(--border); background: var(--card);
@@ -413,38 +605,37 @@
 
   .group-head { display: flex; align-items: center; gap: 12px; padding: 4px 0 8px; }
   .group-head .info { flex: 1; min-width: 0; }
-  .group-name { font-size: 16px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .group-meta { font-size: 12px; color: var(--sub); margin-top: 3px; }
+  .group-name { font-size: 15.5px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .group-meta { font-size: 12px; color: var(--sub); margin-top: 2px; }
   .notice-box {
     background: var(--soft); border-radius: 12px;
     padding: 10px 12px; font-size: 12.5px; color: var(--sub);
     line-height: 1.55; margin: 4px 0 10px; white-space: pre-wrap;
   }
   .notice-box b { color: var(--text); display: block; margin-bottom: 2px; font-size: 12px; }
-  .section-label { font-size: 12px; color: var(--sub); font-weight: 600; margin: 12px 0 4px; }
+  .section-label { font-size: 12px; color: var(--sub); font-weight: 700; margin: 12px 0 6px; }
   .members-grid {
     display: grid; grid-template-columns: repeat(4, 1fr);
-    gap: 14px 6px; margin: 8px 0 6px;
+    gap: 12px 6px; margin: 6px 0;
   }
-  .member { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 11.5px; color: var(--text); min-width: 0; }
-  .member .avatar { position: relative; }
+  .member { display: flex; flex-direction: column; align-items: center; gap: 5px; font-size: 11px; color: var(--text); min-width: 0; }
   .member-name { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: center; }
   .owner-tag {
-    position: absolute; top: -4px; left: -4px;
-    background: var(--amber); color: var(--on-brand);
+    position: absolute; top: -4px; left: -6px;
+    background: var(--amber); color: #fff;
     font-size: 9px; font-weight: 700; padding: 1px 5px; border-radius: 999px;
     line-height: 1.3; white-space: nowrap;
   }
-  .add-member { display: flex; flex-direction: column; align-items: center; gap: 6px; cursor: pointer; font-size: 11.5px; color: var(--sub); }
+  .add-member { display: flex; flex-direction: column; align-items: center; gap: 5px; cursor: pointer; font-size: 11px; color: var(--sub); }
   .add-member .circle {
-    width: 44px; height: 44px; border-radius: 50%;
+    width: 38px; height: 38px; border-radius: 50%;
     border: 1px dashed var(--border);
     display: flex; align-items: center; justify-content: center;
-    font-size: 18px; color: var(--sub); background: var(--soft);
+    font-size: 17px; color: var(--sub); background: var(--soft);
   }
 
   .toast {
-    position: absolute; left: 50%; bottom: 96px;
+    position: absolute; left: 50%; bottom: 92px;
     transform: translate(-50%, 8px);
     background: rgba(15, 26, 20, 0.9); color: #fff;
     font-size: 12px; line-height: 1.45; text-align: center;
@@ -457,60 +648,120 @@
 </style>
 </head>
 <body>
+
 <div class="toolbar">
   <button id="btnTheme">🌓 夜间模式</button>
-  <button id="btnGoList">会话列表</button>
+  <button id="btnGoFriends" class="on">朋友页</button>
+  <button id="btnGoMessages">信息 / 会话</button>
   <button id="btnGoDirect">单聊</button>
   <button id="btnGoGroup">群聊</button>
-  <button id="btnConn">连接：在线</button>
+  <button id="btnConn">WS：在线</button>
   <button id="btnFriend">非好友禁发：关</button>
-  <span class="hint" id="hint">当前视图：会话列表 · WS 在线</span>
+  <span class="hint" id="hint">当前视图：朋友页 · 顶部「信息」角标可切换</span>
 </div>
 
 <div class="phone">
-  <!-- ═══════════ 会话列表 ═══════════ -->
-  <div class="view active" id="viewList">
-    <div class="page-head">
-      <button class="circle-btn" id="btnBackList" title="返回探索">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+  <!-- ═══════════ 1. 朋友页（对齐 ExploreMeFriendsSheet） ═══════════ -->
+  <div class="view active" id="viewFriends">
+    <div class="topbar">
+      <button class="back-btn" onclick="toast('返回探索「我」')" title="返回">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
       </button>
-      <div class="page-title">消息</div>
-      <div class="head-actions">
-        <button class="circle-btn" id="btnAdd" title="发起聊天 / 创建群聊">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
-        </button>
+      <div class="topbar-title">朋友</div>
+      <button class="action-circle" id="btnToMessages" title="切换到信息">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        <span class="red-dot" id="msgNavDot"></span>
+      </button>
+    </div>
+
+    <div class="friends-body">
+      <!-- 父盒子 1：搜索 + 快捷加号 -->
+      <div class="card-box search-card">
+        <div class="search-row">
+          <div class="search-input-box">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.2-3.2"/></svg>
+            <input id="friendSearch" type="text" placeholder="搜索好友 / 群聊（支持名称或 ID）" autocomplete="off" />
+            <button class="clear-x" id="clearSearchBtn" title="清空">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+            </button>
+          </div>
+          <button class="action-circle" id="btnAddMenu" title="更多操作">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+          </button>
+        </div>
+
+        <div class="add-menu" id="addMenu">
+          <button class="add-menu-item" onclick="closeAddMenu(); toast('打开扫一扫（加好友 / 加群）')">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--brand)" stroke-width="2" stroke-linecap="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/></svg>
+            扫一扫
+          </button>
+          <button class="add-menu-item" onclick="closeAddMenu(); openCreateGroupSheet()">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--purple)" stroke-width="2" stroke-linecap="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            创建群聊
+          </button>
+          <button class="add-menu-item" onclick="closeAddMenu(); toast('展示我的二维码弹窗')">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v3h-3M14 20h7"/></svg>
+            我的二维码
+          </button>
+        </div>
+
+        <div class="search-results" id="searchResults"></div>
+      </div>
+
+      <!-- 独立新朋友卡片 -->
+      <div class="card-box new-friends-card" onclick="openNewFriendsSheet()">
+        <div class="nf-icon">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg>
+        </div>
+        <div class="nf-title">新朋友</div>
+        <span class="badge-num" id="nfBadge">2</span>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--sub)" stroke-width="2.2" stroke-linecap="round"><path d="M9 18l6-6-6-6"/></svg>
+      </div>
+
+      <!-- 父盒子 2：好友与群聊列表（按首字母分组 + 右侧字母索引） -->
+      <div class="card-box contacts-card">
+        <div class="contacts-scroll" id="contactsScroll"></div>
+        <div class="index-bar" id="indexBar"></div>
+        <div class="letter-toast" id="letterToast">A</div>
       </div>
     </div>
-
-    <div class="search-box">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.2-3.2"/></svg>
-      <input id="searchInput" type="text" placeholder="搜索会话、好友或群聊" autocomplete="off" />
-    </div>
-
-    <div class="chips">
-      <button class="chip active" data-filter="all" onclick="setFilter('all')">全部</button>
-      <button class="chip" data-filter="direct" onclick="setFilter('direct')">私聊</button>
-      <button class="chip" data-filter="group" onclick="setFilter('group')">群聊</button>
-    </div>
-
-    <div class="conv-scroll" id="convList"></div>
   </div>
 
-  <!-- ═══════════ 聊天页（单聊 / 群聊共用） ═══════════ -->
+  <!-- ═══════════ 2. 信息 / 会话页（对齐 ExploreMeMessagesSheet） ═══════════ -->
+  <div class="view" id="viewMessages">
+    <div class="topbar">
+      <button class="back-btn" onclick="showFriends()" title="返回">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+      </button>
+      <div class="topbar-title">信息</div>
+      <button class="pill-btn" id="btnMarkAllRead" onclick="markAllRead()">全部已读</button>
+      <button class="action-circle" onclick="showFriends()" title="切换到朋友">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+      </button>
+    </div>
+
+    <div class="msg-body">
+      <div class="seg-tabs">
+        <button class="seg-tab active" data-mtab="chats" onclick="setMsgTab('chats')">最近会话 <span id="tabChatUnread"></span></button>
+        <button class="seg-tab" data-mtab="notices" onclick="setMsgTab('notices')">站内通知 <span id="tabNoticeUnread"></span></button>
+      </div>
+      <div class="msg-scroll" id="msgScroll"></div>
+    </div>
+  </div>
+
+  <!-- ═══════════ 3. 聊天详情页（单聊 / 群聊共用，隐藏底栏） ═══════════ -->
   <div class="view" id="viewChat">
-    <div class="page-head">
-      <button class="circle-btn" id="btnBackChat" title="返回消息列表">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+    <div class="topbar">
+      <button class="back-btn" id="btnBackChat" title="返回">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
       </button>
       <div class="chat-title-col">
         <div class="chat-title" id="chatTitle"></div>
         <div class="chat-sub" id="chatSub"></div>
       </div>
-      <div class="head-actions">
-        <button class="circle-btn" id="btnMore" title="聊天设置 / 群聊信息">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
-        </button>
-      </div>
+      <button class="action-circle" id="btnMore" title="聊天设置 / 群聊信息">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
+      </button>
     </div>
 
     <div class="group-notice" id="groupNotice" style="display:none">
@@ -519,683 +770,643 @@
     </div>
 
     <div class="conn-bar" id="connBar">
-      <span class="spinner"></span>
-      <span id="connText"></span>
+      <div class="spinner"></div>
+      <span>WS 已断开，正在重连（消息仍可先落本地重试）…</span>
     </div>
 
     <div class="chat-scroll" id="chatScroll"></div>
 
     <div class="chat-footer">
       <div class="composer" id="composer">
-        <button class="icon-btn" id="btnImage" title="发送图片">
-          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="4"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 15l-5-5L5 20"/></svg>
+        <button class="icon-btn" id="btnPlus" title="发送图片">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
         </button>
         <div class="input-wrap">
-          <textarea id="msgInput" rows="1" maxlength="2000" placeholder="发消息…"></textarea>
+          <textarea id="msgInput" rows="1" placeholder="发消息…"></textarea>
         </div>
-        <button class="send-btn" id="btnSend" title="发送" disabled>
-          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 3L10 14"/><path d="M21 3l-7 18-4-7-7-4 18-7z"/></svg>
+        <button class="send-btn" id="sendBtn" disabled title="发送">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13"/><path d="M22 2L15 22l-4-9-9-4 20-7z"/></svg>
         </button>
       </div>
       <div class="blocked-bar" id="blockedBar">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
-        <span class="txt">你还不是对方好友，无法发送消息</span>
-        <button class="ghost-btn" id="btnAddFriend">加好友</button>
+        <span class="txt">还不是好友，暂时无法发送消息</span>
+        <button class="pill-btn" id="btnAddFriend">发送好友申请</button>
       </div>
     </div>
   </div>
 
-  <!-- ═══════════ 底部弹层 ═══════════ -->
+  <!-- ── 底部悬浮胶囊导航栏 ── -->
+  <div class="floating-nav" id="floatingNav">
+    <div class="nav-item" onclick="toast('切换 Tab：全部')">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+      <span>全部</span>
+    </div>
+    <div class="nav-item" onclick="toast('切换 Tab：课表')">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+      <span>课表</span>
+    </div>
+    <div class="nav-orb" onclick="toast('唤起农小屿 AI 球')" title="农小屿"></div>
+    <div class="nav-item active" onclick="toast('当前位于：探索 · 社交')">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><polygon points="10 14 15 9 14 14 9 15 10 14"/></svg>
+      <span>探索</span>
+    </div>
+    <div class="nav-item" onclick="toast('切换 Tab：个人')">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.8-4 14.2-4 16 0"/></svg>
+      <span>个人</span>
+    </div>
+  </div>
+
+  <!-- ── 底部抽屉 & Toast ── -->
   <div class="sheet-mask" id="sheetMask"></div>
   <div class="sheet" id="sheet">
     <div class="sheet-grip"></div>
-    <div id="sheetContent" style="display:flex;flex-direction:column;min-height:0;flex:1;"></div>
+    <div class="sheet-head">
+      <div class="sheet-title" id="sheetTitle"></div>
+      <button class="sheet-close" id="sheetClose" title="关闭">✕</button>
+    </div>
+    <div class="sheet-body" id="sheetBody"></div>
   </div>
 
   <div class="toast" id="toast"></div>
 </div>
 
 <script>
-/* ───────────────── 数据（全部是原型演示用的本地状态，不写任何后端/mock 进 main） ───────────────── */
-const AV = {
-  '林小满': { cls: 'av-green', ch: '林' },
-  '周予安': { cls: 'av-amber', ch: '周' },
-  '陈知夏': { cls: 'av-blue', ch: '陈' },
-  '刘思远': { cls: 'av-purple', ch: '刘' },
-  '我': { cls: 'av-self', ch: '姚' },
-  '辅导员': { cls: 'av-rose', ch: '导' },
-  '王砚秋': { cls: 'av-teal', ch: '王' },
-  '赵一鸣': { cls: 'av-green', ch: '赵' },
-};
+const contacts = [
+  {
+    id: 'c_lin', kind: 'direct', name: '林栖梧', userId: '20250118', letter: 'L',
+    online: true, muted: false, pinned: true, unread: 2, lastTime: '10:42',
+    messages: [
+      { kind: 'date', text: '今天' },
+      { kind: 'in', id: 'm1', sender: '林栖梧', letter: '林', text: '这节大物实验的报告模板发你了，在校园网盘里。', time: '10:35' },
+      { kind: 'out', id: 'm2', text: '收到！我下课去打印店打一份，等下顺便帮你带饭？', time: '10:38', receipt: '已读' },
+      { kind: 'in', id: 'm3', sender: '林栖梧', letter: '林', text: '好呀，老校区一食堂二楼黄焖鸡，微辣不放香菜～', time: '10:42' }
+    ]
+  },
+  {
+    id: 'g_ds25', kind: 'group', name: '大数据 2025-03 班群', userId: 'G10082', letter: 'D',
+    memberCount: 38, muted: false, pinned: true, unread: 4, lastTime: '10:28',
+    notice: '周四晚 19:30 在十教 A304 召开期中团日主题班会，请各位同学提前 10 分钟签到。',
+    members: [
+      { name: '陈班长', char: '陈', owner: true },
+      { name: '林栖梧', char: '林' },
+      { name: '周屿', char: '周' },
+      { name: '我', char: '我' },
+      { name: '苏禾', char: '苏' },
+      { name: '沈言', char: '沈' }
+    ],
+    messages: [
+      { kind: 'date', text: '今天' },
+      { kind: 'sys', text: '陈班长 更新了群公告' },
+      { kind: 'in', id: 'gm1', sender: '陈班长', char: '陈', text: '各位注意一下，今晚 7 点半十教 A304 班会别忘了带学生证。', time: '10:15' },
+      { kind: 'in', id: 'gm2', sender: '周屿', char: '周', type: 'image', caption: '教室门口刚贴好的座次表', time: '10:24' },
+      { kind: 'out', id: 'gm3', text: '收到，提前十分钟到', time: '10:26' },
+      { kind: 'in', id: 'gm4', sender: '林栖梧', char: '林', text: '顺便把二课积分表也带上吗？', time: '10:28' }
+    ]
+  },
+  {
+    id: 'c_zhou', kind: 'direct', name: '周屿', userId: '20250209', letter: 'Z',
+    online: false, muted: false, pinned: false, unread: 0, lastTime: '昨天',
+    messages: [
+      { kind: 'date', text: '昨天' },
+      { kind: 'in', id: 'm4', sender: '周屿', char: '周', text: '图书馆三楼靠窗位置还剩两个，要来吗？', time: '19:10' },
+      { kind: 'out', id: 'm5', text: '马上过去，十分钟到', time: '19:12', receipt: '已读' }
+    ]
+  },
+  {
+    id: 'g_code', kind: 'group', name: '农屿算法刷题小队', userId: 'G10105', letter: 'N',
+    memberCount: 16, muted: true, pinned: false, unread: 0, lastTime: '昨天',
+    notice: '每周三、六晚 20:00 线上模拟赛，题解统一传 Git 仓库。',
+    members: [
+      { name: '沈言', char: '沈', owner: true },
+      { name: '我', char: '我' },
+      { name: '周屿', char: '周' }
+    ],
+    messages: [
+      { kind: 'date', text: '昨天' },
+      { kind: 'in', id: 'gm5', sender: '沈言', char: '沈', text: '今晚第 4 题用单调队列写只要 20 行。', time: '21:30' }
+    ]
+  },
+  {
+    id: 'c_su', kind: 'direct', name: '苏禾', userId: '20250341', letter: 'S',
+    online: true, muted: false, pinned: false, unread: 0, lastTime: '12/15',
+    messages: [
+      { kind: 'date', text: '12月15日' },
+      { kind: 'in', id: 'm6', sender: '苏禾', char: '苏', text: '那张雅安校区的银杏照片能发我原图吗？', time: '16:20' }
+    ]
+  }
+];
 
-const PHOTO_SVG = `
-<svg viewBox="0 0 196 124" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
-  <defs>
-    <linearGradient id="phSky" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#F1F8F2"/><stop offset="1" stop-color="#D3EBDD"/>
-    </linearGradient>
-  </defs>
-  <rect width="196" height="124" fill="url(#phSky)"/>
-  <circle cx="148" cy="30" r="13" fill="#F3D28B"/>
-  <path d="M0 80 Q30 55 62 72 Q96 50 128 72 Q160 56 196 76 L196 124 L0 124Z" fill="#B4D8BF"/>
-  <path d="M0 96 Q40 78 78 94 Q120 74 158 94 Q180 88 196 94 L196 124 L0 124Z" fill="#7FB293"/>
-  <path d="M0 110 Q54 98 104 110 Q150 100 196 108 L196 124 L0 124Z" fill="#4E8E70"/>
-  <ellipse cx="98" cy="106" rx="42" ry="6" fill="#3F7B60" opacity=".5"/>
-  <rect x="76" y="92" width="44" height="10" rx="4" fill="#9C6B43"/>
-  <rect x="82" y="102" width="4" height="10" rx="1" fill="#7C5232"/>
-  <rect x="110" y="102" width="4" height="10" rx="1" fill="#7C5232"/>
-  <path d="M86 92 Q98 76 110 92 Z" fill="#FFFFFF" opacity=".92"/>
-  <path d="M94 84 Q98 89 102 84" stroke="#D9B38C" stroke-width="3" fill="none" stroke-linecap="round"/>
-  <circle cx="40" cy="100" r="6" fill="#F1F8F2" opacity=".8"/>
-  <circle cx="32" cy="106" r="4" fill="#F1F8F2" opacity=".65"/>
-</svg>`;
+const notices = [
+  { id: 'n1', title: '好友申请已通过', content: '林栖梧 已同意你的好友申请，现在可以开始聊天了。', time: '10:30', unread: true },
+  { id: 'n2', title: '帖子获赞提醒', content: '你发布的《雅安校区图书馆自习攻略》新增 12 个赞。', time: '09:18', unread: true },
+  { id: 'n3', title: '系统通知', content: '期末考试周日程现已支持一键同步到课程表。', time: '昨天', unread: false }
+];
+
+const friendRequests = [
+  { id: 'r1', name: '顾清风', userId: '20250412', msg: '同班同学，加个好友～', status: 'pending' },
+  { id: 'r2', name: '陆星野', userId: '20250507', msg: '二课摄影组一起交作业', status: 'pending' }
+];
 
 const state = {
-  view: 'list',
-  activeChatId: null,
-  conn: 'online',        // online | reconnecting | syncing
-  nonFriend: false,
-  filter: 'all',
-  search: '',
-  pick: new Set(),
-  sheet: null,
-  order: ['c1', 'g1', 'c2', 'g2', 'c3', 'g3'],
-  chats: {
-    c1: {
-      id: 'c1', type: 'direct', name: '林小满', av: 'av-green', ch: '林',
-      unread: 2, muted: false, lastTime: '09:42', lastPreview: '下午一起去图书馆复习吗？',
-      messages: [
-        { kind: 'date', text: '昨天 21:04' },
-        { from: 'them', kind: 'text', text: '刚在二课平台看到茶艺体验活动，你报名了吗？' },
-        { from: 'me', kind: 'text', text: '报了！周六下午两点，雅安校区茶艺室', read: true },
-        { from: 'them', kind: 'text', text: '好耶，那到时候一起去～' },
-        { from: 'me', kind: 'text', text: '对了，你带学生证了吗？', read: true },
-        { from: 'them', kind: 'text', text: '带了，我还带了相机，想拍点照片' },
-        { from: 'them', kind: 'image', caption: '上次拍的活动现场' },
-        { from: 'me', kind: 'text', text: '拍得真好看！', read: true },
-        { kind: 'date', text: '今天 09:12' },
-        { from: 'them', kind: 'text', text: '对了，你看到群里发的活动照片了吗？' },
-        { from: 'them', kind: 'text', text: '下午一起去图书馆复习吗？' },
-      ],
-    },
-    c2: {
-      id: 'c2', type: 'direct', name: '周予安', av: 'av-amber', ch: '周',
-      unread: 0, muted: false, lastTime: '昨天', lastPreview: '不客气，明天见 👋',
-      messages: [
-        { kind: 'date', text: '昨天 18:20' },
-        { from: 'them', kind: 'text', text: '明天上午的实验课教室换到 4110 了' },
-        { from: 'me', kind: 'text', text: '好的，谢谢提醒！', read: true },
-        { from: 'them', kind: 'text', text: '不客气，明天见 👋' },
-      ],
-    },
-    c3: {
-      id: 'c3', type: 'direct', name: '陈知夏', av: 'av-blue', ch: '陈',
-      unread: 0, muted: false, lastTime: '12-16', lastPreview: '收到，谢谢！',
-      messages: [
-        { kind: 'date', text: '12-16 14:05' },
-        { from: 'them', kind: 'text', text: '资料已经发你邮箱了，有问题再找我' },
-        { from: 'me', kind: 'text', text: '收到，谢谢！', read: true },
-      ],
-    },
-    g1: {
-      id: 'g1', type: 'group', name: '茶艺社活动群', memberCount: 12,
-      unread: 5, muted: false, lastTime: '09:18', lastPreview: '周予安：下午一起去图书馆复习吗？',
-      notice: '本周六 14:00 在雅安校区茶艺室集合，请提前 10 分钟到场；还没报名的同学请在二课平台完成报名。',
-      members: [
-        { name: '周予安', av: 'av-amber', ch: '周', role: 'owner' },
-        { name: '林小满', av: 'av-green', ch: '林' },
-        { name: '陈知夏', av: 'av-blue', ch: '陈' },
-        { name: '刘思远', av: 'av-purple', ch: '刘' },
-        { name: '王砚秋', av: 'av-teal', ch: '王' },
-        { name: '我', av: 'av-self', ch: '姚' },
-      ],
-      messages: [
-        { kind: 'date', text: '今天 08:50' },
-        { kind: 'system', text: '周予安 邀请 林小满、陈知夏 加入了群聊' },
-        { from: 'them', sender: '周予安', kind: 'text', text: '大家好，本周六下午 2 点的茶艺体验课在雅安校区茶艺室，报名成功的同学记得来～' },
-        { from: 'them', sender: '林小满', kind: 'text', text: '收到！我带相机拍现场照片' },
-        { from: 'me', kind: 'text', text: '我也报了名，周六见！', read: true },
-        { from: 'them', sender: '陈知夏', kind: 'image', caption: '上次活动的茶席布置' },
-        { from: 'me', kind: 'text', text: '布置得好精致', read: true },
-        { from: 'them', sender: '周予安', kind: 'text', text: '群公告已更新，集合时间改到 13:40，请提前 10 分钟到场' },
-        { from: 'them', sender: '周予安', kind: 'text', text: '下午一起去图书馆复习吗？' },
-      ],
-    },
-    g2: {
-      id: 'g2', type: 'group', name: '大数据2301班群', memberCount: 38,
-      unread: 3, muted: true, lastTime: '昨天', lastPreview: '辅导员：明天早八记得带实验报告',
-      notice: '', members: [
-        { name: '辅导员', av: 'av-rose', ch: '导', role: 'owner' },
-        { name: '周予安', av: 'av-amber', ch: '周' },
-        { name: '陈知夏', av: 'av-blue', ch: '陈' },
-        { name: '我', av: 'av-self', ch: '姚' },
-      ],
-      messages: [
-        { kind: 'date', text: '昨天 17:30' },
-        { from: 'them', sender: '辅导员', kind: 'text', text: '明天早八的实验课记得带实验报告' },
-        { from: 'them', sender: '周予安', kind: 'text', text: '收到' },
-        { from: 'me', kind: 'text', text: '收到', read: true },
-      ],
-    },
-    g3: {
-      id: 'g3', type: 'group', name: '园艺志愿活动群', memberCount: 8,
-      unread: 0, muted: false, lastTime: '12-15', lastPreview: '林小满：周六上午集合时间改到 8:30',
-      notice: '本周六上午 8:30 在雅安校区正门集合，统一乘车前往志愿活动地点。',
-      members: [
-        { name: '林小满', av: 'av-green', ch: '林', role: 'owner' },
-        { name: '我', av: 'av-self', ch: '姚' },
-        { name: '刘思远', av: 'av-purple', ch: '刘' },
-      ],
-      messages: [
-        { kind: 'date', text: '12-15 19:02' },
-        { from: 'them', sender: '林小满', kind: 'text', text: '周六上午集合时间改到 8:30，大家注意一下' },
-        { from: 'me', kind: 'text', text: '好的，收到', read: true },
-      ],
-    },
-  },
+  view: 'friends',       // 'friends' | 'messages' | 'chat'
+  prevView: 'friends',   // 返回聊天页时回到哪里
+  msgTab: 'chats',       // 'chats' | 'notices'
+  activeId: 'c_lin',
+  wsOnline: true,
+  nonFriendBlocked: false,
+  night: false
 };
 
-/* ───────────────── 工具 ───────────────── */
 const $ = (id) => document.getElementById(id);
 
-function escapeHtml(s) {
-  return String(s).replace(/[&<>"']/g, (c) => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-  }[c]));
+function esc(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
-let toastTimer = null;
-function showToast(msg) {
+function toast(msg) {
   const el = $('toast');
   el.textContent = msg;
   el.classList.add('show');
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('show'), 2100);
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => el.classList.remove('show'), 2100);
 }
 
-function avatarHtml(av, ch, extraClass) {
-  const c = extraClass ? ` ${extraClass}` : '';
-  return `<div class="avatar ${av}${c}">${escapeHtml(ch)}</div>`;
+function totalUnread() {
+  const chatU = contacts.reduce((a, c) => a + (c.muted ? 0 : c.unread), 0);
+  const noticeU = notices.filter(n => n.unread).length;
+  return { chatU, noticeU, total: chatU + noticeU };
 }
 
-function chatAvatarHtml(chat, extraClass) {
-  const c = extraClass ? ` ${extraClass}` : '';
-  if (chat.type === 'group') {
-    return `<div class="avatar group${c}"><i class="g-amber"></i><i class="g-green"></i><i class="g-blue"></i><i class="g-purple"></i></div>`;
-  }
-  return `<div class="avatar ${chat.av}${c}">${escapeHtml(chat.ch)}</div>`;
-}
+function syncToolbar() {
+  $('btnGoFriends').classList.toggle('on', state.view === 'friends');
+  $('btnGoMessages').classList.toggle('on', state.view === 'messages');
+  const active = contacts.find(c => c.id === state.activeId);
+  $('btnGoDirect').classList.toggle('on', state.view === 'chat' && active?.kind === 'direct');
+  $('btnGoGroup').classList.toggle('on', state.view === 'chat' && active?.kind === 'group');
+  $('btnConn').classList.toggle('on', !state.wsOnline);
+  $('btnConn').textContent = state.wsOnline ? 'WS：在线' : 'WS：断线重连';
+  $('btnFriend').classList.toggle('on', state.nonFriendBlocked);
+  $('btnFriend').textContent = state.nonFriendBlocked ? '非好友禁发：开' : '非好友禁发：关';
 
-/* ───────────────── 会话列表 ───────────────── */
-const MUTED_SVG = '<svg class="muted-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/><path d="M2 2l20 20"/></svg>';
-
-function convRowHtml(chat) {
-  const unread = chat.unread > 0
-    ? `<span class="unread">${chat.unread > 99 ? '99+' : chat.unread}</span>` : '';
-  return `
-    <div class="conv-row" onclick="openChat('${chat.id}')">
-      ${chatAvatarHtml(chat)}
-      <div class="conv-main">
-        <div class="conv-top">
-          <span class="conv-name">${escapeHtml(chat.name)}</span>
-          <span class="conv-time">${chat.muted ? MUTED_SVG : ''}${escapeHtml(chat.lastTime)}</span>
-        </div>
-        <div class="conv-bottom">
-          <span class="conv-msg">${escapeHtml(chat.lastPreview || '暂无消息')}</span>
-          ${unread}
-        </div>
-      </div>
-    </div>`;
-}
-
-function renderList() {
-  const q = state.search.trim().toLowerCase();
-  const items = state.order
-    .map((id) => state.chats[id])
-    .filter((c) => {
-      if (!c) return false;
-      if (state.filter !== 'all' && c.type !== state.filter) return false;
-      if (q && !(`${c.name} ${c.lastPreview || ''}`.toLowerCase().includes(q))) return false;
-      return true;
-    });
-  const el = $('convList');
-  if (!items.length) {
-    el.innerHTML = '<div class="empty">没有找到相关会话</div>';
-    return;
-  }
-  el.innerHTML = items.map(convRowHtml).join('');
-}
-
-function setFilter(f) {
-  state.filter = f;
-  document.querySelectorAll('.chip').forEach((chip) => {
-    chip.classList.toggle('active', chip.dataset.filter === f);
-  });
-  renderList();
-}
-
-/* ───────────────── 会话视图 ───────────────── */
-function messagesHtml(chat) {
-  return chat.messages.map((m) => {
-    if (m.kind === 'date') return `<div class="date-sep">${escapeHtml(m.text)}</div>`;
-    if (m.kind === 'system') return `<div class="sys-line">${escapeHtml(m.text)}</div>`;
-    const out = m.from === 'me';
-    const who = out ? '我' : (chat.type === 'group' ? (m.sender || '群成员') : chat.name);
-    const av = AV[who] || AV['我'];
-    const avatar = `<div class="avatar sm ${av.cls}">${escapeHtml(av.ch)}</div>`;
-    const showName = !out && chat.type === 'group';
-    let content;
-    if (m.kind === 'image') {
-      content = `<div class="bubble image"><div class="photo">${PHOTO_SVG}</div>${m.caption ? `<div class="img-caption">${escapeHtml(m.caption)}</div>` : ''}</div>`;
-    } else {
-      content = `<div class="bubble">${escapeHtml(m.text)}</div>`;
-    }
-    const receipt = out && chat.type === 'direct'
-      ? `<div class="receipt">${m.read ? '已读' : '已送达'}</div>` : '';
-    return `
-      <div class="msg ${out ? 'out' : 'in'}">
-        ${avatar}
-        <div class="bubble-wrap">
-          ${showName ? `<div class="sender-name">${escapeHtml(m.sender || '')}</div>` : ''}
-          ${content}
-          ${receipt}
-        </div>
-      </div>`;
-  }).join('');
-}
-
-function renderChat() {
-  const chat = state.chats[state.activeChatId];
-  if (!chat) return;
-
-  $('chatTitle').textContent = chat.name;
-  if (chat.type === 'group') {
-    $('chatSub').textContent = `${chat.memberCount || (chat.members || []).length} 人 · 群聊`;
-  } else {
-    $('chatSub').textContent = state.nonFriend ? '非好友 · 无法发消息' : '好友';
-  }
-
-  const showNotice = chat.type === 'group' && !!chat.notice;
-  $('groupNotice').style.display = showNotice ? 'flex' : 'none';
-  if (showNotice) $('groupNoticeText').textContent = `群公告：${chat.notice}`;
-
-  const showConn = state.conn !== 'online';
-  $('connBar').classList.toggle('show', showConn);
-  $('connText').textContent = state.conn === 'reconnecting'
-    ? '连接已断开，正在重连…'
-    : (state.conn === 'syncing' ? '已重新连接，正在补齐离线消息…' : '');
-
-  const scroller = $('chatScroll');
-  scroller.innerHTML = messagesHtml(chat);
-
-  const blocked = chat.type === 'direct' && state.nonFriend;
-  $('composer').style.display = blocked ? 'none' : 'flex';
-  $('blockedBar').style.display = blocked ? 'flex' : 'none';
-  updateSendState();
-
-  requestAnimationFrame(() => { scroller.scrollTop = scroller.scrollHeight; });
-}
-
-function updateSendState() {
-  const input = $('msgInput');
-  const val = input.value.trim();
-  $('btnSend').disabled = val.length === 0 || state.conn !== 'online';
-  input.style.height = 'auto';
-  const h = Math.min(input.scrollHeight, 84);
-  input.style.height = (h > 0 ? h : 20) + 'px';
+  const label = state.view === 'friends' ? '朋友页' : state.view === 'messages' ? '信息 / 会话页' : `聊天详情（${active?.name || ''}）`;
+  $('hint').textContent = `当前视图：${label} · ${state.wsOnline ? 'WS 在线' : 'WS 断线'}`;
 }
 
 function setView(v) {
   state.view = v;
-  $('viewList').classList.toggle('active', v === 'list');
+  $('viewFriends').classList.toggle('active', v === 'friends');
+  $('viewMessages').classList.toggle('active', v === 'messages');
   $('viewChat').classList.toggle('active', v === 'chat');
-  if (v === 'chat') renderChat();
-  else renderList();
-  updateHint();
+  $('floatingNav').classList.toggle('hide', v === 'chat');
+  syncToolbar();
+}
+
+function showFriends() {
+  state.prevView = 'friends';
+  setView('friends');
+  renderFriends();
+}
+
+function showMessages() {
+  state.prevView = 'messages';
+  setView('messages');
+  renderMessagesView();
 }
 
 function openChat(id) {
-  const chat = state.chats[id];
-  if (!chat) return;
-  chat.unread = 0;
-  state.activeChatId = id;
-  closeSheet();
+  const c = contacts.find(x => x.id === id);
+  if (!c) return;
+  if (state.view !== 'chat') state.prevView = state.view;
+  state.activeId = id;
+  c.unread = 0;
   setView('chat');
-  renderList();
+  renderChat();
 }
 
-function lastActivity(chat, preview) {
-  chat.lastPreview = preview;
-  chat.lastTime = '刚刚';
-  state.order = [chat.id, ...state.order.filter((x) => x !== chat.id)];
-  renderList();
+/* ═══════════ 1. 渲染朋友页 ═══════════ */
+function renderFriends() {
+  const { total } = totalUnread();
+  $('msgNavDot').style.display = total > 0 ? 'block' : 'none';
+  const pendingNf = friendRequests.filter(r => r.status === 'pending').length;
+  $('nfBadge').style.display = pendingNf > 0 ? 'inline-flex' : 'none';
+  $('nfBadge').textContent = pendingNf;
+
+  const sorted = [...contacts].sort((a, b) => a.letter.localeCompare(b.letter));
+  const groups = {};
+  sorted.forEach(c => {
+    if (!groups[c.letter]) groups[c.letter] = [];
+    groups[c.letter].push(c);
+  });
+
+  const letters = Object.keys(groups).sort();
+  let html = '';
+  letters.forEach(l => {
+    html += `<div class="sec-header" data-sec="${l}">${l}</div>`;
+    groups[l].forEach(c => {
+      const last = [...c.messages].reverse().find(m => m.kind === 'in' || m.kind === 'out');
+      const preview = last ? (last.type === 'image' ? '[图片]' : (c.kind === 'group' && last.sender ? `${last.sender}: ${last.text}` : last.text)) : '';
+      const avHtml = c.kind === 'group'
+        ? `<div class="av group">${esc(c.name[0])}</div>`
+        : `<div class="av">${esc(c.name[0])}</div>`;
+      html += `
+        <div class="contact-row" onclick="openChat('${c.id}')">
+          ${avHtml}
+          <div class="contact-main">
+            <div class="contact-top">
+              <span class="contact-name">${esc(c.name)}</span>
+              ${c.kind === 'group' ? '<span class="kind-pill group">群聊</span>' : ''}
+              <span class="contact-time">${esc(c.lastTime)}</span>
+            </div>
+            <div class="contact-bottom">
+              <span class="contact-preview">${esc(preview)}</span>
+              ${c.unread > 0 ? `<span class="badge-num">${c.unread}</span>` : ''}
+            </div>
+          </div>
+        </div>`;
+    });
+  });
+  $('contactsScroll').innerHTML = html;
+
+  const allLetters = ['A','B','C','D','F','G','H','J','L','M','N','S','W','X','Z'];
+  $('indexBar').innerHTML = allLetters.map(l =>
+    `<div class="index-letter ${letters.includes(l) ? '' : ''}" onclick="jumpLetter('${l}')">${l}</div>`
+  ).join('');
 }
 
-function sendText() {
-  const chat = state.chats[state.activeChatId];
-  if (!chat) return;
-  if (state.conn !== 'online') {
-    showToast('连接已断开，正在重连，消息暂未发送');
+function jumpLetter(l) {
+  const sec = $('contactsScroll').querySelector(`[data-sec="${l}"]`);
+  const toastEl = $('letterToast');
+  toastEl.textContent = l;
+  toastEl.classList.add('show');
+  clearTimeout(jumpLetter._t);
+  jumpLetter._t = setTimeout(() => toastEl.classList.remove('show'), 700);
+  if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+/* 搜索逻辑：数字优先搜 ID，文本搜昵称/群名 */
+$('friendSearch').addEventListener('input', (e) => {
+  const q = e.target.value.trim();
+  $('clearSearchBtn').classList.toggle('show', q.length > 0);
+  const box = $('searchResults');
+  if (!q) {
+    box.classList.remove('show');
+    box.innerHTML = '';
     return;
   }
-  if (chat.type === 'direct' && state.nonFriend) return;
-  const input = $('msgInput');
-  const text = input.value.trim();
-  if (!text) return;
-
-  const msg = { from: 'me', kind: 'text', text, read: false };
-  chat.messages.push(msg);
-  input.value = '';
-  lastActivity(chat, chat.type === 'group' ? `我：${text}` : text);
-  renderChat();
-
-  setTimeout(() => {
-    msg.read = true;
-    if (state.view === 'chat' && state.activeChatId === chat.id) renderChat();
-  }, 600);
-  simulateReply(chat);
-}
-
-function sendImage() {
-  const chat = state.chats[state.activeChatId];
-  if (!chat) return;
-  if (state.conn !== 'online') {
-    showToast('连接已断开，正在重连，消息暂未发送');
-    return;
+  const hits = contacts.filter(c => c.name.includes(q) || c.userId.includes(q));
+  if (hits.length === 0) {
+    box.innerHTML = `<div style="padding:10px;text-align:center;font-size:12px;color:var(--sub);">未找到匹配的用户或群聊</div>`;
+  } else {
+    box.innerHTML = hits.map(c => `
+      <div class="search-item" onclick="openChat('${c.id}')">
+        <div class="av sm ${c.kind === 'group' ? 'group' : ''}">${esc(c.name[0])}</div>
+        <div class="search-item-info">
+          <div class="search-item-name">${esc(c.name)}</div>
+          <div class="search-item-id">ID ${esc(c.userId)}</div>
+        </div>
+        <button class="mini-tag soft">发消息</button>
+      </div>`).join('');
   }
-  if (chat.type === 'direct' && state.nonFriend) return;
-  chat.messages.push({ from: 'me', kind: 'image', caption: '茶艺体验课现场', read: true });
-  lastActivity(chat, chat.type === 'group' ? '我：[图片]' : '[图片]');
-  renderChat();
-  showToast('已发送图片（原型演示）');
-}
+  box.classList.add('show');
+});
 
-const DIRECT_REPLIES = {
-  c1: ['好呀，那就这么说定啦～', '收到！我一会儿去找你', '可以可以'],
-  c2: ['好的，没问题', '收到！', '嗯嗯，明天见'],
-  c3: ['好嘞，有问题随时找我', '收到～', '不客气！'],
+$('clearSearchBtn').onclick = () => {
+  $('friendSearch').value = '';
+  $('friendSearch').dispatchEvent(new Event('input'));
 };
 
-function simulateReply(chat) {
-  const delay = 1100;
-  if (chat.type === 'direct') {
-    const pool = DIRECT_REPLIES[chat.id] || ['收到！', '好的好的'];
-    const text = pool[Math.floor(Math.random() * pool.length)];
-    setTimeout(() => {
-      chat.messages.push({ from: 'them', kind: 'text', text });
-      const active = state.view === 'chat' && state.activeChatId === chat.id;
-      if (!active) chat.unread = (chat.unread || 0) + 1;
-      lastActivity(chat, text);
-      if (active) renderChat();
-    }, delay);
-  } else {
-    const names = (chat.members || []).map((m) => m.name).filter((n) => n !== '我');
-    if (!names.length) return;
-    const sender = names[Math.floor(Math.random() * names.length)];
-    const replies = ['收到，我马上看一下', '好的，没问题', '哈哈可以'];
-    const text = replies[Math.floor(Math.random() * replies.length)];
-    setTimeout(() => {
-      chat.messages.push({ from: 'them', sender, kind: 'text', text });
-      const active = state.view === 'chat' && state.activeChatId === chat.id;
-      if (!active) chat.unread = (chat.unread || 0) + 1;
-      lastActivity(chat, `${sender}：${text}`);
-      if (active) renderChat();
-    }, delay + 100);
-  }
+/* + 快捷菜单 */
+$('btnAddMenu').onclick = (e) => {
+  e.stopPropagation();
+  $('addMenu').classList.toggle('show');
+};
+function closeAddMenu() { $('addMenu').classList.remove('show'); }
+document.addEventListener('click', closeAddMenu);
+
+/* ═══════════ 2. 渲染信息 / 会话页 ═══════════ */
+function setMsgTab(tab) {
+  state.msgTab = tab;
+  document.querySelectorAll('.seg-tab').forEach(el => {
+    el.classList.toggle('active', el.dataset.mtab === tab);
+  });
+  renderMessagesView();
 }
 
-/* ───────────────── 底部弹层 ───────────────── */
-function openSheet(kind) {
-  if (kind === 'new') state.pick = new Set();
-  state.sheet = kind;
-  renderSheet();
-  $('sheet').classList.add('show');
-  $('sheetMask').classList.add('show');
-}
+function renderMessagesView() {
+  const { chatU, noticeU, total } = totalUnread();
+  $('btnMarkAllRead').style.display = total > 0 ? 'inline-block' : 'none';
+  $('tabChatUnread').textContent = chatU > 0 ? `(${chatU})` : '';
+  $('tabNoticeUnread').textContent = noticeU > 0 ? `(${noticeU})` : '';
 
-function renderSheet() {
-  $('sheetContent').innerHTML = sheetHtml(state.sheet);
-}
-
-function closeSheet() {
-  state.sheet = null;
-  $('sheet').classList.remove('show');
-  $('sheetMask').classList.remove('show');
-}
-
-function sheetHtml(kind) {
-  const chat = state.chats[state.activeChatId];
-  if (kind === 'new') {
-    const friends = ['c1', 'c2', 'c3'].map((id) => state.chats[id]).filter(Boolean);
-    const rows = friends.map((c) => `
-      <div class="pick-row">
-        <div class="pick-main" onclick="pickDirect('${c.id}')">
-          ${avatarHtml(c.av, c.ch, 'md')}
-          <div class="pick-info">
-            <div class="pick-name">${escapeHtml(c.name)}</div>
-            <div class="pick-sub">点击发起单聊</div>
-          </div>
-        </div>
-        <button class="check ${state.pick.has(c.id) ? 'on' : ''}" onclick="togglePick('${c.id}')" title="选入群聊">✓</button>
-      </div>`).join('');
-    const n = state.pick.size;
-    const createLabel = n ? `创建群聊（共 ${n + 1} 人）` : '创建群聊（至少选择 1 位好友）';
-    return `
-      <div class="sheet-head">
-        <div class="sheet-title">发起聊天</div>
-        <button class="sheet-close" onclick="closeSheet()">✕</button>
-      </div>
-      <div class="sheet-body">
-        <div class="sheet-sub">点击好友发起单聊；勾选右侧圆框可创建群聊。</div>
-        ${rows}
-        <button class="sheet-primary" ${n ? '' : 'disabled'} onclick="createGroupFromPick()">${createLabel}</button>
-      </div>`;
-  }
-  if (!chat) return '';
-  if (kind === 'settings') {
-    return `
-      <div class="sheet-head">
-        <div class="sheet-title">聊天设置</div>
-        <button class="sheet-close" onclick="closeSheet()">✕</button>
-      </div>
-      <div class="sheet-body">
-        <div class="group-head">
-          ${avatarHtml(chat.av, chat.ch, 'lg')}
-          <div class="info">
-            <div class="group-name">${escapeHtml(chat.name)}</div>
-            <div class="group-meta">${state.nonFriend ? '非好友' : '好友'}</div>
-          </div>
-        </div>
-        <button class="sheet-row" onclick="showToast('原型演示：打开好友资料')">查看资料<span class="chev">›</span></button>
-        <div class="sheet-row">消息免打扰<button class="switch ${chat.muted ? 'on' : ''}" onclick="toggleMute('${chat.id}', this)"></button></div>
-        <button class="sheet-row danger" onclick="showToast('原型演示：删除好友（后端同时解除好友关系）')">删除好友</button>
-        <button class="sheet-row danger" onclick="showToast('原型演示：加入黑名单（双方好友关系解除）')">加入黑名单</button>
-      </div>`;
-  }
-  if (kind === 'groupinfo') {
-    const members = chat.members || [];
-    const owner = members.find((m) => m.role === 'owner');
-    const grid = members.map((m) => {
-      const av = AV[m.name] || { cls: m.av || 'av-green', ch: m.ch || (m.name || '?').slice(0, 1) };
-      const tag = m.role === 'owner' ? '<span class="owner-tag">群主</span>' : '';
+  const box = $('msgScroll');
+  if (state.msgTab === 'chats') {
+    const ordered = [...contacts].sort((a, b) => Number(b.pinned) - Number(a.pinned));
+    box.innerHTML = `<div class="card-box" style="overflow:hidden;">` + ordered.map(c => {
+      const last = [...c.messages].reverse().find(m => m.kind === 'in' || m.kind === 'out');
+      const preview = last ? (last.type === 'image' ? '[图片]' : (c.kind === 'group' && last.sender ? `${last.sender}: ${last.text}` : last.text)) : '';
       return `
-        <div class="member">
-          <div class="avatar md ${av.cls}">${escapeHtml(av.ch)}${tag}</div>
-          <div class="member-name">${escapeHtml(m.name)}</div>
+        <div class="contact-row" onclick="openChat('${c.id}')">
+          <div class="av ${c.kind === 'group' ? 'group' : ''}">${esc(c.name[0])}</div>
+          <div class="contact-main">
+            <div class="contact-top">
+              <span class="contact-name">${esc(c.name)}</span>
+              ${c.pinned ? '<span class="kind-pill" style="background:var(--brand-soft);color:var(--brand);">置顶</span>' : ''}
+              <span class="contact-time">${esc(c.lastTime)}</span>
+            </div>
+            <div class="contact-bottom">
+              <span class="contact-preview">${esc(preview)}</span>
+              ${c.unread > 0 ? `<span class="badge-num">${c.unread}</span>` : ''}
+            </div>
+          </div>
         </div>`;
-    }).join('');
+    }).join('') + `</div>`;
+  } else {
+    box.innerHTML = notices.map(n => `
+      <div class="notice-card ${n.unread ? 'unread' : ''}" onclick="readNotice('${n.id}')">
+        <div class="notice-top">
+          ${n.unread ? '<span class="notice-dot"></span>' : ''}
+          <div class="notice-title">${esc(n.title)}</div>
+          <div class="notice-time">${esc(n.time)}</div>
+        </div>
+        <div class="notice-content">${esc(n.content)}</div>
+      </div>`).join('');
+  }
+}
+
+function readNotice(id) {
+  const n = notices.find(x => x.id === id);
+  if (n && n.unread) {
+    n.unread = false;
+    renderMessagesView();
+  }
+}
+
+function markAllRead() {
+  contacts.forEach(c => c.unread = 0);
+  notices.forEach(n => n.unread = false);
+  toast('已全部标为已读');
+  renderMessagesView();
+}
+
+/* ═══════════ 3. 渲染聊天详情页 ═══════════ */
+function renderChat() {
+  const c = contacts.find(x => x.id === state.activeId);
+  if (!c) return;
+  $('chatTitle').textContent = c.name;
+  $('chatSub').textContent = c.kind === 'group'
+    ? `${c.memberCount} 人 · 群聊`
+    : (c.online ? '在线 · 点击右上角可管理会话' : `ID ${c.userId}`);
+
+  if (c.kind === 'group' && c.notice) {
+    $('groupNotice').style.display = 'flex';
+    $('groupNoticeText').textContent = `群公告：${c.notice}`;
+  } else {
+    $('groupNotice').style.display = 'none';
+  }
+
+  $('connBar').classList.toggle('show', !state.wsOnline);
+
+  const blocked = c.kind === 'direct' && state.nonFriendBlocked;
+  $('composer').style.display = blocked ? 'none' : 'flex';
+  $('blockedBar').style.display = blocked ? 'flex' : 'none';
+
+  $('chatScroll').innerHTML = c.messages.map(m => {
+    if (m.kind === 'date') return `<div class="date-sep">${esc(m.text)}</div>`;
+    if (m.kind === 'sys') return `<div class="sys-line">${esc(m.text)}</div>`;
+    const isOut = m.kind === 'out';
+    const avHtml = isOut
+      ? `<div class="av sm self">我</div>`
+      : `<div class="av sm">${esc((m.char || m.letter || c.name[0]))}</div>`;
+    const senderHtml = (!isOut && c.kind === 'group') ? `<div class="sender-name">${esc(m.sender)}</div>` : '';
+    const bubbleHtml = m.type === 'image'
+      ? `<div class="bubble image">
+           <div class="photo">
+             <svg viewBox="0 0 200 126" xmlns="http://www.w3.org/2000/svg">
+               <rect width="200" height="126" fill="#D4EBDD"/>
+               <circle cx="152" cy="34" r="14" fill="#FDE68A"/>
+               <path d="M0 98 L54 54 L98 86 L142 46 L200 94 L200 126 L0 126 Z" fill="#3E9C78"/>
+               <path d="M0 108 L70 74 L126 104 L200 84 L200 126 L0 126 Z" fill="#0A7C59"/>
+             </svg>
+           </div>
+           ${m.caption ? `<div class="img-caption">${esc(m.caption)}</div>` : ''}
+         </div>`
+      : `<div class="bubble">${esc(m.text)}</div>`;
+    const receiptHtml = isOut ? `<div class="receipt">${esc(m.receipt || m.time)}</div>` : '';
     return `
-      <div class="sheet-head">
-        <div class="sheet-title">群聊信息</div>
-        <button class="sheet-close" onclick="closeSheet()">✕</button>
-      </div>
-      <div class="sheet-body">
-        <div class="group-head">
-          ${chatAvatarHtml(chat, 'lg')}
-          <div class="info">
-            <div class="group-name">${escapeHtml(chat.name)}</div>
-            <div class="group-meta">${chat.memberCount || members.length} 人${owner ? ` · 群主：${escapeHtml(owner.name)}` : ''}</div>
-          </div>
+      <div class="msg ${m.kind}">
+        ${avHtml}
+        <div class="bubble-wrap">
+          ${senderHtml}
+          ${bubbleHtml}
+          ${receiptHtml}
         </div>
-        ${chat.notice ? `<div class="notice-box"><b>群公告</b>${escapeHtml(chat.notice)}</div>` : ''}
-        <div class="section-label">群成员</div>
-        <div class="members-grid">
-          ${grid}
-          <div class="add-member" onclick="showToast('原型演示：选择要添加的好友')">
-            <div class="circle">＋</div>
-            <div>添加成员</div>
-          </div>
-        </div>
-        <button class="sheet-row" onclick="showToast('原型演示：编辑群聊名称 / 群公告')">编辑群名称与公告<span class="chev">›</span></button>
-        <div class="sheet-row">消息免打扰<button class="switch ${chat.muted ? 'on' : ''}" onclick="toggleMute('${chat.id}', this)"></button></div>
-        <button class="sheet-row danger" onclick="showToast('原型演示：退出群聊需二次确认')">退出群聊</button>
       </div>`;
+  }).join('');
+
+  $('chatScroll').scrollTop = $('chatScroll').scrollHeight;
+}
+
+$('msgInput').addEventListener('input', () => {
+  const ta = $('msgInput');
+  ta.style.height = 'auto';
+  ta.style.height = Math.min(ta.scrollHeight, 80) + 'px';
+  $('sendBtn').disabled = !ta.value.trim();
+});
+
+$('sendBtn').onclick = () => {
+  const ta = $('msgInput');
+  const txt = ta.value.trim();
+  if (!txt) return;
+  const c = contacts.find(x => x.id === state.activeId);
+  const now = new Date();
+  const hhmm = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+  c.messages.push({
+    kind: 'out', id: 'm_' + Date.now(), text: txt, time: hhmm,
+    receipt: state.wsOnline ? '已发送' : '待重传'
+  });
+  c.lastTime = hhmm;
+  ta.value = '';
+  ta.style.height = 'auto';
+  $('sendBtn').disabled = true;
+  renderChat();
+};
+
+$('btnPlus').onclick = () => {
+  const c = contacts.find(x => x.id === state.activeId);
+  const now = new Date();
+  const hhmm = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+  c.messages.push({
+    kind: 'out', id: 'img_' + Date.now(), type: 'image', caption: '校园随拍', time: hhmm,
+    receipt: state.wsOnline ? '已发送' : '待重传'
+  });
+  c.lastTime = hhmm;
+  renderChat();
+};
+
+$('btnAddFriend').onclick = () => {
+  state.nonFriendBlocked = false;
+  toast('已发送好友申请');
+  syncToolbar();
+  renderChat();
+};
+
+$('btnBackChat').onclick = () => {
+  if (state.prevView === 'messages') showMessages();
+  else showFriends();
+};
+
+/* ═══════════ 4. 底部抽屉（新朋友 / 创建群聊 / 聊天设置） ═══════════ */
+function openSheet(title, html) {
+  $('sheetTitle').textContent = title;
+  $('sheetBody').innerHTML = html;
+  $('sheetMask').classList.add('show');
+  $('sheet').classList.add('show');
+}
+function closeSheet() {
+  $('sheetMask').classList.remove('show');
+  $('sheet').classList.remove('show');
+}
+$('sheetMask').onclick = closeSheet;
+$('sheetClose').onclick = closeSheet;
+
+function openNewFriendsSheet() {
+  const rows = friendRequests.map(r => `
+    <div class="pick-row">
+      <div class="av">${esc(r.name[0])}</div>
+      <div style="flex:1;min-width:0;">
+        <div class="pick-name">${esc(r.name)} <span style="font-size:11px;color:var(--sub);font-weight:400;">ID ${esc(r.userId)}</span></div>
+        <div class="pick-sub">${esc(r.msg)}</div>
+      </div>
+      ${r.status === 'pending'
+        ? `<button class="mini-tag" onclick="acceptReq('${r.id}')">同意</button>`
+        : `<span style="font-size:12px;color:var(--sub);">已通过</span>`}
+    </div>`).join('');
+  openSheet('新朋友', rows || '<div class="sheet-sub">暂无新的好友或入群申请</div>');
+}
+function acceptReq(id) {
+  const r = friendRequests.find(x => x.id === id);
+  if (r) r.status = 'accepted';
+  openNewFriendsSheet();
+  renderFriends();
+  toast(`已同意 ${r?.name || ''} 的好友申请`);
+}
+
+function openCreateGroupSheet() {
+  const directList = contacts.filter(c => c.kind === 'direct');
+  openSheet('创建群聊', `
+    <div class="sheet-sub">选择好友快速创建群聊（对齐 ExploreMeCreateGroupDialog）</div>
+    ${directList.map(c => `
+      <div class="pick-row">
+        <div class="pick-main" onclick="this.nextElementSibling.classList.toggle('on')">
+          <div class="av sm">${esc(c.name[0])}</div>
+          <div>
+            <div class="pick-name">${esc(c.name)}</div>
+            <div class="pick-sub">ID ${esc(c.userId)}</div>
+          </div>
+        </div>
+        <button class="check" onclick="this.classList.toggle('on')">✓</button>
+      </div>`).join('')}
+    <button class="sheet-primary" onclick="closeSheet(); toast('已创建群聊并进入会话')">立即创建</button>
+  `);
+}
+
+$('btnMore').onclick = () => {
+  const c = contacts.find(x => x.id === state.activeId);
+  if (!c) return;
+  if (c.kind === 'direct') {
+    openSheet('聊天设置', `
+      <div class="group-head">
+        <div class="av lg">${esc(c.name[0])}</div>
+        <div class="info">
+          <div class="group-name">${esc(c.name)}</div>
+          <div class="group-meta">ID ${esc(c.userId)}</div>
+        </div>
+      </div>
+      <div class="sheet-row" onclick="toggleProp('${c.id}','pinned')">
+        <span>置顶会话</span>
+        <button class="switch ${c.pinned ? 'on' : ''}"></button>
+      </div>
+      <div class="sheet-row" onclick="toggleProp('${c.id}','muted')">
+        <span>消息免打扰</span>
+        <button class="switch ${c.muted ? 'on' : ''}"></button>
+      </div>
+      <button class="sheet-row" onclick="closeSheet(); toast('查看对方用户详情页（ExploreUserDetailSheet）')">
+        <span>查看 Ta 的主页</span><span class="chev">›</span>
+      </button>
+      <button class="sheet-row danger" onclick="clearChat('${c.id}')">
+        <span>清空本地聊天记录</span>
+      </button>
+    `);
+  } else {
+    openSheet('群聊信息', `
+      <div class="group-head">
+        <div class="av lg group">${esc(c.name[0])}</div>
+        <div class="info">
+          <div class="group-name">${esc(c.name)}</div>
+          <div class="group-meta">${c.memberCount} 名成员 · 群号 ${esc(c.userId)}</div>
+        </div>
+      </div>
+      <div class="notice-box"><b>群公告</b>${esc(c.notice || '暂无公告')}</div>
+      <div class="section-label">群成员</div>
+      <div class="members-grid">
+        ${c.members.map(m => `
+          <div class="member">
+            <div class="av">${esc(m.char)}${m.owner ? '<span class="owner-tag">群主</span>' : ''}</div>
+            <div class="member-name">${esc(m.name)}</div>
+          </div>`).join('')}
+        <div class="add-member" onclick="closeSheet(); toast('邀请好友入群')">
+          <div class="circle">+</div>
+          <span>邀请</span>
+        </div>
+      </div>
+      <div class="sheet-row" onclick="toggleProp('${c.id}','muted')">
+        <span>群消息免打扰</span>
+        <button class="switch ${c.muted ? 'on' : ''}"></button>
+      </div>
+      <button class="sheet-row danger" onclick="closeSheet(); showFriends(); toast('已退出群聊')">
+        <span>退出群聊</span>
+      </button>
+    `);
   }
-  return '';
-}
+};
 
-function togglePick(id) {
-  if (state.pick.has(id)) state.pick.delete(id);
-  else state.pick.add(id);
-  renderSheet();
+function toggleProp(id, prop) {
+  const c = contacts.find(x => x.id === id);
+  if (!c) return;
+  c[prop] = !c[prop];
+  $('btnMore').click();
 }
-
-function pickDirect(id) {
+function clearChat(id) {
+  const c = contacts.find(x => x.id === id);
+  if (c) c.messages = [{ kind: 'sys', text: '已清空本地聊天记录' }];
   closeSheet();
-  openChat(id);
+  renderChat();
 }
 
-function createGroupFromPick() {
-  const ids = [...state.pick];
-  if (!ids.length) return;
-  const names = ids.map((id) => state.chats[id].name);
-  const gid = 'g_new_' + Date.now();
-  const members = [
-    { name: '我', av: 'av-self', ch: '姚' },
-    ...ids.map((id) => {
-      const c = state.chats[id];
-      return { name: c.name, av: c.av, ch: c.ch };
-    }),
-  ];
-  state.chats[gid] = {
-    id: gid, type: 'group', name: '新群聊', memberCount: names.length + 1,
-    unread: 0, muted: false, lastTime: '刚刚', lastPreview: '群聊已创建',
-    notice: '', members,
-    messages: [{ kind: 'system', text: `你创建了群聊，邀请 ${names.join('、')} 加入` }],
-  };
-  state.order = [gid, ...state.order];
-  closeSheet();
-  openChat(gid);
-  renderList();
-  showToast('已创建群聊（原型演示）');
-}
-
-function toggleMute(id, el) {
-  const chat = state.chats[id];
-  if (!chat) return;
-  chat.muted = !chat.muted;
-  if (el) el.classList.toggle('on', chat.muted);
-  renderList();
-}
-
-/* ───────────────── 顶部工具条与连接状态 ───────────────── */
-const CONN_LABEL = { online: '在线', reconnecting: '断线重连中', syncing: '重连后补齐中' };
-
-function updateHint() {
-  const viewName = state.view === 'list'
-    ? '会话列表'
-    : `聊天页（${state.chats[state.activeChatId] ? state.chats[state.activeChatId].name : ''}）`;
-  let extra = '';
-  if (state.view === 'chat') {
-    const c = state.chats[state.activeChatId];
-    if (c && c.type === 'direct') extra = ` · ${state.nonFriend ? '非好友（禁发）' : '好友'}`;
-  }
-  $('hint').textContent = `当前视图：${viewName} · WS ${CONN_LABEL[state.conn]}${extra}`;
-}
-
-function updateToolbar() {
-  $('btnConn').textContent = `连接：${CONN_LABEL[state.conn]}`;
-  $('btnConn').classList.toggle('on', state.conn !== 'online');
-  $('btnFriend').textContent = `非好友禁发：${state.nonFriend ? '开' : '关'}`;
-  $('btnFriend').classList.toggle('on', state.nonFriend);
-  updateHint();
-}
-
-function cycleConn() {
-  state.conn = state.conn === 'online' ? 'reconnecting'
-    : state.conn === 'reconnecting' ? 'syncing' : 'online';
-  updateToolbar();
+/* ═══════════ 5. 调试工具栏绑定 ═══════════ */
+$('btnTheme').onclick = () => {
+  state.night = !state.night;
+  document.body.classList.toggle('night', state.night);
+  $('btnTheme').textContent = state.night ? '☀️ 日间模式' : '🌓 夜间模式';
+};
+$('btnGoFriends').onclick = showFriends;
+$('btnGoMessages').onclick = showMessages;
+$('btnToMessages').onclick = showMessages;
+$('btnGoDirect').onclick = () => openChat('c_lin');
+$('btnGoGroup').onclick = () => openChat('g_ds25');
+$('btnConn').onclick = () => {
+  state.wsOnline = !state.wsOnline;
+  syncToolbar();
   if (state.view === 'chat') renderChat();
-  if (state.conn === 'online') showToast('连接已恢复，离线消息已补齐');
-  else if (state.conn === 'reconnecting') showToast('WS 断开：正在自动重连…');
-  else showToast('已重连：按 afterSeq 补齐离线消息…');
-}
-
-function toggleNonFriend() {
-  state.nonFriend = !state.nonFriend;
-  updateToolbar();
+};
+$('btnFriend').onclick = () => {
+  state.nonFriendBlocked = !state.nonFriendBlocked;
+  syncToolbar();
   if (state.view === 'chat') renderChat();
-  showToast(state.nonFriend ? '已切换：非好友状态（单聊输入被禁用）' : '已切换：好友状态（可正常聊天）');
-}
+};
 
-/* ───────────────── 初始化 ───────────────── */
-function init() {
-  renderList();
-  updateToolbar();
-
-  const params = new URLSearchParams(location.search);
-  if (params.get('night') === '1') document.body.classList.add('night');
-  const initialView = params.get('view');
-  if (initialView === 'direct') openChat('c1');
-  else if (initialView === 'group') openChat('g1');
-  const initialSheet = params.get('sheet');
-  if (initialSheet === 'new' || initialSheet === 'settings' || initialSheet === 'groupinfo') {
-    openSheet(initialSheet);
-  }
-
-  $('btnTheme').addEventListener('click', () => {
-    document.body.classList.toggle('night');
-    updateHint();
-  });
-  $('btnGoList').addEventListener('click', () => { closeSheet(); setView('list'); renderList(); });
-  $('btnGoDirect').addEventListener('click', () => { closeSheet(); openChat('c1'); });
-  $('btnGoGroup').addEventListener('click', () => { closeSheet(); openChat('g1'); });
-  $('btnConn').addEventListener('click', cycleConn);
-  $('btnFriend').addEventListener('click', toggleNonFriend);
-
-  $('btnBackList').addEventListener('click', () => showToast('原型演示：返回探索页'));
-  $('btnAdd').addEventListener('click', () => openSheet('new'));
-
-  $('btnBackChat').addEventListener('click', () => { closeSheet(); setView('list'); renderList(); });
-  $('btnMore').addEventListener('click', () => {
-    const chat = state.chats[state.activeChatId];
-    if (!chat) return;
-    openSheet(chat.type === 'group' ? 'groupinfo' : 'settings');
-  });
-  $('groupNotice').addEventListener('click', () => openSheet('groupinfo'));
-
-  $('btnImage').addEventListener('click', sendImage);
-  $('btnSend').addEventListener('click', sendText);
-  $('msgInput').addEventListener('input', updateSendState);
-  $('msgInput').addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      sendText();
-    }
-  });
-  $('btnAddFriend').addEventListener('click', () => showToast('已发送好友申请（原型演示）'));
-
-  $('searchInput').addEventListener('input', (e) => {
-    state.search = e.target.value;
-    renderList();
-  });
-  $('sheetMask').addEventListener('click', closeSheet);
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') closeSheet();
-  });
-}
-
-init();
+// 初始化
+showFriends();
 </script>
 </body>
 </html>
