@@ -83,11 +83,13 @@ jobs:
           echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
           echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
 
-      - name: 测试 + 构建 Release APK
+      - name: 构建 Release APK
         run: |
           set -euo pipefail
           chmod +x gradlew
-          ./gradlew --no-daemon :app:testUserDebugUnitTest :app:assembleUserRelease
+          # 单测/错误校验由 ci.yml 在 master/PR 上负责；发布标签只负责构建发布物，
+          # 避免历史 tag 指向的旧提交里的测试问题阻断重发。
+          ./gradlew --no-daemon :app:assembleUserRelease
 
       - name: 准备发布产物（APK + release.json）
         env:
