@@ -129,18 +129,13 @@ jobs:
             gh release create "$TAG" app-user-release.apk --title "$TAG" --notes "自动构建发布 $TAG" --verify-tag
           fi
 
-      - name: 推送到 Gitee release-assets 分支
+      - name: 推送到 GitHub release-assets 分支（经镜像同步到 Gitee）
+        id: assets
         env:
-          GITEE_USER: ${{ secrets.GITEE_USER }}
-          GITEE_PASS: ${{ secrets.GITEE_PASS }}
           VERSION_NAME: ${{ steps.ver.outputs.version_name }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          if [ -z "${GITEE_USER:-}" ] || [ -z "${GITEE_PASS:-}" ]; then
-            echo "缺少 GITEE_USER / GITEE_PASS secrets" >&2
-            exit 1
-          fi
-          AUTH=$(printf '%s' "${GITEE_USER}:${GITEE_PASS}" | base64 -w0)
           rm -rf /tmp/gitee-assets && mkdir -p /tmp/gitee-assets
           cp app-user-release.apk release.json /tmp/gitee-assets/
           cd /tmp/gitee-assets
@@ -150,8 +145,11 @@ jobs:
           git add .
           git commit -q -m "release ${VERSION_NAME}"
           git branch -M release-assets
+          ASSET_SHA=$(git rev-parse HEAD)
+          echo "asset_sha=$ASSET_SHA" >> "$GITHUB_OUTPUT"
+          AUTH=$(printf 'x-access-token:%s' "${GH_TOKEN}" | base64 -w0)
           git -c http.extraHeader="Authorization: Basic ${AUTH}" push --force \
-            https://gitee.com/drayee/nongyu-app-plus.git release-assets
+            "https://github.com/${GITHUB_REPOSITORY}.git" release-assets
 
       - name: 触发后端 Gitee Go 服务端发布（上传 APK + 生成增量补丁）
         env:
@@ -159,16 +157,36 @@ jobs:
           GITEE_PASS: ${{ secrets.GITEE_PASS }}
           VERSION_NAME: ${{ steps.ver.outputs.version_name }}
           RUN_NUMBER: ${{ github.run_number }}
+          ASSET_SHA: ${{ steps.assets.outputs.asset_sha }}
         run: |
           set -euo pipefail
+          if [ -z "${GITEE_USER:-}" ] || [ -z "${GITEE_PASS:-}" ]; then
+            echo "缺少 GITEE_USER / GITEE_PASS secrets" >&2
+            exit 1
+          fi
+          # 等 Gitee 镜像同步把 GitHub 上的 release-assets 分支同步过来
+          for i in $(seq 1 80); do
+            ref=$(git ls-remote https://gitee.com/drayee/nongyu-app-plus.git refs/heads/release-assets | awk '{print $1}')
+            if [ "$ref" = "$ASSET_SHA" ]; then
+              echo "Gitee release-assets 已同步"
+              break
+            fi
+            echo "等待 release-assets 镜像同步 ($i/80): $ref"
+            sleep 3
+          done
+          ref=$(git ls-remote https://gitee.com/drayee/nongyu-app-plus.git refs/heads/release-assets | awk '{print $1}')
+          if [ "$ref" != "$ASSET_SHA" ]; then
+            echo "等待 release-assets 镜像同步超时" >&2
+            exit 1
+          fi
           # 等 Gitee 客户端 master 上出现服务端发布脚本（镜像同步完成）
-          for i in $(seq 1 48); do
+          for i in $(seq 1 60); do
             if curl -fsSL "https://gitee.com/drayee/nongyu-app-plus/raw/master/deploy/gitee_release.py" -o /dev/null; then
               echo "Gitee 客户端 master 已同步发布脚本"
               break
             fi
-            echo "等待客户端 Gitee master 同步 ($i/48)"
-            sleep 5
+            echo "等待客户端 Gitee master 同步 ($i/60)"
+            sleep 3
           done
           if ! curl -fsSL "https://gitee.com/drayee/nongyu-app-plus/raw/master/deploy/gitee_release.py" -o /dev/null; then
             echo "等待客户端 Gitee master 同步超时" >&2
