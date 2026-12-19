@@ -1291,13 +1291,20 @@ private fun SettingsEntryRow(
         is SettingsChoiceEntry -> entry.enabled
         is SettingsInfoEntry, is SettingsGroupHeader -> true
     }
-    val rowClickable = entryEnabled && entry !is SettingsInfoEntry && entry !is SettingsChoiceEntry
+    // 整行都可点：开关/跳转项触发原动作，下拉选择项则展开选项菜单
+    // （此前 ChoiceEntry 只有右侧当前值那一小块可点，点标题/副标题整行无反应）。
     var choiceExpanded by remember(entry.key) { mutableStateOf(false) }
+    val rowClickable = entryEnabled && entry !is SettingsInfoEntry
+    val onRowClick: () -> Unit = if (entry is SettingsChoiceEntry) {
+        { choiceExpanded = true }
+    } else {
+        onClick
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .alpha(if (entryEnabled) 1f else 0.42f)
-            .then(if (rowClickable) Modifier.clickable(onClick = onClick) else Modifier)
+            .then(if (rowClickable) Modifier.clickable(onClick = onRowClick) else Modifier)
             .padding(horizontal = s(12.dp), vertical = s(11.dp)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
