@@ -9,7 +9,7 @@ data class CasCaptcha(
 /** 图形验证码结果。 */
 sealed interface CasCaptchaResult {
     data class Success(val captcha: CasCaptcha) : CasCaptchaResult
-    data class Failure(val message: String) : CasCaptchaResult
+    data class Failure(val message: String, val hint: String = message) : CasCaptchaResult
 }
 
 /** 短信验证码发送结果。 */

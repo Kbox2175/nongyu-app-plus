@@ -137,7 +137,17 @@ class CasLoginUseCaseTest {
     }
 
     @Test
-    fun `captcha 取失败时是零提示`() = runTest {
+    fun captchasDistinguishHttpAndInvalidResponses() = runTest {
+        server.enqueue(MockResponse().setResponseCode(503).setBody("private"))
+        server.enqueue(MockResponse().setBody("<html>error</html>"))
+        server.enqueue(MockResponse().setBody(""))
+        assertEquals("验证码请求失败 · HTTP 503", (useCase.fetchCaptcha() as CasCaptchaResult.Failure).hint)
+        assertEquals("验证码响应格式异常", (useCase.fetchCaptcha() as CasCaptchaResult.Failure).hint)
+        assertEquals("验证码服务返回空内容", (useCase.fetchCaptcha() as CasCaptchaResult.Failure).hint)
+    }
+
+    @Test
+    fun `取码空响应保留空服务消息`() = runTest {
         server.enqueue(MockResponse().setResponseCode(200).setBody(""))
         val result = useCase.fetchCaptcha()
         assertTrue(result is CasCaptchaResult.Failure)

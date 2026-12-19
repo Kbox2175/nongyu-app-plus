@@ -32,7 +32,7 @@ object CaptchaImageDecoder {
 
         val idx = cleaned.indexOf(MARKER)
         if (idx < 0) return null
-        val payload = cleaned.substring(idx + MARKER.length)
+        val payload = cleaned.substring(idx + MARKER.length).filterNot { it.isWhitespace() }
         if (payload.isEmpty()) return null
 
         return try {

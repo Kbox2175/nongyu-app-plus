@@ -267,7 +267,7 @@ fun LoginCenterScreen(
                 is com.nongyu.appplus.login.data.cas.CasCaptchaResult.Success ->
                     campusCaptcha = r.captcha
                 is com.nongyu.appplus.login.data.cas.CasCaptchaResult.Failure ->
-                    if (r.message.isNotBlank()) showHint(r.message);
+                    showHint(r.hint)
             }
         }
     }
@@ -554,7 +554,7 @@ fun LoginCenterScreen(
                                     is com.nongyu.appplus.login.data.cas.CasCaptchaResult.Success ->
                                         campusCaptcha = r.captcha
                                     is com.nongyu.appplus.login.data.cas.CasCaptchaResult.Failure ->
-                                        if (r.message.isNotBlank()) showHint(r.message);
+                                        showHint(r.hint)
                                 }
                             } finally {
                                 submitting = false
@@ -641,7 +641,7 @@ fun LoginCenterScreen(
                             when (val r = campusUseCase.fetchCaptcha()) {
                                 is com.nongyu.appplus.login.data.cas.CasCaptchaResult.Success ->
                                     campusCaptcha = r.captcha
-                                is com.nongyu.appplus.login.data.cas.CasCaptchaResult.Failure -> Unit
+                                is com.nongyu.appplus.login.data.cas.CasCaptchaResult.Failure -> showHint(r.hint)
                             }
                         }
                     }
@@ -718,7 +718,7 @@ fun LoginCenterScreen(
                                         is com.nongyu.appplus.login.data.cas.CasCaptchaResult.Success ->
                                             campusCaptcha = r.captcha
                                         is com.nongyu.appplus.login.data.cas.CasCaptchaResult.Failure ->
-                                            showHint(r.message.ifBlank { null });
+                                            showHint(r.hint)
                                     }
                                     return@launch
                                 }
@@ -739,7 +739,7 @@ fun LoginCenterScreen(
                                         is com.nongyu.appplus.login.data.cas.CasCaptchaResult.Success ->
                                             campusCaptcha = r.captcha
                                         is com.nongyu.appplus.login.data.cas.CasCaptchaResult.Failure ->
-                                            showHint(r.message.ifBlank { null });
+                                            showHint(r.hint)
                                     }
                                     return@launch
                                 }

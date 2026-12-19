@@ -11,6 +11,10 @@ import org.junit.Test
  * 用一张 1×1 PNG 的最小真实 base64 作为独立真源，验证「data URI → PNG 字节」。
  */
 class CaptchaImageDecoderTest {
+    @Test
+    fun wrappedPayload() {
+        org.junit.Assert.assertArrayEquals(byteArrayOf(1, 2, 3), CaptchaImageDecoder.decode("data:image/png;base64,AQ\r\nID"))
+    }
 
     companion object {
         /** 1×1 透明 PNG 的 base64（独立于产品实现写死的字面量）。 */

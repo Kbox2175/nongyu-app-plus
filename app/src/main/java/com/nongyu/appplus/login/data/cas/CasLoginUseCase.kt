@@ -60,18 +60,43 @@ class CasLoginUseCase(
 
     /** 取一张图形验证码，明文**剥掉 JSON 引号**后返回 data URI。 */
     suspend fun fetchCaptcha(): CasCaptchaResult {
-        val envelope = call { api.captcha(CAS_APPID) }
-            ?: return CasCaptchaResult.Failure("")
+        fun failure(hint: String, message: String = "") = CasCaptchaResult.Failure(message, hint)
+        val envelope = try {
+            val response = api.captcha(CAS_APPID)
+            if (!response.isSuccessful) {
+                response.errorBody()?.close()
+                return failure("验证码请求失败 · HTTP ${response.code()}")
+            }
+            val text = response.body()?.string().orEmpty()
+            if (text.isBlank()) return failure("验证码服务返回空内容")
+            json.decodeFromString(CasEnvelope.serializer(), text)
+        } catch (e: javax.net.ssl.SSLException) {
+            return failure("验证码安全连接失败 · TLS")
+        } catch (e: java.net.UnknownHostException) {
+            return failure("验证码域名解析失败 · DNS")
+        } catch (e: java.net.SocketTimeoutException) {
+            return failure("验证码请求超时，点图重试")
+        } catch (e: java.io.IOException) {
+            return failure("无法连接学校验证码服务")
+        } catch (e: kotlinx.serialization.SerializationException) {
+            return failure("验证码响应格式异常")
+        }
         if (envelope.code != 200) {
-            return CasCaptchaResult.Failure(envelope.msg.orEmpty())
+            return failure("学校验证码服务返回 ${envelope.code}", envelope.msg.orEmpty())
         }
         val uuid = envelope.id
-        // 知识库「要剥两层」：解密明文是 "data:image/png;base64,..."，带 JSON 引号
-        val raw = CasDecrypt.unwrap(envelope)
-        val image = raw?.trim()?.trim('"')?.trim()
-        if (uuid.isNullOrBlank() || image == null || !image.startsWith("data:image")) {
-            return CasCaptchaResult.Failure(envelope.msg.orEmpty())
-        }
+        if (uuid.isNullOrBlank()) return failure("验证码缺少标识", envelope.msg.orEmpty())
+        val raw = CasDecrypt.unwrap(envelope)?.trim()
+            ?: return failure("验证码数据解析失败", envelope.msg.orEmpty())
+        // 兼容直接返回的 data URI 和 JSON 字符串中的转义斜杠、换行。
+        val image = if (raw.startsWith('"')) {
+            try {
+                json.decodeFromString<String>(raw).trim()
+            } catch (e: kotlinx.serialization.SerializationException) {
+                return failure("验证码图片格式异常")
+            }
+        } else raw
+        if (!image.startsWith("data:image")) return failure("验证码图片格式异常", envelope.msg.orEmpty())
         return CasCaptchaResult.Success(CasCaptcha(uuid, image))
     }
 

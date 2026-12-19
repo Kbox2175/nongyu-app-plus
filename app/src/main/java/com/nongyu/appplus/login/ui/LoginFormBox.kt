@@ -665,7 +665,7 @@ private fun CaptchaImage(colors: NongyuColors, dataUri: String?, onClick: () -> 
             )
         } else {
             Text(
-                text = "验证码",
+                text = if (dataUri == null) "点击取码" else "图片异常，点此重试",
                 color = colors.surface.colorTextSecondary,
                 fontSize = 12f.scaledSp(uiScale),
             )
