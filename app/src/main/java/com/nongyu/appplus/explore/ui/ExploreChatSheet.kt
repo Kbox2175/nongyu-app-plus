@@ -11,6 +11,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -71,6 +72,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.nongyu.appplus.R
 import com.nongyu.appplus.design.NongyuTheme
 import com.nongyu.appplus.design.UserAvatar
+import com.nongyu.appplus.design.responsiveBubbleMaxWidthDp
 import com.nongyu.appplus.design.showTextToast
 import com.nongyu.appplus.explore.data.ChatWsEvent
 import com.nongyu.appplus.explore.data.ChatWsState
@@ -582,11 +584,12 @@ internal fun ExploreChatSheet(
             }
 
             // 消息列表
-            Box(
+            BoxWithConstraints(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth(),
             ) {
+                val bubbleMaxWidth = responsiveBubbleMaxWidthDp(maxWidth.value).dp
                 when {
                     isLoading -> {
                         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -665,7 +668,7 @@ internal fun ExploreChatSheet(
 
                                         Column(
                                             horizontalAlignment = if (isOut) Alignment.End else Alignment.Start,
-                                            modifier = Modifier.widthIn(max = 252.dp),
+                                            modifier = Modifier.widthIn(max = bubbleMaxWidth),
                                         ) {
                                             if (!isOut && isGroup) {
                                                 val senderNick = userProfiles[msg.senderId]?.nickname?.trim().orEmpty()
@@ -802,7 +805,7 @@ internal fun ExploreChatSheet(
                             start = 12.dp,
                             end = 12.dp,
                             top = 10.dp,
-                            bottom = if (imeOpen) 10.dp else 104.dp,
+                            bottom = if (imeOpen) 10.dp else (104f * uiScale).dp,
                         ),
                     verticalAlignment = Alignment.Bottom,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),

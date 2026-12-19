@@ -765,6 +765,69 @@ fun ExploreHome(
                     )
                     .verticalScroll(feedScrollState),
             ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    if (isCardMorphed && queryState.category == ExploreCategory.SECOND_CLASS) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 6.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(
+                                    Brush.horizontalGradient(
+                                        colors = listOf(
+                                            accent.copy(alpha = if (isNight) 0.22f else 0.12f),
+                                            accent.copy(alpha = if (isNight) 0.10f else 0.05f),
+                                        ),
+                                    ),
+                                )
+                                .border(
+                                    width = 1.dp,
+                                    color = accent.copy(alpha = 0.28f),
+                                    shape = RoundedCornerShape(16.dp),
+                                )
+                                .clickable {
+                                    com.nongyu.appplus.shell.state.PageNavigator.navigateTo(
+                                        com.nongyu.appplus.shell.model.AppPageId.SECOND_CLASS,
+                                    )
+                                }
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                Text(
+                                    text = "进入第二课堂主页",
+                                    color = titleColor,
+                                    fontSize = (14f * uiScale).sp,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                Text(
+                                    text = "查看累计学时、我的活动、学分申请与办事大厅",
+                                    color = subColor,
+                                    fontSize = (11.5f * uiScale).sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .padding(start = 10.dp)
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(accent)
+                                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                            ) {
+                                Text(
+                                    text = "进入 ›",
+                                    color = Color.White,
+                                    fontSize = (12f * uiScale).sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
+                        }
+                    }
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -887,6 +950,7 @@ fun ExploreHome(
                             )
                         }
                     }
+                }
                 }
             }
             }

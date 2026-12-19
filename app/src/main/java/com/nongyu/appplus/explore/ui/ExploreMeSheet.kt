@@ -65,6 +65,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nongyu.appplus.R
 import com.nongyu.appplus.design.NongyuTheme
+import com.nongyu.appplus.design.responsiveBottomBarClearanceDp
 import com.nongyu.appplus.design.showTextToast
 import com.nongyu.appplus.explore.model.ExploreCardItem
 import com.nongyu.appplus.explore.model.ExploreCategory
@@ -269,7 +270,9 @@ internal fun ExploreMeSheet(
         subColor
     }
 
-    // 外层容器铺满全屏（供全屏聊天页等底栏延展到底），「我」内容区与列表页各自预留 94.dp 导航栏空间
+    val bottomBarClearance = responsiveBottomBarClearanceDp(uiScale).dp
+
+    // 外层容器铺满全屏（供全屏聊天页等底栏延展到底），「我」内容区与列表页各自预留响应式导航栏空间
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -278,7 +281,7 @@ internal fun ExploreMeSheet(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(bottom = 94.dp),
+                .padding(bottom = bottomBarClearance),
         ) {
         Column(
             modifier = Modifier
@@ -1089,7 +1092,7 @@ internal fun ExploreMeSheet(
                 isNight = isNight,
                 unreadMessageCount = unreadMessageCount,
                 animateStagger = !switchViaSwipe,
-                modifier = Modifier.padding(bottom = 94.dp),
+                modifier = Modifier.padding(bottom = bottomBarClearance),
                 showNewFriendsDialog = showNewFriendsDialog,
                 onOpenNewFriends = onOpenNewFriends,
                 onCloseNewFriends = onCloseNewFriends,
@@ -1131,7 +1134,7 @@ internal fun ExploreMeSheet(
                 uiScale = uiScale,
                 isNight = isNight,
                 animateStagger = !switchViaSwipe,
-                modifier = Modifier.padding(bottom = 94.dp),
+                modifier = Modifier.padding(bottom = bottomBarClearance),
                 onUnreadChanged = { unreadMessageCount = it },
                 onSwitchToFriends = { viaSwipe ->
                     switchViaSwipe = viaSwipe

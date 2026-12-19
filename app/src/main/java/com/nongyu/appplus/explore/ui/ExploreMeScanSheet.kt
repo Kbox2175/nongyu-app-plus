@@ -1,8 +1,18 @@
 package com.nongyu.appplus.explore.ui
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
+import android.net.Uri
+import com.nongyu.appplus.explore.logic.SmartQrClassifier
+import com.nongyu.appplus.secondclass.data.PuLoginDialogScheduler
+import com.nongyu.appplus.secondclass.data.PuLoginTrigger
+import com.nongyu.appplus.secondclass.data.SecondClassSessionRepository
+import com.nongyu.appplus.secondclass.data.SecondClassWriteRepository
+import com.nongyu.appplus.secondclass.logic.SecondClassWriteGateway
+import com.nongyu.appplus.shell.model.PageCodec
+import com.nongyu.appplus.shell.state.PageNavigator
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -92,25 +102,89 @@ internal fun ExploreMeScanSheet(
     }
     var isResolving by remember { mutableStateOf(false) }
     var resolvedTarget by remember { mutableStateOf<QrResolveDto?>(null) }
+    var smartOutcome by remember { mutableStateOf<SmartScanOutcome?>(null) }
     var showMyQrDialog by remember { mutableStateOf(false) }
 
     fun handleQrString(rawCode: String) {
-        if (isResolving || resolvedTarget != null) return
+        if (isResolving || resolvedTarget != null || smartOutcome != null) return
         val code = rawCode.trim()
         if (code.isEmpty()) return
         isResolving = true
         scope.launch(Dispatchers.IO) {
-            val resp = runCatching {
-                NetHolder.social(context).resolveQr(QrResolveBody(code))
-            }.getOrNull()
-            val body = if (resp?.isSuccessful == true) resp.body() else null
-            val err = if (body != null) null else NetJson.backendErrorMessage(resp)
-            withContext(Dispatchers.Main) {
-                isResolving = false
-                if (body != null) {
-                    resolvedTarget = body
-                } else if (err != null) {
-                    showTextToast(context, err, uiScale = uiScale)
+            when (val intent = SmartQrClassifier.classify(code)) {
+                is SmartQrClassifier.Intent.DeepLink -> {
+                    val page = PageCodec.parse(intent.uri)
+                    withContext(Dispatchers.Main) {
+                        isResolving = false
+                        if (page != null) {
+                            PageNavigator.navigateTo(intent.uri)
+                            onDismiss()
+                        } else {
+                            showTextToast(context, "暂不支持该农屿链接", uiScale = uiScale)
+                        }
+                    }
+                }
+
+                is SmartQrClassifier.Intent.SecondClassCheckIn -> {
+                    val sessionHeld = SecondClassSessionRepository(context).isHeld()
+                    if (!sessionHeld) {
+                        withContext(Dispatchers.Main) {
+                            isResolving = false
+                            PuLoginDialogScheduler.request(PuLoginTrigger.NEEDS_TOKEN)
+                            smartOutcome = SmartScanOutcome(
+                                title = if (intent.isSignOutHint) "二课扫码签退" else "二课扫码签到",
+                                message = "请先登录 i川农账号后再扫码签到/签退",
+                                success = false,
+                            )
+                        }
+                        return@launch
+                    }
+                    val ts = intent.timestamp ?: System.currentTimeMillis().toString()
+                    val outcome = SecondClassWriteRepository(context).signInOrOut(intent.actId, ts)
+                    withContext(Dispatchers.Main) {
+                        isResolving = false
+                        smartOutcome = when (outcome) {
+                            is SecondClassWriteGateway.WriteOutcome.Success -> SmartScanOutcome(
+                                title = if (intent.isSignOutHint) "签退成功" else "签到成功",
+                                message = outcome.message,
+                                success = true,
+                            )
+                            is SecondClassWriteGateway.WriteOutcome.Failure -> SmartScanOutcome(
+                                title = if (intent.isSignOutHint) "签退提示" else "签到提示",
+                                message = outcome.reason,
+                                success = false,
+                            )
+                            is SecondClassWriteGateway.WriteOutcome.BackendPending -> SmartScanOutcome(
+                                title = outcome.featureName,
+                                message = outcome.missingDetail,
+                                success = false,
+                            )
+                        }
+                    }
+                }
+
+                is SmartQrClassifier.Intent.WebUrl,
+                is SmartQrClassifier.Intent.SocialOrUnknown, -> {
+                    val resp = runCatching {
+                        NetHolder.social(context).resolveQr(QrResolveBody(code))
+                    }.getOrNull()
+                    val body = if (resp?.isSuccessful == true) resp.body() else null
+                    val err = if (body != null) null else NetJson.backendErrorMessage(resp)
+                    withContext(Dispatchers.Main) {
+                        isResolving = false
+                        if (body != null) {
+                            resolvedTarget = body
+                        } else if (intent is SmartQrClassifier.Intent.WebUrl) {
+                            smartOutcome = SmartScanOutcome(
+                                title = "识别到网页链接",
+                                message = intent.url,
+                                success = true,
+                                actionUrl = intent.url,
+                            )
+                        } else if (err != null) {
+                            showTextToast(context, err, uiScale = uiScale)
+                        }
+                    }
                 }
             }
         }
@@ -295,7 +369,7 @@ internal fun ExploreMeScanSheet(
                 .border(2.dp, accent.copy(alpha = 0.9f), RoundedCornerShape(18.dp)),
         )
         Text(
-            text = if (isResolving) "正在解析二维码..." else "将好友或群聊二维码放入框内",
+            text = if (isResolving) "正在智能识别二维码..." else "智能识别：签到码、签退码、好友码、群二维码",
             color = Color.White.copy(alpha = 0.9f),
             fontSize = (12.5f * uiScale).sp,
             modifier = Modifier
@@ -361,6 +435,112 @@ internal fun ExploreMeScanSheet(
                 },
                 onDismiss = { resolvedTarget = null },
             )
+        }
+
+        val outcome = smartOutcome
+        if (outcome != null) {
+            SmartScanOutcomeDialog(
+                uiScale = uiScale,
+                outcome = outcome,
+                cardBg = cardBg,
+                cardBorder = cardBorder,
+                titleColor = titleColor,
+                subColor = subColor,
+                accent = accent,
+                onOpenUrl = { url ->
+                    runCatching {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                    }
+                    smartOutcome = null
+                },
+                onDismiss = { smartOutcome = null },
+            )
+        }
+    }
+}
+
+private data class SmartScanOutcome(
+    val title: String,
+    val message: String,
+    val success: Boolean,
+    val actionUrl: String? = null,
+)
+
+@Composable
+private fun SmartScanOutcomeDialog(
+    uiScale: Float,
+    outcome: SmartScanOutcome,
+    cardBg: Color,
+    cardBorder: Color,
+    titleColor: Color,
+    subColor: Color,
+    accent: Color,
+    onOpenUrl: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth(0.84f)
+                .clip(RoundedCornerShape(20.dp))
+                .background(cardBg)
+                .border(1.dp, cardBorder, RoundedCornerShape(20.dp))
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                text = outcome.title,
+                color = if (outcome.success) accent else titleColor,
+                fontSize = (16f * uiScale).sp,
+                fontWeight = FontWeight.ExtraBold,
+            )
+            Text(
+                text = outcome.message,
+                color = subColor,
+                fontSize = (13f * uiScale).sp,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(10.dp))
+                        .border(1.dp, cardBorder, RoundedCornerShape(10.dp))
+                        .clickable(onClick = onDismiss)
+                        .padding(vertical = 10.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "继续扫码",
+                        color = titleColor,
+                        fontSize = (13f * uiScale).sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+                if (outcome.actionUrl != null) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(accent)
+                            .clickable { onOpenUrl(outcome.actionUrl) }
+                            .padding(vertical = 10.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = "打开链接",
+                            color = Color.White,
+                            fontSize = (13f * uiScale).sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
+            }
         }
     }
 }
