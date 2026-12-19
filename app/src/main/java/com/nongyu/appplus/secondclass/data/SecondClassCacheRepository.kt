@@ -9,6 +9,7 @@ import com.nongyu.appplus.net.model.SecondClassCacheResponse
 import com.nongyu.appplus.net.model.SecondClassDataType
 import com.nongyu.appplus.net.model.SecondClassRecipeDto
 import com.nongyu.appplus.secondclass.logic.PuEnvelope
+import com.nongyu.appplus.secondclass.logic.PuTokenExpiredException
 import com.nongyu.appplus.secondclass.logic.SecondClassRecipeFetcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -102,7 +103,12 @@ class SecondClassCacheRepository(
         // 从上游响应里剥出业务对象（`content`），它就是要展示的 payload。
         // 失败时把真实原因带出来（code 非 0 / 缺 content / 非 JSON）——
         // 吞成一句「缺少业务数据」会让 token 失效和契约变更看起来一模一样。
-        val payload = runCatching { PuEnvelope.payloadOf(raw) }.getOrElse { e ->
+        val payload = try {
+            PuEnvelope.payloadOf(raw)
+        } catch (e: PuTokenExpiredException) {
+            PuLoginDialogScheduler.request(PuLoginTrigger.TOKEN_EXPIRED)
+            return@withContext Loaded.Miss(e.message ?: "i川农登录已过期，请重新登录")
+        } catch (e: Throwable) {
             return@withContext Loaded.Miss(
                 "二课响应解析失败：${e.message ?: e::class.simpleName ?: "形状不符"}",
             )

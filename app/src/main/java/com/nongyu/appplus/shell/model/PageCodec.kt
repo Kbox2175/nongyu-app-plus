@@ -19,7 +19,7 @@ object PageCodec {
 
     /** 所有静态页面（不含带动态参数的子页）。由枚举式列举 + path 生成，避免与定义漂移。 */
     val ALL: List<Page> = buildList {
-        addAll(listOf(Page.All, Page.Timetable, Page.Explore, Page.Profile, Page.SecondClass))
+        addAll(listOf(Page.All, Page.Timetable, Page.Explore, Page.Profile, Page.SecondClass, Page.SecondClassSub.Overview, Page.LearningPlatform))
         addAll(
             listOf(
                 Page.Login.CampusPassword, Page.Login.CampusPhone, Page.Login.CampusWechat,
@@ -113,8 +113,14 @@ object PageCodec {
             if (key.isNotEmpty()) return Page.GuideOverlay(key)
         }
 
-        // 二课活动根页面：second_class / second_class:detail / second_class:detail:<actId>
+        // 二课活动根页面：second_class / 子功能页 / second_class:detail:<actId>
         if (path == Page.SecondClass.path) return Page.SecondClass
+        if (path == Page.SecondClassSub.Overview.path) return Page.SecondClassSub.Overview
+        if (path == Page.SecondClassSub.MyActivities.path) return Page.SecondClassSub.MyActivities
+        if (path == Page.SecondClassSub.Credits.path) return Page.SecondClassSub.Credits
+        if (path == Page.SecondClassSub.Collect.path) return Page.SecondClassSub.Collect
+        if (path == Page.SecondClassSub.Honesty.path) return Page.SecondClassSub.Honesty
+        if (path == Page.SecondClassSub.Actions.path) return Page.SecondClassSub.Actions
         if (path == "${Page.SecondClass.path}:detail") {
             return Page.SecondClassSub.Detail(null)
         }

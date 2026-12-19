@@ -73,8 +73,19 @@ object AppPageId {
     const val PROFILE_ME = "profile:me"
     /** 成绩详情子窗体（从「我」页成绩卡片进入）。 */
     const val PROFILE_SCORE = "profile:score"
+    /** 课程学习平台根页面（独立页面根，深链进入）：`learning_platform`。 */
+    const val LEARNING_PLATFORM = "learning_platform"
+
     /** 二课活动根页面（独立页面根，列表页）：`second_class`。 */
     const val SECOND_CLASS = "second_class"
+    const val SECOND_CLASS_MY_ACTIVITIES = "second_class:my_activities"
+    const val SECOND_CLASS_CREDITS = "second_class:credits"
+    const val SECOND_CLASS_COLLECT = "second_class:collect"
+    const val SECOND_CLASS_HONESTY = "second_class:honesty"
+    const val SECOND_CLASS_ACTIONS = "second_class:actions"
+
+    /** 二课汇总展示页（独立深链进入，只读展示未接入 UI 的二课读接口）：`second_class:overview`。 */
+    const val SECOND_CLASS_OVERVIEW = "second_class:overview"
 
     /** 二课活动详情页（带动态 actId）：`second_class:detail:<id>`。 */
     const val SECOND_CLASS_DETAIL = "second_class:detail"
@@ -188,8 +199,10 @@ object AppPageId {
         val profileSubpage: Page? = null,
         /** 探索页当前子页（结构化，来自 ExploreHome）。 */
         val exploreSubpage: Page? = null,
-        /** 二课根页面的当前子页（列表或详情，结构化，来自 MainShell）。 */
+        /** 二课根页面的当前子页（列表、总览或详情，结构化，来自 MainShell）。 */
         val secondClassSubpage: Page? = null,
+        /** 课程学习平台根页面是否打开（独立全屏页，来自 MainShell）。 */
+        val learningPlatformOpen: Boolean = false,
     )
 
     /**
@@ -208,6 +221,10 @@ object AppPageId {
                 "activity" -> Page.ExploreSub.Settings
                 else -> settingPageOf(section) ?: Page.ProfileSub.SettingTimetable
             }
+        }
+        // 课程学习平台根页面是独立于 Tab 的全屏页面：它开着时优先报它
+        if (input.learningPlatformOpen) {
+            return Page.LearningPlatform
         }
         // 二课活动根页面是独立于 Tab 的全屏页面：它开着时优先报它
         // 只接受二课域内的页面，跨域传入视为无效（与 profileSubpage 一致）

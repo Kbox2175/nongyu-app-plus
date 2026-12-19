@@ -262,6 +262,16 @@ object NetHolder {
     }
 
     /**
+     * 课程学习平台（EOL 任务板，后端 `internal/school/tasks/`）。需 Bearer。
+     */
+    fun tasks(context: Context): com.nongyu.appplus.net.api.TasksApi {
+        val r = retrofitRef ?: synchronized(this) {
+            retrofitRef ?: buildRetrofit(context.applicationContext).also { retrofitRef = it }
+        }
+        return r.create(com.nongyu.appplus.net.api.TasksApi::class.java)
+    }
+
+    /**
      * 「关于农屿」只读接口（后端 `internal/extras/about/`）。需 Bearer。
      */
     fun about(context: Context): com.nongyu.appplus.net.api.AboutApi {

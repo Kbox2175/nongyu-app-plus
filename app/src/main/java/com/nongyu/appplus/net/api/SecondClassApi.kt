@@ -2,6 +2,7 @@ package com.nongyu.appplus.net.api
 
 import com.nongyu.appplus.net.model.SecondClassCacheResponse
 import com.nongyu.appplus.net.model.SecondClassDataType
+import com.nongyu.appplus.net.model.SecondClassH5EntriesResponse
 import com.nongyu.appplus.net.model.SecondClassRecipeDto
 import okhttp3.RequestBody
 import retrofit2.Response
@@ -89,6 +90,12 @@ interface SecondClassApi {
      */
     @GET("school/secondclass/recipe/{recipeId}")
     suspend fun recipe(@Path("recipeId") recipeId: String): Response<SecondClassRecipeDto>
+
+    /**
+     * `GET /school/secondclass/h5-entries` —— 取 i川农 H5 业务入口（自建学分申请 / 学时申诉）。
+     */
+    @GET("school/secondclass/h5-entries")
+    suspend fun h5Entries(): Response<SecondClassH5EntriesResponse>
 }
 
 // ---------- 受控枚举重载（让调用方拿不到裸 String 入口） ----------

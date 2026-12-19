@@ -181,3 +181,20 @@ data class SecondClassCacheResponse(
     fun isCacheMiss(): Boolean =
         code == com.nongyu.appplus.net.core.ApiErrorCode.CACHE_MISS
 }
+
+/**
+ * i川农 H5 业务入口（`GET /school/secondclass/h5-entries`）。
+ */
+@Serializable
+data class SecondClassH5EntryDto(
+    val id: String,
+    val title: String,
+    val urlTemplate: String,
+    val tokenParam: String,
+    val url: String? = null,
+)
+
+@Serializable
+data class SecondClassH5EntriesResponse(
+    val entries: List<SecondClassH5EntryDto> = emptyList(),
+)

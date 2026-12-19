@@ -7,6 +7,7 @@ import com.nongyu.appplus.net.model.FeedSubmitActivitiesRequest
 import com.nongyu.appplus.net.model.NetJson
 import com.nongyu.appplus.net.model.SecondClassRecipeDto
 import com.nongyu.appplus.secondclass.logic.PuEnvelope
+import com.nongyu.appplus.secondclass.logic.PuTokenExpiredException
 import com.nongyu.appplus.secondclass.logic.SecondClassIngestMapper
 import com.nongyu.appplus.secondclass.logic.SecondClassRecipeFetcher
 import kotlinx.coroutines.Dispatchers
@@ -147,6 +148,11 @@ class SecondClassIngestRepository(
             // actList 配方参数全部 optional；客户端补上分页与时间排序（与实测首选一致）。
             formFields = mapOf("page" to "1", "sortType" to "2"),
         )
-        return PuEnvelope.payloadOf(raw)
+        return try {
+            PuEnvelope.payloadOf(raw)
+        } catch (e: PuTokenExpiredException) {
+            PuLoginDialogScheduler.request(PuLoginTrigger.TOKEN_EXPIRED)
+            throw e
+        }
     }
 }

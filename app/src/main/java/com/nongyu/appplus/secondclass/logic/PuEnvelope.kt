@@ -22,15 +22,22 @@ import kotlinx.serialization.json.JsonPrimitive
  * 只认这一种形状：`code == "0"` 且 `content` 存在。不写多形状兼容
  * （没有 `data` 兜底、没有裸对象兜底）——形状不对就是契约变了，应当报错暴露。
  */
+/** i川农（PU）token 失效异常（上游返回 `code == "5"`），调用方应触发重新登录。 */
+class PuTokenExpiredException(message: String) : IllegalStateException(message)
+
 object PuEnvelope {
 
     /** 成功码（字符串，不是 int）。 */
     const val SUCCESS_CODE = "0"
 
+    /** token 失效错误码（字符串 "5"），需重新登录 i川农。 */
+    const val TOKEN_EXPIRED_CODE = "5"
+
     /**
      * 取出业务对象。
      *
-     * @throws IllegalArgumentException 不是 JSON 对象 / 有 `content` 但 code 非 0 / 缺 `content`
+     * @throws PuTokenExpiredException 上游返回错误码 `"5"`（token 失效）
+     * @throws IllegalArgumentException 不是 JSON 对象 / code 非 0 / 缺 `content`
      */
     fun payloadOf(rawJson: String): JsonElement {
         val obj = Json.parseToJsonElement(rawJson) as? JsonObject
@@ -39,6 +46,9 @@ object PuEnvelope {
         val code = (obj["code"] as? JsonPrimitive)?.content
         // code 缺失不算错（后端配方可能直出业务体）；给了就必须是 "0"
         if (code != null && code != SUCCESS_CODE) {
+            if (code == TOKEN_EXPIRED_CODE) {
+                throw PuTokenExpiredException("i川农登录已过期（错误码 5），请重新登录")
+            }
             throw IllegalArgumentException("二课返回错误码 $code")
         }
         return obj["content"]

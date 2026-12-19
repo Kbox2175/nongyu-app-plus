@@ -117,8 +117,10 @@ fun MainShell() {
     var exploreSubpage by remember { mutableStateOf<String?>(null) }
     var pendingExploreNavigation by remember { mutableStateOf<PageNavigationRequest?>(null) }
     // 二课活动根页面（独立于 Tab 的全屏页面）：null = 未打开；
-    // Page.SecondClass（列表）或 Page.SecondClassSub.Detail(actId)（详情）。
+    // Page.SecondClass（列表）、Page.SecondClassSub.Overview（总览）或 Page.SecondClassSub.Detail(actId)（详情）。
     var secondClassPage by remember { mutableStateOf<Page?>(null) }
+    // 课程学习平台根页面（独立于 Tab 的全屏页面，当前仅深链进入）。
+    var learningPlatformOpen by remember { mutableStateOf(false) }
 
     // 切换 Tab 时关闭另一页残留的详情卡
     LaunchedEffect(selectedTab) {
@@ -161,6 +163,7 @@ fun MainShell() {
             profileSubpage = profileSubpage?.let { PageCodec.parse(it) },
             exploreSubpage = exploreSubpage?.let { PageCodec.parse(it) },
             secondClassSubpage = secondClassPage,
+            learningPlatformOpen = learningPlatformOpen,
         ),
     )
     LaunchedEffect(resolvedShellPage) {
@@ -187,6 +190,7 @@ fun MainShell() {
                 selectedTab = parsed.tabIndex
                 settingsState.open = false
                 secondClassPage = null
+                learningPlatformOpen = false
                 pendingProfileNavigation = null
                 if (parsed.tabIndex == AppPageId.TAB_EXPLORE) {
                     pendingExploreNavigation = nav
@@ -201,6 +205,7 @@ fun MainShell() {
                 settingsState.gearCenterPx = null
                 settingsState.open = true
                 secondClassPage = null
+                learningPlatformOpen = false
                 pendingProfileNavigation = null
                 pendingExploreNavigation = null
                 PageNavigator.consumePending(nav.id)
@@ -212,6 +217,7 @@ fun MainShell() {
                 settingsState.pendingColorSchemeDialog = true
                 settingsState.open = true
                 secondClassPage = null
+                learningPlatformOpen = false
                 pendingProfileNavigation = null
                 pendingExploreNavigation = null
                 PageNavigator.consumePending(nav.id)
@@ -222,6 +228,7 @@ fun MainShell() {
                 settingsState.gearCenterPx = null
                 settingsState.open = true
                 secondClassPage = null
+                learningPlatformOpen = false
                 pendingProfileNavigation = null
                 pendingExploreNavigation = null
                 PageNavigator.consumePending(nav.id)
@@ -230,6 +237,7 @@ fun MainShell() {
                 selectedTab = AppPageId.TAB_EXPLORE
                 settingsState.open = false
                 secondClassPage = null
+                learningPlatformOpen = false
                 pendingProfileNavigation = null
                 pendingExploreNavigation = nav
             }
@@ -237,15 +245,26 @@ fun MainShell() {
                 selectedTab = com.nongyu.appplus.shell.state.PROFILE_TAB
                 settingsState.open = false
                 secondClassPage = null
+                learningPlatformOpen = false
                 pendingExploreNavigation = null
                 pendingProfileNavigation = nav
             }
             is ParsedPageTarget.SecondClassPage -> {
-                // 二课活动是独立根页面：不切 Tab、不经过个人页，直接打开列表或详情
+                // 二课活动是独立根页面：不切 Tab、不经过个人页，直接打开列表、总览或详情
                 settingsState.open = false
+                learningPlatformOpen = false
                 pendingProfileNavigation = null
                 pendingExploreNavigation = null
                 secondClassPage = PageCodec.parse(nav.targetPage)
+                PageNavigator.consumePending(nav.id)
+            }
+            ParsedPageTarget.LearningPlatformPage -> {
+                // 课程学习平台是独立根页面（当前仅深链进入）
+                settingsState.open = false
+                secondClassPage = null
+                pendingProfileNavigation = null
+                pendingExploreNavigation = null
+                learningPlatformOpen = true
                 PageNavigator.consumePending(nav.id)
             }
             is ParsedPageTarget.Guide -> {
@@ -458,6 +477,61 @@ fun MainShell() {
             },
             secondClass = {
                 when (val sc = secondClassPage) {
+                    is Page.SecondClassSub.Overview -> com.nongyu.appplus.secondclass.ui.SecondClassOverviewScreen(
+                        visible = true,
+                        isNight = effectiveNight,
+                        uiScale = uiScale,
+                        onDismiss = {
+                            PageNavigator.goBack()
+                        },
+                        onOpenDetail = { actId ->
+                            PageNavigator.navigateTo(
+                                AppPageId.secondClassActivityDetail(actId),
+                            )
+                        },
+                    )
+                    is Page.SecondClassSub.MyActivities -> SecondClassActivityListSheet(
+                        visible = true,
+                        isNight = effectiveNight,
+                        uiScale = uiScale,
+                        onDismiss = {
+                            PageNavigator.goBack()
+                        },
+                        onOpenDetail = { actId ->
+                            PageNavigator.navigateTo(
+                                AppPageId.secondClassActivityDetail(actId),
+                            )
+                        },
+                    )
+                    is Page.SecondClassSub.Credits -> com.nongyu.appplus.secondclass.ui.SecondClassCreditsScreen(
+                        visible = true,
+                        isNight = effectiveNight,
+                        uiScale = uiScale,
+                        onDismiss = { PageNavigator.goBack() },
+                    )
+                    is Page.SecondClassSub.Collect -> com.nongyu.appplus.secondclass.ui.SecondClassCollectScreen(
+                        visible = true,
+                        isNight = effectiveNight,
+                        uiScale = uiScale,
+                        onDismiss = { PageNavigator.goBack() },
+                        onOpenDetail = { actId ->
+                            PageNavigator.navigateTo(
+                                AppPageId.secondClassActivityDetail(actId),
+                            )
+                        },
+                    )
+                    is Page.SecondClassSub.Honesty -> com.nongyu.appplus.secondclass.ui.SecondClassHonestyScreen(
+                        visible = true,
+                        isNight = effectiveNight,
+                        uiScale = uiScale,
+                        onDismiss = { PageNavigator.goBack() },
+                    )
+                    is Page.SecondClassSub.Actions -> com.nongyu.appplus.secondclass.ui.SecondClassActionsScreen(
+                        visible = true,
+                        isNight = effectiveNight,
+                        uiScale = uiScale,
+                        onDismiss = { PageNavigator.goBack() },
+                    )
                     is Page.SecondClassSub.Detail -> SecondClassActivityDetailSheet(
                         actId = sc.actId.orEmpty(),
                         isNight = effectiveNight,
@@ -467,13 +541,15 @@ fun MainShell() {
                             PageNavigator.goBack()
                         },
                     )
-                    is Page.SecondClass -> SecondClassActivityListSheet(
+                    is Page.SecondClass -> com.nongyu.appplus.secondclass.ui.SecondClassHomeScreen(
                         visible = true,
                         isNight = effectiveNight,
                         uiScale = uiScale,
                         onDismiss = {
-                            // 列表页返回：走全局返回栈（回「我」或探索）
                             PageNavigator.goBack()
+                        },
+                        onOpenPage = { pageId ->
+                            PageNavigator.navigateTo(pageId)
                         },
                         onOpenDetail = { actId ->
                             PageNavigator.navigateTo(
@@ -483,6 +559,16 @@ fun MainShell() {
                     )
                     else -> Unit
                 }
+            },
+            learningPlatform = {
+                com.nongyu.appplus.school.ui.LearningPlatformScreen(
+                    visible = learningPlatformOpen,
+                    isNight = effectiveNight,
+                    uiScale = uiScale,
+                    onDismiss = {
+                        PageNavigator.goBack()
+                    },
+                )
             },
         )
 

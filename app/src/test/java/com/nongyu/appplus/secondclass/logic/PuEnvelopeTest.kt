@@ -66,6 +66,15 @@ class PuEnvelopeTest {
     }
 
     @Test
+    fun `code为5抛出PuTokenExpiredException`() {
+        val raw = """{"code":"5","message":"token已失效","content":null}"""
+        val e = assertThrows(PuTokenExpiredException::class.java) {
+            PuEnvelope.payloadOf(raw)
+        }
+        assertEquals(true, e.message!!.contains("5"))
+    }
+
+    @Test
     fun `成功码常量是字符串零`() {
         // 二课用的是 String code，不是 int —— 用整数比较会永远失败
         assertEquals("0", PuEnvelope.SUCCESS_CODE)

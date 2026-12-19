@@ -49,6 +49,13 @@ sealed interface Page {
     }
 
     /**
+     * 课程学习平台根页面（独立于 Tab 的页面根，深链 `nongyu://page/learning_platform`）。
+     *
+     * 当前仅通过深链进入（不接入可见 UI 入口），展示后端 `/school/tasks/board` 任务板数据。
+     */
+    data object LearningPlatform : Page { override val path = "learning_platform" }
+
+    /**
      * 二课活动根页面（独立于 Tab 的页面根，深链 `nongyu://page/second_class`）。
      *
      * 二课活动不再挂在个人页下：列表与详情同属一个页面根，
@@ -60,6 +67,16 @@ sealed interface Page {
     sealed interface SecondClassSub : Page {
         val childPath: String
         override val path: String get() = "${SecondClass.path}:$childPath"
+
+        /**
+         * 二课活动总览页（只读展示此前未接入 UI 的二课读接口，深链 `nongyu://page/second_class:overview`）。
+         */
+        data object Overview : SecondClassSub { override val childPath = "overview" }
+        data object MyActivities : SecondClassSub { override val childPath = "my_activities" }
+        data object Credits : SecondClassSub { override val childPath = "credits" }
+        data object Collect : SecondClassSub { override val childPath = "collect" }
+        data object Honesty : SecondClassSub { override val childPath = "honesty" }
+        data object Actions : SecondClassSub { override val childPath = "actions" }
 
         /**
          * 二课活动详情页（动态 actId）。

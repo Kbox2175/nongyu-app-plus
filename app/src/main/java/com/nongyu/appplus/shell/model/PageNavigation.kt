@@ -19,8 +19,10 @@ sealed interface ParsedPageTarget {
     data object TimetableColorScheme : ParsedPageTarget
     data class ExplorePage(val fullPageId: String) : ParsedPageTarget
     data class ProfilePage(val fullPageId: String) : ParsedPageTarget
-    /** 二课活动根页面（列表 / 详情），独立于 Tab，直接由主壳渲染。 */
+    /** 二课活动根页面（列表 / 总览 / 详情），独立于 Tab，直接由主壳渲染。 */
     data class SecondClassPage(val fullPageId: String) : ParsedPageTarget
+    /** 课程学习平台根页面，独立于 Tab，直接由主壳渲染（当前仅深链进入）。 */
+    data object LearningPlatformPage : ParsedPageTarget
     data class GlobalDialog(val dialogId: String) : ParsedPageTarget
     data class Guide(val guideKey: String, val hostPage: String? = null) : ParsedPageTarget
 }
@@ -70,6 +72,8 @@ object PageNavigationParser {
                 ParsedPageTarget.ProfilePage(trimmed)
             trimmed == AppPageId.SECOND_CLASS || trimmed.startsWith("${AppPageId.SECOND_CLASS}:") ->
                 ParsedPageTarget.SecondClassPage(trimmed)
+            trimmed == AppPageId.LEARNING_PLATFORM ->
+                ParsedPageTarget.LearningPlatformPage
             else -> null
         }
     }
