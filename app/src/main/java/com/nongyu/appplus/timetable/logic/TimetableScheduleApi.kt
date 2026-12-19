@@ -37,6 +37,7 @@ interface TimetableScheduleApi {
     fun updateEntry(updated: ScheduleEntry)
     fun upsertAll(entries: List<ScheduleEntry>): Int
     fun removeById(id: String)
+    fun removeByIds(ids: Set<String>): Int
     fun toggleDetail(id: String)
 }
 

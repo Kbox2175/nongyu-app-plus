@@ -26,3 +26,19 @@ const val UI_SCALE_MAX: Float = 1.25f
 /** 屏宽（dp）→ 自适应系数，夹在 `[UI_SCALE_MIN, UI_SCALE_MAX]`。 */
 fun uiScaleFor(widthDp: Float): Float =
     (widthDp / UI_SCALE_BASE_WIDTH_DP).coerceIn(UI_SCALE_MIN, UI_SCALE_MAX)
+
+/** 分栏左侧导航栏的响应式宽度比例（占可用宽度的 17%，夹在 `[56dp, 92dp]`）。 */
+const val RAIL_WIDTH_FRACTION: Float = 0.17f
+const val RAIL_WIDTH_MIN_DP: Float = 56f
+const val RAIL_WIDTH_MAX_DP: Float = 92f
+
+/** 根据容器可用宽度（dp）计算左侧分栏导航条宽度，保证真机与平板观感比例一致。 */
+fun responsiveRailWidthDp(containerWidthDp: Float): Float =
+    (containerWidthDp * RAIL_WIDTH_FRACTION).coerceIn(RAIL_WIDTH_MIN_DP, RAIL_WIDTH_MAX_DP)
+
+/** 聊天气泡最大宽度按容器宽度比例计算（68%，夹在 `[210dp, 360dp]`）。 */
+fun responsiveBubbleMaxWidthDp(containerWidthDp: Float): Float =
+    (containerWidthDp * 0.68f).coerceIn(210f, 360f)
+
+/** 悬浮底部导航栏避让高度（随 `uiScale` 等比缩放）。 */
+fun responsiveBottomBarClearanceDp(uiScale: Float): Float = 94f * uiScale

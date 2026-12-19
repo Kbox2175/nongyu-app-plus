@@ -12,10 +12,12 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -60,6 +62,7 @@ import androidx.compose.ui.unit.sp
 import com.nongyu.appplus.BuildConfig
 import com.nongyu.appplus.R
 import com.nongyu.appplus.design.NongyuTheme
+import com.nongyu.appplus.design.responsiveRailWidthDp
 import com.nongyu.appplus.design.showTextToast
 import com.nongyu.appplus.net.AppUpdateChecker
 import com.nongyu.appplus.net.NetHolder
@@ -641,11 +644,10 @@ fun rememberUnifiedSettingsController(
                     showTextToast(context, "已清理网页缓存与 Cookie", uiScale = uiScale)
                 }
                 BrowserSettings.Keys.OfficialSite -> {
-                    val intent = Intent(
-                        Intent.ACTION_VIEW,
-                        Uri.parse("https://github.com/NongyuSystem"),
-                    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    runCatching { context.startActivity(intent) }
+                    activeSubpage = SettingsSubpage.WebPage(
+                        title = "IoT 工作室官网",
+                        url = "http://113.44.193.72/",
+                    )
                 }
                 BrowserSettings.Keys.Feedback -> {
                     activeSubpage = SettingsSubpage.Feedback("浏览器")
@@ -877,6 +879,7 @@ fun UnifiedSettingsContent(
         val inlinedSubpage = activeSubpage?.takeUnless {
             it is SettingsSubpage.Feedback ||
                 it is SettingsSubpage.OriginalWebTimetable ||
+                it is SettingsSubpage.WebPage ||
                 it is SettingsSubpage.TimetableColorScheme
         }
         val visibleSections = if (onlySectionKey != null) {
@@ -1069,22 +1072,26 @@ fun UnifiedSettingsContent(
                 }
             }
         } else {
-            Row(
+            BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+            val railWidth = responsiveRailWidthDp(maxWidth.value).dp
+            Row(
+                modifier = Modifier.fillMaxSize(),
+                horizontalArrangement = Arrangement.spacedBy(s(10.dp)),
             ) {
         Column(
             modifier = Modifier
-                .width(82.dp)
+                .width(railWidth)
                 .fillMaxHeight()
                 .clip(RoundedCornerShape(18.dp))
                 .background(cardBg)
                 .border(1.dp, cardBorder, RoundedCornerShape(18.dp))
                 .verticalScroll(rememberScrollState())
-                .padding(vertical = 8.dp, horizontal = 6.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+                .padding(vertical = s(8.dp), horizontal = s(5.dp)),
+            verticalArrangement = Arrangement.spacedBy(s(6.dp)),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             content.sections.forEach { section ->
@@ -1113,7 +1120,7 @@ fun UnifiedSettingsContent(
                         painter = painterResource(sectionIconRes(section.key)),
                         contentDescription = navLabel,
                         tint = itemTint,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(s(18.dp)),
                     )
                     Text(
                         text = navLabel,
@@ -1139,6 +1146,7 @@ fun UnifiedSettingsContent(
             val inlinedSubpage = activeSubpage?.takeUnless {
                 it is SettingsSubpage.Feedback ||
                     it is SettingsSubpage.OriginalWebTimetable ||
+                    it is SettingsSubpage.WebPage ||
                     it is SettingsSubpage.TimetableColorScheme
             }
             if (inlinedSubpage != null && settingsState != null) {
@@ -1177,6 +1185,7 @@ fun UnifiedSettingsContent(
                 }
             }
         }
+            }
             }
         }
     }

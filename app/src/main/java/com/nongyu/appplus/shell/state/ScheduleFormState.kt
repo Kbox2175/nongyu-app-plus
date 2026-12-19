@@ -135,6 +135,18 @@ class ScheduleFormState internal constructor(private val localStore: ScheduleLoc
         }
     }
 
+    /** 批量按 id 删除日程（供设置页多选删除使用），返回实际删除条数。 */
+    override fun removeByIds(ids: Set<String>): Int {
+        if (ids.isEmpty()) return 0
+        val before = _addedSchedules.size
+        val removed = _addedSchedules.removeAll { it.id in ids }
+        if (!removed) return 0
+        if (detailId in ids) detailId = null
+        localStore?.save(_addedSchedules)
+        CurrentSchedulesHolder.sync(_addedSchedules)
+        return before - _addedSchedules.size
+    }
+
     /** 关闭明细卡。 */
     internal fun closeDetail() {
         detailId = null

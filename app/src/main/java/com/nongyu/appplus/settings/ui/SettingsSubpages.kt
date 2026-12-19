@@ -120,6 +120,7 @@ sealed interface SettingsSubpage {
     data object UserChangePassword : SettingsSubpage
     data object UserPostManage : SettingsSubpage
     data object BecomeDeveloper : SettingsSubpage
+    data class WebPage(val title: String, val url: String) : SettingsSubpage
     data class Feedback(val category: String) : SettingsSubpage
 }
 
@@ -139,6 +140,15 @@ fun SettingsSubpageBody(
     isNight: Boolean,
     onDismiss: () -> Unit,
 ) {
+        var inlineWebPage by remember { mutableStateOf<SettingsSubpage.WebPage?>(null) }
+        if (inlineWebPage != null) {
+            SettingsSubpageOverlay(
+                subpage = inlineWebPage,
+                uiScale = uiScale,
+                onDismiss = { inlineWebPage = null },
+                settingsState = settingsState,
+            )
+        }
         val colors = NongyuTheme.colors
         val bgColor = if (isNight) Color(0xFF141815) else Color.White
         val cardBg = if (isNight) Color(0xFF1E2420) else colors.surface.colorCard
@@ -165,6 +175,7 @@ fun SettingsSubpageBody(
             SettingsSubpage.UserChangePassword -> "修改密码"
             SettingsSubpage.UserPostManage -> "帖子管理"
             SettingsSubpage.BecomeDeveloper -> "成为开发者"
+            is SettingsSubpage.WebPage -> subpage.title
             is SettingsSubpage.Feedback -> "${subpage.category}问题反馈"
             SettingsSubpage.OriginalWebTimetable -> ""
         }
@@ -226,6 +237,16 @@ fun SettingsSubpageBody(
             when (subpage) {
                     SettingsSubpage.TimetableSchedules -> {
                         val schedules: List<ScheduleEntry> = CurrentSchedulesHolder.schedules
+                        var selectionMode by remember { mutableStateOf(false) }
+                        var selectedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+                        val dangerColor = Color(0xFFDC2626)
+
+                        LaunchedEffect(schedules.size) {
+                            val validIds = schedules.map { it.id }.toSet()
+                            selectedIds = selectedIds.intersect(validIds)
+                            if (schedules.isEmpty()) selectionMode = false
+                        }
+
                         if (schedules.isEmpty()) {
                             SubpageInfoCard(
                                 title = "暂无自定义日程",
@@ -234,19 +255,207 @@ fun SettingsSubpageBody(
                                 subColor = subColor,
                             )
                         } else {
+                            // 顶部操作栏：总数 / 多选 / 全选 / 批量删除
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(cardBg)
+                                    .border(1.dp, cardBorder, RoundedCornerShape(14.dp))
+                                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Text(
+                                    text = if (selectionMode) {
+                                        "已选 ${selectedIds.size} / ${schedules.size} 项"
+                                    } else {
+                                        "共 ${schedules.size} 条日程"
+                                    },
+                                    color = titleColor,
+                                    fontSize = (13f * uiScale).sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                if (!selectionMode) {
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(CircleShape)
+                                            .background(accent.copy(alpha = 0.12f))
+                                            .clickable {
+                                                selectionMode = true
+                                                selectedIds = emptySet()
+                                            }
+                                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                                    ) {
+                                        Text(
+                                            text = "多选删除",
+                                            color = accent,
+                                            fontSize = (12f * uiScale).sp,
+                                            fontWeight = FontWeight.Bold,
+                                        )
+                                    }
+                                } else {
+                                    val allSelected = selectedIds.size == schedules.size
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(CircleShape)
+                                            .background(accent.copy(alpha = 0.12f))
+                                            .clickable {
+                                                selectedIds = if (allSelected) {
+                                                    emptySet()
+                                                } else {
+                                                    schedules.map { it.id }.toSet()
+                                                }
+                                            }
+                                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                                    ) {
+                                        Text(
+                                            text = if (allSelected) "取消全选" else "全选",
+                                            color = accent,
+                                            fontSize = (12f * uiScale).sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                        )
+                                    }
+
+                                    val canDelete = selectedIds.isNotEmpty()
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(CircleShape)
+                                            .background(
+                                                if (canDelete) dangerColor else dangerColor.copy(alpha = 0.25f),
+                                            )
+                                            .clickable(enabled = canDelete) {
+                                                val removedCount = TimetableScheduleApiHolder.api
+                                                    ?.removeByIds(selectedIds) ?: 0
+                                                selectedIds = emptySet()
+                                                selectionMode = false
+                                                showTextToast(
+                                                    context,
+                                                    "已删除 $removedCount 条日程",
+                                                    uiScale = uiScale,
+                                                )
+                                            }
+                                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                                    ) {
+                                        Text(
+                                            text = "删除(${selectedIds.size})",
+                                            color = Color.White,
+                                            fontSize = (12f * uiScale).sp,
+                                            fontWeight = FontWeight.Bold,
+                                        )
+                                    }
+
+                                    Text(
+                                        text = "取消",
+                                        color = subColor,
+                                        fontSize = (12f * uiScale).sp,
+                                        modifier = Modifier
+                                            .clickable {
+                                                selectionMode = false
+                                                selectedIds = emptySet()
+                                            }
+                                            .padding(horizontal = 4.dp, vertical = 6.dp),
+                                    )
+                                }
+                            }
+
                             schedules.forEach { item ->
                                 val weeksText = if (item.weeksList.isNotEmpty()) {
                                     "第 ${item.weeksList.joinToString(",")} 周"
                                 } else {
                                     "每周"
                                 }
-                                SubpageInfoCard(
-                                    title = item.title,
-                                    body = "$weeksText · 周${item.day + 1} · 第 ${item.startPeriod}-${item.endPeriod} 节" +
-                                        if (item.location.isNotBlank()) " · ${item.location}" else "",
-                                    titleColor = titleColor,
-                                    subColor = subColor,
-                                )
+                                val isSelected = item.id in selectedIds
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(cardBg)
+                                        .border(
+                                            width = if (selectionMode && isSelected) 1.5.dp else 1.dp,
+                                            color = if (selectionMode && isSelected) accent else cardBorder,
+                                            shape = RoundedCornerShape(14.dp),
+                                        )
+                                        .clickable {
+                                            if (selectionMode) {
+                                                selectedIds = if (isSelected) {
+                                                    selectedIds - item.id
+                                                } else {
+                                                    selectedIds + item.id
+                                                }
+                                            }
+                                        }
+                                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    if (selectionMode) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(22.dp)
+                                                .clip(CircleShape)
+                                                .background(if (isSelected) accent else Color.Transparent)
+                                                .border(
+                                                    1.5.dp,
+                                                    if (isSelected) accent else subColor.copy(alpha = 0.5f),
+                                                    CircleShape,
+                                                ),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            if (isSelected) {
+                                                Text(
+                                                    text = "✓",
+                                                    color = Color.White,
+                                                    fontSize = (12f * uiScale).sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                                    ) {
+                                        Text(
+                                            text = item.title,
+                                            color = titleColor,
+                                            fontSize = (14.5f * uiScale).sp,
+                                            fontWeight = FontWeight.Bold,
+                                        )
+                                        Text(
+                                            text = "$weeksText · 周${item.day + 1} · 第 ${item.startPeriod}-${item.endPeriod} 节" +
+                                                if (item.location.isNotBlank()) " · ${item.location}" else "",
+                                            color = subColor,
+                                            fontSize = (12f * uiScale).sp,
+                                        )
+                                    }
+
+                                    if (!selectionMode) {
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(CircleShape)
+                                                .background(dangerColor.copy(alpha = 0.10f))
+                                                .clickable {
+                                                    TimetableScheduleApiHolder.api?.removeById(item.id)
+                                                    showTextToast(
+                                                        context,
+                                                        "已删除「${item.title}」",
+                                                        uiScale = uiScale,
+                                                    )
+                                                }
+                                                .padding(horizontal = 10.dp, vertical = 5.dp),
+                                        ) {
+                                            Text(
+                                                text = "删除",
+                                                color = dangerColor,
+                                                fontSize = (11.5f * uiScale).sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -1352,8 +1561,8 @@ fun SettingsSubpageBody(
 
                     SettingsSubpage.BecomeDeveloper -> {
                         SubpageInfoCard(
-                            title = "加入农屿开发者团队",
-                            body = "农屿 Nongyu 面向川农师生开放技术共创（Android / Go 后端 / UI 设计 / 校园活动运营），欢迎在「关于农屿」联系项目维护者。",
+                            title = "加入我们 · IoT 工作室",
+                            body = "农屿 Nongyu 是 IoT 工作室旗下产品，面向川农师生开放技术共创（Android / Go 后端 / UI 设计 / 校园活动运营），欢迎访问 IoT 工作室官网了解详情与加入方式。",
                             titleColor = titleColor,
                             subColor = subColor,
                         )
@@ -1363,17 +1572,16 @@ fun SettingsSubpageBody(
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(accent)
                                 .clickable {
-                                    val intent = Intent(
-                                        Intent.ACTION_VIEW,
-                                        Uri.parse("https://github.com/NongyuSystem"),
-                                    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                    runCatching { context.startActivity(intent) }
+                                    inlineWebPage = SettingsSubpage.WebPage(
+                                        title = "IoT 工作室官网",
+                                        url = "http://113.44.193.72/",
+                                    )
                                 }
                                 .padding(vertical = 11.dp),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
-                                text = "打开农屿 GitHub 组织",
+                                text = "打开 IoT 工作室官网",
                                 color = Color.White,
                                 fontSize = (13f * uiScale).sp,
                                 fontWeight = FontWeight.SemiBold,
@@ -1381,8 +1589,8 @@ fun SettingsSubpageBody(
                         }
                     }
 
-            is SettingsSubpage.Feedback -> Unit
-
+            is SettingsSubpage.Feedback,
+            is SettingsSubpage.WebPage,
             SettingsSubpage.OriginalWebTimetable -> Unit
         }
     }
@@ -1410,7 +1618,30 @@ fun SettingsSubpageOverlay(
             onDismissRequest = onDismiss,
             properties = DialogProperties(usePlatformDefaultWidth = false),
         ) {
-            OriginalTimetableWebDialog(uiScale = uiScale, onDismiss = onDismiss)
+            val ctx = LocalContext.current
+            val browserPrefs = remember(ctx) { SettingsStore(ctx).read() }
+            val targetUrl = if (browserPrefs.alwaysUseWebVpnInBrowser && !browserPrefs.disableWebVpn) {
+                com.nongyu.appplus.webvpn.model.WebVpnGateway.ORIGIN
+            } else {
+                "https://jiaowu.sicau.edu.cn/web/web/web/index"
+            }
+            BuiltInWebDialog(
+                title = "教务原版课表网页",
+                url = targetUrl,
+                uiScale = uiScale,
+                onDismiss = onDismiss,
+            )
+        }
+        is SettingsSubpage.WebPage -> Dialog(
+            onDismissRequest = onDismiss,
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+        ) {
+            BuiltInWebDialog(
+                title = subpage.title,
+                url = subpage.url,
+                uiScale = uiScale,
+                onDismiss = onDismiss,
+            )
         }
         SettingsSubpage.TimetableColorScheme -> if (settingsState != null) {
             Dialog(onDismissRequest = onDismiss) {
@@ -1467,7 +1698,9 @@ fun SettingsSubpageOverlay(
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-private fun OriginalTimetableWebDialog(
+private fun BuiltInWebDialog(
+    title: String,
+    url: String,
     uiScale: Float,
     onDismiss: () -> Unit,
 ) {
@@ -1513,7 +1746,7 @@ private fun OriginalTimetableWebDialog(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "教务原版课表网页",
+                    text = title,
                     color = colors.surface.colorText,
                     fontSize = (15f * uiScale).sp,
                     fontWeight = FontWeight.SemiBold,
@@ -1543,12 +1776,7 @@ private fun OriginalTimetableWebDialog(
                         settings.domStorageEnabled = true
                         com.nongyu.appplus.settings.data.BrowserWebViewConfig.applyUserAgent(this, browserPrefs)
                         webViewClient = WebViewClient()
-                        val targetUrl = if (browserPrefs.alwaysUseWebVpnInBrowser && !browserPrefs.disableWebVpn) {
-                            com.nongyu.appplus.webvpn.model.WebVpnGateway.ORIGIN
-                        } else {
-                            "https://jiaowu.sicau.edu.cn/web/web/web/index"
-                        }
-                        loadUrl(targetUrl)
+                        loadUrl(url)
                     }
                 },
             )

@@ -19,6 +19,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
@@ -27,6 +28,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -68,9 +70,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.nongyu.appplus.BuildConfig
 import com.nongyu.appplus.R
 import com.nongyu.appplus.design.NongyuTheme
+import com.nongyu.appplus.design.responsiveRailWidthDp
+import java.time.LocalDate
+import kotlin.math.abs
 import com.nongyu.appplus.design.showTextToast
 import com.nongyu.appplus.net.AppUpdateChecker
 import com.nongyu.appplus.net.model.AboutAgreementDto
@@ -301,11 +308,15 @@ fun ProfileAboutSheet(
 
         // 下方左右分栏（查看完整条款时左侧导航栏顺滑缩起，点击空白处恢复）
         // 底部避让由 ProfileSubpageScaffold 统一负责，这里不再单独 padding。
-        Row(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f),
-            horizontalArrangement = Arrangement.spacedBy(if (expandedAgreement == null) 12.dp else 0.dp),
+        ) {
+        val railWidth = responsiveRailWidthDp(maxWidth.value).dp
+        Row(
+            modifier = Modifier.fillMaxSize(),
+            horizontalArrangement = Arrangement.spacedBy(if (expandedAgreement == null) (10f * uiScale).dp else 0.dp),
         ) {
             AnimatedVisibility(
                 visible = expandedAgreement == null,
@@ -314,14 +325,14 @@ fun ProfileAboutSheet(
             ) {
                 Column(
                     modifier = Modifier
-                        .width(82.dp)
+                        .width(railWidth)
                         .fillMaxHeight()
                         .clip(RoundedCornerShape(18.dp))
                         .background(cardBg)
                         .border(1.dp, cardBorder, RoundedCornerShape(18.dp))
                         .verticalScroll(rememberScrollState())
-                        .padding(vertical = 8.dp, horizontal = 6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                        .padding(vertical = (8f * uiScale).dp, horizontal = (5f * uiScale).dp),
+                    verticalArrangement = Arrangement.spacedBy((6f * uiScale).dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     AboutSection.entries.forEach { section ->
@@ -345,7 +356,7 @@ fun ProfileAboutSheet(
                                 painter = painterResource(section.iconRes),
                                 contentDescription = section.navLabel,
                                 tint = itemTint,
-                                modifier = Modifier.size(20.dp),
+                                modifier = Modifier.size((18f * uiScale).dp),
                             )
                             Text(
                                 text = section.navLabel,
@@ -496,6 +507,7 @@ fun ProfileAboutSheet(
                 }
             }
         }
+        }
     }
 }
 
@@ -563,168 +575,282 @@ private fun HistoryContent(
     accent: Color,
     uiScale: Float,
 ) {
-    if (groups.isEmpty()) {
+    val entries = remember(groups) {
+        groups.flatMap { g ->
+            g.items.map { item ->
+                val day = runCatching {
+                    val raw = item.releasedAt?.trim().orEmpty()
+                    if (raw.length >= 10) LocalDate.parse(raw.take(10)).toEpochDay() else null
+                }.getOrNull()
+                Triple(item, g, day)
+            }
+        }
+    }
+
+    if (entries.isEmpty()) {
         AboutDetailBlock("暂无版本历史", "后端暂无发布历史记录。", titleColor, subColor, uiScale)
         return
     }
-    groups.forEach { group ->
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
-                .background(innerBg)
-                .border(1.dp, cardBorder, RoundedCornerShape(14.dp))
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = group.majorTitle,
-                    color = accent,
-                    fontSize = (12f * uiScale).sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f),
-                )
-                if (!group.releasedAt.isNullOrBlank()) {
-                    Text(text = group.releasedAt, color = subColor, fontSize = (9.5f * uiScale).sp)
+
+    var selectedEntry by remember {
+        mutableStateOf<Triple<com.nongyu.appplus.net.model.AboutHistoryItemDto, AboutHistoryGroupDto, Long?>?>(null)
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(innerBg)
+            .border(1.dp, cardBorder, RoundedCornerShape(14.dp))
+            .padding(horizontal = (14f * uiScale).dp, vertical = (14f * uiScale).dp),
+    ) {
+        entries.forEachIndexed { index, entry ->
+            val (item, _, epochDay) = entry
+            val isFirst = index == 0
+            val isLast = index == entries.lastIndex
+
+            // 按相邻两版发布时间的天数差等距缩放纵轴间隔（同一天 24dp，间隔越长间距越大，上限 88dp）
+            val topSpanDp = if (isFirst) {
+                0f
+            } else {
+                val prevDay = entries[index - 1].third
+                if (prevDay != null && epochDay != null) {
+                    val daysGap = abs(prevDay - epochDay).toFloat()
+                    (24f + daysGap * 3.5f).coerceIn(24f, 88f) * uiScale
+                } else {
+                    30f * uiScale
                 }
             }
-            if (!group.summary.isNullOrBlank()) {
-                AboutMarkdownText(
-                    markdown = group.summary,
-                    color = subColor,
-                    headingColor = titleColor,
-                    accent = accent,
-                    fontSize = (10.5f * uiScale).sp,
-                    lineHeight = (14.5f * uiScale).sp,
-                    uiScale = uiScale,
-                )
-            }
-            Column(modifier = Modifier.fillMaxWidth()) {
-                group.items.forEachIndexed { index, item ->
-                    val isFirst = index == 0
-                    val isLast = index == group.items.lastIndex
-                    Row(
+
+            if (!isFirst) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(topSpanDp.dp),
+                ) {
+                    Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .height(IntrinsicSize.Min),
+                            .width((18f * uiScale).dp)
+                            .fillMaxHeight(),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        // 左侧竖列时间线轴
-                        Column(
+                        Box(
                             modifier = Modifier
-                                .width(18.dp)
-                                .fillMaxHeight(),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .width(1.5.dp)
-                                    .height(9.dp)
-                                    .background(if (isFirst) Color.Transparent else accent.copy(alpha = 0.28f)),
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .size(if (item.current) 10.dp else 7.5.dp)
-                                    .clip(CircleShape)
-                                    .background(
-                                        if (item.current) accent else accent.copy(alpha = 0.55f),
-                                    )
-                                    .then(
-                                        if (item.current) {
-                                            Modifier.border(2.dp, accent.copy(alpha = 0.25f), CircleShape)
-                                        } else Modifier,
-                                    ),
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .width(1.5.dp)
-                                    .weight(1f)
-                                    .background(if (isLast) Color.Transparent else accent.copy(alpha = 0.28f)),
-                            )
-                        }
-                        Spacer(Modifier.width(6.dp))
-                        // 右侧版本卡片（字号紧凑）
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .padding(bottom = if (isLast) 0.dp else 8.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(if (item.current) accent.copy(alpha = 0.10f) else Color.Transparent)
-                                .border(
-                                    width = 1.dp,
-                                    color = if (item.current) accent.copy(alpha = 0.45f) else cardBorder.copy(alpha = 0.55f),
-                                    shape = RoundedCornerShape(10.dp),
-                                )
-                                .padding(horizontal = 9.dp, vertical = 7.dp),
-                            verticalArrangement = Arrangement.spacedBy(3.dp),
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                            ) {
-                                Text(
-                                    text = "v${item.versionName}",
-                                    color = if (item.current) accent else titleColor,
-                                    fontSize = (11.5f * uiScale).sp,
-                                    fontWeight = FontWeight.Bold,
-                                )
+                                .width(1.5.dp)
+                                .fillMaxHeight()
+                                .background(accent.copy(alpha = 0.28f)),
+                        )
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Min)
+                    .clickable { selectedEntry = entry },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                // 左侧时间节点（圆点 + 上下延续线）
+                Column(
+                    modifier = Modifier
+                        .width((18f * uiScale).dp)
+                        .fillMaxHeight(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .width(1.5.dp)
+                            .weight(1f)
+                            .background(if (isFirst) Color.Transparent else accent.copy(alpha = 0.28f)),
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(if (item.current) (11f * uiScale).dp else (8f * uiScale).dp)
+                            .clip(CircleShape)
+                            .background(if (item.current) accent else accent.copy(alpha = 0.7f))
+                            .then(
                                 if (item.current) {
-                                    Text(
-                                        text = "当前",
-                                        color = Color.White,
-                                        fontSize = (8.5f * uiScale).sp,
-                                        fontWeight = FontWeight.Bold,
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(5.dp))
-                                            .background(accent)
-                                            .padding(horizontal = 5.dp, vertical = 1.dp),
-                                    )
-                                }
-                                Spacer(Modifier.weight(1f))
-                                if (!item.releasedAt.isNullOrBlank()) {
-                                    Text(text = item.releasedAt, color = subColor, fontSize = (9.5f * uiScale).sp)
-                                }
-                            }
-                            if (item.title.isNotBlank()) {
-                                AboutMarkdownText(
-                                    markdown = item.title,
-                                    color = titleColor,
-                                    headingColor = titleColor,
-                                    accent = accent,
-                                    fontSize = (10.5f * uiScale).sp,
-                                    lineHeight = (14.5f * uiScale).sp,
-                                    uiScale = uiScale,
-                                )
-                            }
-                            if (item.notes.isNotEmpty()) {
-                                val combinedNotes = item.notes.joinToString("\n") { note ->
-                                    val trimmed = note.trim()
-                                    if (trimmed.startsWith("#") ||
-                                        trimmed.startsWith("- ") ||
-                                        trimmed.startsWith("* ") ||
-                                        trimmed.startsWith("> ") ||
-                                        Regex("^\\d+\\.\\s+").containsMatchIn(trimmed)
-                                    ) {
-                                        trimmed
-                                    } else {
-                                        "- $trimmed"
-                                    }
-                                }
-                                AboutMarkdownText(
-                                    markdown = combinedNotes,
-                                    color = subColor,
-                                    headingColor = titleColor,
-                                    accent = accent,
-                                    fontSize = (10f * uiScale).sp,
-                                    lineHeight = (14f * uiScale).sp,
-                                    uiScale = uiScale,
-                                )
+                                    Modifier.border(2.dp, accent.copy(alpha = 0.25f), CircleShape)
+                                } else {
+                                    Modifier
+                                },
+                            ),
+                    )
+                    Box(
+                        modifier = Modifier
+                            .width(1.5.dp)
+                            .weight(1f)
+                            .background(if (isLast) Color.Transparent else accent.copy(alpha = 0.28f)),
+                    )
+                }
+
+                // 指向右侧的水平连接线
+                Box(
+                    modifier = Modifier
+                        .width((22f * uiScale).dp)
+                        .height(1.5.dp)
+                        .background(accent.copy(alpha = 0.35f)),
+                )
+
+                // 右侧仅显示版本号（点击弹窗查看详情）
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (item.current) accent.copy(alpha = 0.12f) else Color.Transparent)
+                        .border(
+                            width = 1.dp,
+                            color = if (item.current) accent.copy(alpha = 0.45f) else cardBorder.copy(alpha = 0.65f),
+                            shape = RoundedCornerShape(10.dp),
+                        )
+                        .padding(horizontal = (10f * uiScale).dp, vertical = (6f * uiScale).dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        text = "v${item.versionName}",
+                        color = if (item.current) accent else titleColor,
+                        fontSize = (12.5f * uiScale).sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    if (item.current) {
+                        Text(
+                            text = "当前",
+                            color = Color.White,
+                            fontSize = (8.5f * uiScale).sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(5.dp))
+                                .background(accent)
+                                .padding(horizontal = 5.dp, vertical = 1.dp),
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    // 点击版本节点后弹窗展示版本详情
+    val detail = selectedEntry
+    if (detail != null) {
+        val (item, group, _) = detail
+        Dialog(
+            onDismissRequest = { selectedEntry = null },
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth(0.88f)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(innerBg)
+                    .border(1.dp, cardBorder, RoundedCornerShape(20.dp))
+                    .padding((16f * uiScale).dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = "v${item.versionName}",
+                        color = accent,
+                        fontSize = (16f * uiScale).sp,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                    if (item.current) {
+                        Text(
+                            text = "当前",
+                            color = Color.White,
+                            fontSize = (9.5f * uiScale).sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(accent)
+                                .padding(horizontal = 6.dp, vertical = 2.dp),
+                        )
+                    }
+                    Spacer(Modifier.weight(1f))
+                    if (!item.releasedAt.isNullOrBlank()) {
+                        Text(
+                            text = item.releasedAt,
+                            color = subColor,
+                            fontSize = (11f * uiScale).sp,
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(CircleShape)
+                            .background(cardBorder.copy(alpha = 0.35f))
+                            .clickable { selectedEntry = null },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = "✕",
+                            color = subColor,
+                            fontSize = (12f * uiScale).sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                }
+
+                if (group.majorTitle.isNotBlank()) {
+                    Text(
+                        text = group.majorTitle,
+                        color = subColor,
+                        fontSize = (11.5f * uiScale).sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 360.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (item.title.isNotBlank()) {
+                        AboutMarkdownText(
+                            markdown = item.title,
+                            color = titleColor,
+                            headingColor = titleColor,
+                            accent = accent,
+                            fontSize = (12f * uiScale).sp,
+                            lineHeight = (17f * uiScale).sp,
+                            uiScale = uiScale,
+                        )
+                    }
+                    if (item.notes.isNotEmpty()) {
+                        val combinedNotes = item.notes.joinToString("\n") { note ->
+                            val trimmed = note.trim()
+                            if (trimmed.startsWith("#") ||
+                                trimmed.startsWith("- ") ||
+                                trimmed.startsWith("* ") ||
+                                trimmed.startsWith("> ") ||
+                                Regex("^\\d+\\.\\s+").containsMatchIn(trimmed)
+                            ) {
+                                trimmed
+                            } else {
+                                "- $trimmed"
                             }
                         }
+                        AboutMarkdownText(
+                            markdown = combinedNotes,
+                            color = subColor,
+                            headingColor = titleColor,
+                            accent = accent,
+                            fontSize = (11.5f * uiScale).sp,
+                            lineHeight = (16.5f * uiScale).sp,
+                            uiScale = uiScale,
+                        )
+                    } else if (item.title.isBlank()) {
+                        Text(
+                            text = "该版本暂无详细更新说明",
+                            color = subColor,
+                            fontSize = (12f * uiScale).sp,
+                        )
                     }
                 }
             }
