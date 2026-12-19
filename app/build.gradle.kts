@@ -38,8 +38,8 @@ android {
         // v83 → v84：后端请求统一走 OkHttp 拦截器做普通重试/429 退避/遮板/WS 升级放行，
         // ApiCall 收敛为单次结果分类，清理重复错误 DTO。
         // v84 → v85：补齐可实现的设置项与课表/二课设置；接入 HDiffPatch 增量 APK 更新（libhpatchz.so）。
-        versionCode = 94
-        versionName = "0.0.86test"
+        versionCode = 95
+        versionName = "0.0.87test"
 
         // 调试期兜底 token（票 #43 Q5=A / 规格 §2.3）。
         // 默认空串：设了才有值，避免把真实 token 写进仓库。
