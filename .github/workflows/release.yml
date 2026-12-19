@@ -145,7 +145,7 @@ jobs:
             gh release create "$TAG" app-user-release.apk --title "$TAG" --notes "自动构建发布 $TAG" --verify-tag
           fi
 
-      - name: 推送到 GitHub release-assets 分支（经镜像同步到 Gitee）
+      - name: 推送到 GitHub release-assets 分支
         id: assets
         env:
           VERSION_NAME: ${{ steps.ver.outputs.version_name }}
@@ -180,21 +180,22 @@ jobs:
             echo "缺少 GITEE_USER / GITEE_PASS secrets" >&2
             exit 1
           fi
-          # 等 Gitee 镜像同步把 GitHub 上的 release-assets 分支同步过来
-          for i in $(seq 1 80); do
-            ref=$(git ls-remote https://gitee.com/drayee/nongyu-app-plus.git refs/heads/release-assets | awk '{print $1}')
-            if [ "$ref" = "$ASSET_SHA" ]; then
-              echo "Gitee release-assets 已同步"
-              break
-            fi
-            echo "等待 release-assets 镜像同步 ($i/80): $ref"
+          AUTH=$(printf '%s' "${GITEE_USER}:${GITEE_PASS}" | base64 -w0)
+          # GitHub→Gitee 镜像同步非默认分支可能滞后/不触发，直接把同一 commit 的
+          # release-assets 分支也推到 Gitee（GitHub 侧已有同名同 commit 分支，镜像不会删）。
+          cd /tmp/gitee-assets
+          for i in $(seq 1 8); do
+            git -c http.extraHeader="Authorization: Basic ${AUTH}" push --force \
+              https://gitee.com/drayee/nongyu-app-plus.git release-assets && break
+            echo "直推 Gitee release-assets 失败，重试 ($i/8)"
             sleep 3
           done
           ref=$(git ls-remote https://gitee.com/drayee/nongyu-app-plus.git refs/heads/release-assets | awk '{print $1}')
           if [ "$ref" != "$ASSET_SHA" ]; then
-            echo "等待 release-assets 镜像同步超时" >&2
+            echo "Gitee release-assets 未指向本次发布资产：ref=$ref asset=$ASSET_SHA" >&2
             exit 1
           fi
+          echo "Gitee release-assets 已就绪: $ref"
           # 等 Gitee 客户端 master 上出现服务端发布脚本（镜像同步完成）
           for i in $(seq 1 60); do
             if curl -fsSL "https://gitee.com/drayee/nongyu-app-plus/raw/master/deploy/gitee_release.py" -o /dev/null; then
@@ -208,7 +209,6 @@ jobs:
             echo "等待客户端 Gitee master 同步超时" >&2
             exit 1
           fi
-          AUTH=$(printf '%s' "${GITEE_USER}:${GITEE_PASS}" | base64 -w0)
           rm -rf /tmp/backend-tag && mkdir -p /tmp/backend-tag
           git clone --depth 1 https://gitee.com/drayee/nongyu-backend-plus.git /tmp/backend-tag
           cd /tmp/backend-tag
