@@ -49,11 +49,14 @@ jobs:
           GOOGLE_SERVICES_JSON_B64: ${{ secrets.GOOGLE_SERVICES_JSON_B64 }}
         run: |
           set -euo pipefail
-          if [ -z "${GOOGLE_SERVICES_JSON_B64:-}" ]; then
-            echo "缺少 GitHub Secret GOOGLE_SERVICES_JSON_B64" >&2
-            exit 1
+          if [ -n "${GOOGLE_SERVICES_JSON_B64:-}" ]; then
+            echo "$GOOGLE_SERVICES_JSON_B64" | base64 -d > app/google-services.json
+            echo "已从仓库 Secret 恢复 google-services.json"
+          else
+            # fork PR 不会拿到仓库 Secrets：用仓库内占位示例跑测试/编译即可。
+            cp app/google-services.json.example app/google-services.json
+            echo "无 GOOGLE_SERVICES_JSON_B64（通常是 fork PR），使用占位 example"
           fi
-          echo "$GOOGLE_SERVICES_JSON_B64" | base64 -d > app/google-services.json
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
