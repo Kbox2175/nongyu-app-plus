@@ -116,6 +116,27 @@ class PageCodecTest {
     }
 
     @Test
+    fun `帖子详情动态子页可往返解析`() {
+        assertEquals(
+            "explore:post:42",
+            Page.ExploreSub.PostDetail(42L).path,
+        )
+        assertEquals(
+            Page.ExploreSub.PostDetail(42L),
+            PageCodec.parse("explore:post:42"),
+        )
+        assertEquals(
+            Page.ExploreSub.PostDetail(null),
+            PageCodec.parse("explore:post"),
+        )
+        assertEquals(
+            Page.ExploreSub.PostDetail(42L),
+            DeepLinkParser.parse("nongyu://page/explore/post/42"),
+        )
+        assertNull(PageCodec.parse("explore:post:not-a-number"))
+    }
+
+    @Test
     fun `无法识别返回 null 而不是兜底成某一页`() {
         assertNull(PageCodec.parse(null))
         assertNull(PageCodec.parse(""))

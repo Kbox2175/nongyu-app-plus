@@ -692,6 +692,14 @@ fun MainShell() {
                 uiScale = uiScale,
                 isNight = colors.surface.colorCard.red < 0.5f,
                 onDismiss = { activeUserDetail = null },
+                onOpenPost = { postId ->
+                    activeUserDetail = null
+                    // 用户主页不是可停留的返回目标（无用户 id 无法复原），返回统一回到探索页
+                    PageNavigator.navigateTo(
+                        targetPage = AppPageId.explorePostDetail(postId),
+                        sourcePage = AppPageId.EXPLORE,
+                    )
+                },
             )
         }
 

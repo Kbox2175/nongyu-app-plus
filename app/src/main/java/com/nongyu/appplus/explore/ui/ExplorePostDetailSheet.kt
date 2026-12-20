@@ -1,0 +1,435 @@
+package com.nongyu.appplus.explore.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.nongyu.appplus.R
+import com.nongyu.appplus.design.NongyuTheme
+import com.nongyu.appplus.net.NetHolder
+import com.nongyu.appplus.net.model.NetJson
+import com.nongyu.appplus.net.model.PostDto
+import com.nongyu.appplus.net.model.PostReplyDto
+import com.nongyu.appplus.profile.data.AvatarImageLoader
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+
+/**
+ * 帖子详情页：按 `GET /posts/:id` 展示帖子正文、结构化字段、附件与回复。
+ *
+ * 只读：点赞 / 收藏 / 回复等写操作不在本页范围。
+ */
+@Composable
+internal fun ExplorePostDetailSheet(
+    postId: Long,
+    uiScale: Float,
+    isNight: Boolean,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val colors = NongyuTheme.colors
+
+    val bg = if (isNight) Color(0xFF0E1412) else Color(0xFFF4F7F5)
+    val cardBg = if (isNight) Color(0xFF19221D) else colors.surface.colorCard
+    val cardSoftBg = if (isNight) Color(0xFF212D27) else Color(0xFFEEF4F0)
+    val cardBorder = if (isNight) Color(0xFF2A3730) else colors.surface.colorOutline
+    val titleColor = if (isNight) Color(0xFFEEF4F0) else colors.surface.colorText
+    val subColor = if (isNight) Color(0xFF9EB0A5) else colors.surface.colorTextSecondary
+    val accent = colors.brand.colorBrand
+    val dangerColor = if (isNight) Color(0xFFF87171) else Color(0xFFDC2626)
+
+    var post by remember(postId) { mutableStateOf<PostDto?>(null) }
+    var replies by remember(postId) { mutableStateOf<List<PostReplyDto>>(emptyList()) }
+    var isLoading by remember(postId) { mutableStateOf(true) }
+    var errorMessage by remember(postId) { mutableStateOf<String?>(null) }
+    var reloadKey by remember(postId) { mutableIntStateOf(0) }
+
+    LaunchedEffect(postId, reloadKey) {
+        isLoading = true
+        errorMessage = null
+        withContext(Dispatchers.IO) {
+            val resp = runCatching { NetHolder.posts(context).detail(postId) }.getOrNull()
+            val body = resp?.body()
+            val detail = body?.data
+            withContext(Dispatchers.Main) {
+                when {
+                    resp == null -> errorMessage = "网络异常，无法加载帖子"
+                    !resp.isSuccessful -> errorMessage =
+                        NetJson.backendErrorMessage(resp) ?: "加载失败（HTTP ${resp.code()}）"
+                    detail == null -> errorMessage = "帖子不存在或已被删除"
+                    else -> {
+                        post = detail
+                        replies = body.replies.orEmpty()
+                    }
+                }
+                isLoading = false
+            }
+        }
+    }
+
+    BackHandler(onBack = onDismiss)
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(bg),
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(cardBg)
+                    .border(1.dp, cardBorder)
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(cardSoftBg)
+                        .border(1.dp, cardBorder, CircleShape)
+                        .clickable(onClick = onDismiss),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_me_back),
+                        contentDescription = "返回",
+                        tint = titleColor,
+                        modifier = Modifier.size(17.dp),
+                    )
+                }
+                Text(
+                    text = "帖子详情",
+                    color = titleColor,
+                    fontSize = (16f * uiScale).sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+
+            val current = post
+            when {
+                isLoading -> Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "正在加载帖子...",
+                        color = subColor,
+                        fontSize = (13f * uiScale).sp,
+                    )
+                }
+                current == null -> Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Spacer(Modifier.height(40.dp))
+                    Text(
+                        text = errorMessage ?: "帖子不存在或已被删除",
+                        color = titleColor,
+                        fontSize = (14f * uiScale).sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        text = "点击重试",
+                        color = accent,
+                        fontSize = (12.5f * uiScale).sp,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.clickable { reloadKey++ },
+                    )
+                }
+                else -> Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(
+                            text = postBoardLabel(current.board),
+                            color = Color.White,
+                            fontSize = (10.5f * uiScale).sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(accent)
+                                .padding(horizontal = 8.dp, vertical = 2.dp),
+                        )
+                        if (current.status == "pending" || current.status == "rejected") {
+                            Text(
+                                text = if (current.status == "pending") "审核中" else "未通过",
+                                color = dangerColor,
+                                fontSize = (10.5f * uiScale).sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(dangerColor.copy(alpha = 0.14f))
+                                    .padding(horizontal = 8.dp, vertical = 2.dp),
+                            )
+                        }
+                    }
+
+                    Text(
+                        text = current.title?.ifBlank { "无标题" }.orEmpty(),
+                        color = titleColor,
+                        fontSize = (18f * uiScale).sp,
+                        fontWeight = FontWeight.Bold,
+                        lineHeight = (25f * uiScale).sp,
+                    )
+
+                    Text(
+                        text = buildString {
+                            append(formatPostTime(current.publishedAt))
+                            append(" · ")
+                            append(
+                                when {
+                                    current.isMine == true -> "我发布的"
+                                    current.anonymous -> "匿名用户"
+                                    else -> "农屿用户"
+                                },
+                            )
+                            if (!current.editedAt.isNullOrBlank()) append(" · 已编辑")
+                        },
+                        color = subColor,
+                        fontSize = (11.5f * uiScale).sp,
+                    )
+
+                    if (!current.body.isNullOrBlank()) {
+                        Text(
+                            text = current.body.orEmpty(),
+                            color = titleColor,
+                            fontSize = (14f * uiScale).sp,
+                            lineHeight = (22f * uiScale).sp,
+                        )
+                    }
+
+                    val detailRows = current.detail.orEmpty().entries
+                        .mapNotNull { (key, value) -> postDetailFieldLabel(key, value) }
+                    if (detailRows.isNotEmpty()) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(cardSoftBg)
+                                .border(1.dp, cardBorder, RoundedCornerShape(14.dp))
+                                .padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            detailRows.forEach { (label, value) ->
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(
+                                        text = label,
+                                        color = subColor,
+                                        fontSize = (12f * uiScale).sp,
+                                    )
+                                    Text(
+                                        text = value,
+                                        color = titleColor,
+                                        fontSize = (12f * uiScale).sp,
+                                        fontWeight = FontWeight.Medium,
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    if (!current.moderationReason.isNullOrBlank()) {
+                        Text(
+                            text = "审核说明：${current.moderationReason}",
+                            color = dangerColor,
+                            fontSize = (12f * uiScale).sp,
+                            lineHeight = (18f * uiScale).sp,
+                        )
+                    }
+
+                    current.attachmentUrls.orEmpty()
+                        .filter { it.isNotBlank() }
+                        .forEach { url ->
+                            PostAttachmentImage(
+                                url = url,
+                                isNight = isNight,
+                                cardBorder = cardBorder,
+                                uiScale = uiScale,
+                            )
+                        }
+
+                    Text(
+                        text = "点赞 ${current.likeCount} · 收藏 ${current.favoriteCount} · 回复 ${current.replyCount} · 浏览 ${current.clickCount}",
+                        color = subColor,
+                        fontSize = (12f * uiScale).sp,
+                    )
+
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(1.dp)
+                            .background(cardBorder),
+                    )
+
+                    Text(
+                        text = "全部回复（${replies.size}）",
+                        color = titleColor,
+                        fontSize = (14f * uiScale).sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+
+                    if (replies.isEmpty()) {
+                        Text(
+                            text = "还没有回复",
+                            color = subColor,
+                            fontSize = (12.5f * uiScale).sp,
+                        )
+                    } else {
+                        replies.forEachIndexed { index, reply ->
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(cardSoftBg)
+                                    .border(1.dp, cardBorder, RoundedCornerShape(14.dp))
+                                    .padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Text(
+                                    text = "#${index + 1} · ${formatPostTime(reply.publishedAt)}",
+                                    color = subColor,
+                                    fontSize = (10.5f * uiScale).sp,
+                                )
+                                Text(
+                                    text = reply.body.orEmpty(),
+                                    color = titleColor,
+                                    fontSize = (12.5f * uiScale).sp,
+                                    lineHeight = (19f * uiScale).sp,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PostAttachmentImage(
+    url: String,
+    isNight: Boolean,
+    cardBorder: Color,
+    uiScale: Float,
+) {
+    val context = LocalContext.current
+    var bitmap by remember(url) { mutableStateOf<ImageBitmap?>(null) }
+
+    LaunchedEffect(url) {
+        bitmap = withContext(Dispatchers.IO) {
+            AvatarImageLoader.load(context, url)?.asImageBitmap()
+        }
+    }
+
+    val loaded = bitmap
+    if (loaded != null) {
+        Image(
+            bitmap = loaded,
+            contentDescription = "帖子附件",
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(200.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .border(1.dp, cardBorder, RoundedCornerShape(14.dp)),
+        )
+    } else {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(120.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(if (isNight) Color(0xFF212D27) else Color(0xFFEEF4F0))
+                .border(1.dp, cardBorder, RoundedCornerShape(14.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = "附件加载中...",
+                color = if (isNight) Color(0xFF9EB0A5) else Color(0xFF6B7A72),
+                fontSize = (12f * uiScale).sp,
+            )
+        }
+    }
+}
+
+private fun postBoardLabel(board: String?): String = when (board) {
+    "course_review" -> "课程评价"
+    "teacher_review" -> "教师评价"
+    "feedback" -> "建议反馈"
+    "courtyard" -> "校园广场"
+    else -> "校园动态"
+}
+
+private fun postDetailFieldLabel(key: String, value: JsonElement): Pair<String, String>? {
+    val raw = (value as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() } ?: return null
+    val label = when (key) {
+        "courseName" -> "课程"
+        "teacherName" -> "教师"
+        "rating" -> "评分"
+        else -> key
+    }
+    return label to if (key == "rating") "$raw 分" else raw
+}
+
+private fun formatPostTime(raw: String?): String {
+    val text = raw?.trim().orEmpty()
+    if (text.isEmpty()) return "时间未知"
+    return if (text.length >= 16) text.substring(0, 16).replace('T', ' ') else text
+}

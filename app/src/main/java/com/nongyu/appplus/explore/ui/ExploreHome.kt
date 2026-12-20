@@ -181,6 +181,8 @@ fun ExploreHome(
     var showMeMessagesSheet by remember { mutableStateOf(false) }
     var meChatTarget by remember { mutableStateOf<ChatLaunchTarget?>(null) }
     var receivedStatsKind by remember { mutableStateOf<ReceivedStatsKind?>(null) }
+    /** 正在查看的帖子 id；null 表示未打开帖子详情。 */
+    var postDetailId by remember { mutableStateOf<Long?>(null) }
 
     LaunchedEffect(
         showComposerSheet,
@@ -193,9 +195,12 @@ fun ExploreHome(
         showMeMessagesSheet,
         meChatTarget,
         receivedStatsKind,
+        postDetailId,
     ) {
         onSubpageChange(
             when {
+                postDetailId != null ->
+                    com.nongyu.appplus.shell.model.AppPageId.explorePostDetail(postDetailId!!)
                 showComposerSheet -> com.nongyu.appplus.shell.model.AppPageId.EXPLORE_COMPOSE
                 showMeSheet && meChatTarget != null ->
                     com.nongyu.appplus.shell.model.AppPageId.exploreMeChat(meChatTarget?.conversationId)
@@ -228,6 +233,23 @@ fun ExploreHome(
             !nav.targetPage.startsWith("${com.nongyu.appplus.shell.model.AppPageId.EXPLORE_ME_CHAT}:")
         ) {
             meChatTarget = null
+        }
+        postDetailId = null
+        if (nav.targetPage.startsWith(com.nongyu.appplus.shell.model.AppPageId.EXPLORE_POST)) {
+            val targetPostId = nav.targetPage.substringAfterLast(':').toLongOrNull()
+            if (targetPostId != null && targetPostId > 0L) {
+                showComposerSheet = false
+                showMeNewFriendsDialog = false
+                showMeQrDialog = false
+                showMeScanSheet = false
+                showMeCreateGroupDialog = false
+                showMeFriendsSheet = false
+                showMeMessagesSheet = false
+                showMeSheet = false
+                postDetailId = targetPostId
+            }
+            onConsumeNavigation(nav.id)
+            return@LaunchedEffect
         }
         when (nav.targetPage) {
             com.nongyu.appplus.shell.model.AppPageId.EXPLORE -> {
@@ -885,6 +907,24 @@ fun ExploreHome(
                                             com.nongyu.appplus.shell.model.AppPageId
                                                 .secondClassActivityDetail(place.item.sourceId.toString()),
                                         )
+                                    } else if (place.item.category == ExploreCategory.POST &&
+                                        place.item.postId > 0L
+                                    ) {
+                                        // 帖子卡片：带帖子 id 打开帖子详情页
+                                        if (bounds != null) {
+                                            val palette = categoryPalette(place.item.category, isNight, accent)
+                                            CardExpandCoordinator.capture(
+                                                CardExpandOrigin(
+                                                    boundsInRoot = bounds,
+                                                    cornerDp = 16.dp,
+                                                    startCoverColors = palette.coverGradient,
+                                                ),
+                                            )
+                                        }
+                                        com.nongyu.appplus.shell.state.PageNavigator.navigateTo(
+                                            com.nongyu.appplus.shell.model.AppPageId
+                                                .explorePostDetail(place.item.postId),
+                                        )
                                     } else {
                                         showTextToast(context, "该内容暂不支持查看")
                                     }
@@ -1291,6 +1331,11 @@ fun ExploreHome(
                     com.nongyu.appplus.shell.state.PageNavigator.navigateTo(target)
                 },
                 onCloseReceivedStats = { com.nongyu.appplus.shell.state.PageNavigator.goBack() },
+                onOpenPost = { postId ->
+                    com.nongyu.appplus.shell.state.PageNavigator.navigateTo(
+                        com.nongyu.appplus.shell.model.AppPageId.explorePostDetail(postId),
+                    )
+                },
                 onDismiss = { com.nongyu.appplus.shell.state.PageNavigator.goBack() },
             )
         }
@@ -1317,6 +1362,16 @@ fun ExploreHome(
                     reloadNonce++
                     com.nongyu.appplus.shell.state.PageNavigator.goBack()
                 },
+            )
+        }
+
+        // 帖子详情：全屏覆盖在探索页之上（有自己的页面码 explore:post:<id>）
+        postDetailId?.let { id ->
+            ExplorePostDetailSheet(
+                postId = id,
+                uiScale = uiScale,
+                isNight = isNight,
+                onDismiss = { com.nongyu.appplus.shell.state.PageNavigator.goBack() },
             )
         }
     }

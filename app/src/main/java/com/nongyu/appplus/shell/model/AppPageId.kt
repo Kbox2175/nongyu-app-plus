@@ -64,6 +64,13 @@ object AppPageId {
     const val EXPLORE_USER = "explore:user"
     const val EXPLORE_SETTINGS = "explore:settings"
 
+    /** 帖子详情页（带动态 postId）：`explore:post:<id>`。 */
+    const val EXPLORE_POST = "explore:post"
+
+    /** 拼出某个帖子详情页的 path。 */
+    fun explorePostDetail(postId: Long): String =
+        if (postId > 0L) "$EXPLORE_POST:$postId" else EXPLORE_POST
+
     // Tab 3：个人页
     const val PROFILE = "profile"
     const val PROFILE_ROOTS = "profile:roots"

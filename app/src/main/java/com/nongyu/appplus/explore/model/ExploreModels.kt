@@ -48,6 +48,13 @@ data class ExploreCardItem(
      * 其它来源（帖子/通知/活动）的 id 语义各自不同，目前只用于二课。
      */
     val sourceId: Long = 0L,
+    /**
+     * 帖子 id（仅帖子卡片非 0）。
+     *
+     * 内容流卡片的 post id 在 `FeedItemDto.sourceId`，而「我的帖子」等直接来自
+     * 帖子列表的卡片在 `PostDto.id`，两种来源分别写入本字段，点击时统一用它跳详情。
+     */
+    val postId: Long = 0L,
     val category: ExploreCategory,
     val badgeText: String,
     val title: String,
