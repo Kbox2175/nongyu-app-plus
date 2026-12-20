@@ -886,9 +886,11 @@ fun SettingsSubpageBody(
                     }
 
                     SettingsSubpage.AddDesktopWidget -> {
-                        // 第二次值为 true 表示「系统吞了固定请求」：请求返回成功但确认框没出现，
-                        // 常见于国产桌面关闭了「创建桌面快捷方式」权限；false 表示桌面本身不支持。
-                        var blocked by remember { mutableStateOf<Pair<TimetableWidgetKind, Boolean>?>(null) }
+                        // 桌面本身不支持应用内直接固定时，弹手动添加指引。
+                        var blockedKind by remember { mutableStateOf<TimetableWidgetKind?>(null) }
+                        // 固定请求被桌面静默吞掉（通常是缺「创建桌面快捷方式」权限）时，
+                        // 每次点击都重新弹出权限指引，而不是只在第一次提示。
+                        var permissionDeniedKind by remember { mutableStateOf<TimetableWidgetKind?>(null) }
                         TimetableWidgetKind.entries.forEach { kind ->
                             Row(
                                 modifier = Modifier
@@ -921,9 +923,11 @@ fun SettingsSubpageBody(
                                         .background(accent.copy(alpha = 0.14f))
                                         .clickable {
                                             val ok = TimetableWidgetHost.requestPin(context, kind) {
-                                                blocked = kind to true
+                                                // 请求被国产桌面静默吞掉：多半是没开「创建桌面快捷方式」权限。
+                                                // 每次点击都重新弹窗索要权限。
+                                                permissionDeniedKind = kind
                                             }
-                                            if (!ok) blocked = kind to false
+                                            if (!ok) blockedKind = kind
                                         }
                                         .padding(horizontal = 12.dp, vertical = 7.dp),
                                 ) {
@@ -936,35 +940,39 @@ fun SettingsSubpageBody(
                                 }
                             }
                         }
-                        blocked?.let { (kind, swallowedByLauncher) ->
+                        permissionDeniedKind?.let { kind ->
                             AlertDialog(
-                                onDismissRequest = { blocked = null },
-                                title = { Text("无法直接添加小组件", fontWeight = FontWeight.SemiBold) },
+                                onDismissRequest = { permissionDeniedKind = null },
+                                title = { Text("开启「创建桌面快捷方式」权限", fontWeight = FontWeight.SemiBold) },
                                 text = {
                                     Text(
-                                        if (swallowedByLauncher) {
-                                            "系统没有弹出添加确认框。部分手机默认关闭了本应用的「创建桌面快捷方式」权限：请到系统设置 → 应用管理 → 农屿 → 权限 中允许，或长按桌面空白处，从「小组件」里手动添加「${kind.title}」。"
-                                        } else {
-                                            "当前桌面不支持在应用内直接固定小组件。请长按桌面空白处，从「小组件」里找到农屿并手动添加「${kind.title}」。"
-                                        },
+                                        "请在应用权限中允许农屿「创建桌面快捷方式」后重试，或长按桌面空白处从「小组件」手动添加「${kind.title}」。",
                                     )
                                 },
                                 confirmButton = {
-                                    if (swallowedByLauncher) {
-                                        TextButton(
-                                            onClick = {
-                                                blocked = null
-                                                openDesktopShortcutPermissionSettings(context)
-                                            },
-                                        ) { Text("打开应用设置") }
-                                    } else {
-                                        TextButton(onClick = { blocked = null }) { Text("知道了") }
-                                    }
+                                    TextButton(
+                                        onClick = {
+                                            permissionDeniedKind = null
+                                            openDesktopShortcutPermissionSettings(context)
+                                        },
+                                    ) { Text("去开启") }
                                 },
-                                dismissButton = if (swallowedByLauncher) {
-                                    { TextButton(onClick = { blocked = null }) { Text("知道了") } }
-                                } else {
-                                    null
+                                dismissButton = {
+                                    TextButton(onClick = { permissionDeniedKind = null }) { Text("取消") }
+                                },
+                            )
+                        }
+                        blockedKind?.let { kind ->
+                            AlertDialog(
+                                onDismissRequest = { blockedKind = null },
+                                title = { Text("无法直接添加小组件", fontWeight = FontWeight.SemiBold) },
+                                text = {
+                                    Text(
+                                        "当前桌面不支持在应用内直接固定小组件。请长按桌面空白处，从「小组件」里找到农屿并手动添加「${kind.title}」。",
+                                    )
+                                },
+                                confirmButton = {
+                                    TextButton(onClick = { blockedKind = null }) { Text("知道了") }
                                 },
                             )
                         }
