@@ -40,9 +40,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -884,6 +886,9 @@ fun SettingsSubpageBody(
                     }
 
                     SettingsSubpage.AddDesktopWidget -> {
+                        // 第二次值为 true 表示「系统吞了固定请求」：请求返回成功但确认框没出现，
+                        // 常见于国产桌面关闭了「创建桌面快捷方式」权限；false 表示桌面本身不支持。
+                        var blocked by remember { mutableStateOf<Pair<TimetableWidgetKind, Boolean>?>(null) }
                         TimetableWidgetKind.entries.forEach { kind ->
                             Row(
                                 modifier = Modifier
@@ -915,14 +920,10 @@ fun SettingsSubpageBody(
                                         .clip(CircleShape)
                                         .background(accent.copy(alpha = 0.14f))
                                         .clickable {
-                                            val ok = TimetableWidgetHost.requestPin(context, kind)
-                                            if (!ok) {
-                                                showTextToast(
-                                                    context,
-                                                    "当前桌面不支持直接固定，请长按桌面空白处添加「${kind.title}」",
-                                                    uiScale = uiScale,
-                                                )
+                                            val ok = TimetableWidgetHost.requestPin(context, kind) {
+                                                blocked = kind to true
                                             }
+                                            if (!ok) blocked = kind to false
                                         }
                                         .padding(horizontal = 12.dp, vertical = 7.dp),
                                 ) {
@@ -934,6 +935,38 @@ fun SettingsSubpageBody(
                                     )
                                 }
                             }
+                        }
+                        blocked?.let { (kind, swallowedByLauncher) ->
+                            AlertDialog(
+                                onDismissRequest = { blocked = null },
+                                title = { Text("无法直接添加小组件", fontWeight = FontWeight.SemiBold) },
+                                text = {
+                                    Text(
+                                        if (swallowedByLauncher) {
+                                            "系统没有弹出添加确认框。部分手机默认关闭了本应用的「创建桌面快捷方式」权限：请到系统设置 → 应用管理 → 农屿 → 权限 中允许，或长按桌面空白处，从「小组件」里手动添加「${kind.title}」。"
+                                        } else {
+                                            "当前桌面不支持在应用内直接固定小组件。请长按桌面空白处，从「小组件」里找到农屿并手动添加「${kind.title}」。"
+                                        },
+                                    )
+                                },
+                                confirmButton = {
+                                    if (swallowedByLauncher) {
+                                        TextButton(
+                                            onClick = {
+                                                blocked = null
+                                                openDesktopShortcutPermissionSettings(context)
+                                            },
+                                        ) { Text("打开应用设置") }
+                                    } else {
+                                        TextButton(onClick = { blocked = null }) { Text("知道了") }
+                                    }
+                                },
+                                dismissButton = if (swallowedByLauncher) {
+                                    { TextButton(onClick = { blocked = null }) { Text("知道了") } }
+                                } else {
+                                    null
+                                },
+                            )
                         }
                     }
 
@@ -1881,4 +1914,25 @@ private fun inspectRuntimePermissions(context: Context): List<RuntimePermItem> {
         )
     }
     return items
+}
+
+/**
+ * 打开能管理「创建桌面快捷方式 / 桌面小组件」权限的页面。
+ * MIUI 优先走系统自带的权限编辑页，其余系统回落到应用详情页。
+ */
+private fun openDesktopShortcutPermissionSettings(context: Context) {
+    val miuiEditor = Intent("miui.intent.action.APP_PERM_EDITOR").apply {
+        putExtra("extra_pkgname", context.packageName)
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    if (runCatching { context.startActivity(miuiEditor) }.isFailure) {
+        runCatching {
+            context.startActivity(
+                Intent(
+                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.fromParts("package", context.packageName, null),
+                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }
+    }
 }

@@ -1,5 +1,6 @@
 package com.nongyu.appplus.timetable.ui
 
+import android.app.Activity
 import android.app.PendingIntent
 import com.nongyu.appplus.timetable.data.CourseUserStore
 import com.nongyu.appplus.timetable.data.DEFAULT_TERM_START
@@ -13,9 +14,11 @@ import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.view.ViewTreeObserver
 import com.nongyu.appplus.shell.model.AppPageId
 import android.view.View
 import android.widget.RemoteViews
@@ -62,13 +65,54 @@ enum class TimetableWidgetKind(
 }
 
 object TimetableWidgetHost {
-    fun requestPin(context: Context, kind: TimetableWidgetKind): Boolean {
+    /**
+     * 请求系统把小组件固定到桌面。
+     *
+     * 返回 true 只代表「请求已发给桌面」；部分国产桌面在「创建桌面快捷方式」权限关闭时
+     * 会返回 true 却根本不弹确认框（MIUI / ColorOS / OriginOS / EMUI 等）。所以这里在
+     * 发出请求后观察当前窗口是否失去过焦点（系统确认框会盖在应用上），超时仍没失去焦点
+     * 就通过 [onNoPrompt] 回调告知调用方，避免用户点了「添加」却毫无反应。
+     */
+    fun requestPin(
+        context: Context,
+        kind: TimetableWidgetKind,
+        onNoPrompt: (() -> Unit)? = null,
+    ): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
         val manager = AppWidgetManager.getInstance(context) ?: return false
         if (!manager.isRequestPinAppWidgetSupported) return false
         val provider = ComponentName(context, kind.providerClass)
-        return manager.requestPinAppWidget(provider, null, null)
+        val requested = runCatching { manager.requestPinAppWidget(provider, null, null) }
+            .getOrDefault(false)
+        if (requested) watchForPrompt(context, onNoPrompt)
+        return requested
     }
+
+    private fun watchForPrompt(context: Context, onNoPrompt: (() -> Unit)?) {
+        if (onNoPrompt == null) return
+        val activity = context.findActivity() ?: return
+        val decor = activity.window?.decorView ?: return
+        var lostFocus = false
+        val listener = ViewTreeObserver.OnWindowFocusChangeListener { hasFocus ->
+            if (!hasFocus) lostFocus = true
+        }
+        decor.viewTreeObserver.addOnWindowFocusChangeListener(listener)
+        decor.postDelayed({
+            decor.viewTreeObserver.removeOnWindowFocusChangeListener(listener)
+            if (!lostFocus) onNoPrompt()
+        }, PROMPT_WATCH_MS)
+    }
+
+    private fun Context.findActivity(): Activity? {
+        var current: Context? = this
+        while (current is ContextWrapper) {
+            if (current is Activity) return current
+            current = current.baseContext
+        }
+        return null
+    }
+
+    private const val PROMPT_WATCH_MS = 1500L
 
     internal fun launchAppPendingIntent(context: Context): PendingIntent {
         val intent = Intent(context, MainActivity::class.java).apply {

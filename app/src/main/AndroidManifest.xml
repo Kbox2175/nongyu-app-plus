@@ -51,6 +51,10 @@
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="mqq" />
         </intent>
+        <!-- 小组件固定被国产桌面静默吞掉时，跳转 MIUI 的权限编辑页检查「桌面快捷方式」权限 -->
+        <intent>
+            <action android:name="miui.intent.action.APP_PERM_EDITOR" />
+        </intent>
     </queries>
 
     <application
