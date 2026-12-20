@@ -38,8 +38,10 @@ android {
         // v83 → v84：后端请求统一走 OkHttp 拦截器做普通重试/429 退避/遮板/WS 升级放行，
         // ApiCall 收敛为单次结果分类，清理重复错误 DTO。
         // v84 → v85：补齐可实现的设置项与课表/二课设置；接入 HDiffPatch 增量 APK 更新（libhpatchz.so）。
-        versionCode = 96
-        versionName = "0.0.88test"
+        // v87 → v88：「我的帖子」卡片可点进帖子详情（页面编解码与测试）；「关于农屿」协议正文展示。
+        // v88 → v89：基于远端最新（多级评论 DTO/扁平化、浏览器策略等）合并帖子详情页。
+        versionCode = 97
+        versionName = "0.0.89test"
 
         // 调试期兜底 token（票 #43 Q5=A / 规格 §2.3）。
         // 默认空串：设了才有值，避免把真实 token 写进仓库。

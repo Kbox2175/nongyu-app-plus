@@ -119,6 +119,7 @@ object ExploreRepository {
             id = "feed_${dto.id}",
             feedId = dto.id,
             sourceId = dto.sourceId,
+            postId = if (dto.sourceType == "post") dto.sourceId else 0L,
             category = category,
             badgeText = defaultBadge,
             title = dto.title.ifBlank { "校园动态" },

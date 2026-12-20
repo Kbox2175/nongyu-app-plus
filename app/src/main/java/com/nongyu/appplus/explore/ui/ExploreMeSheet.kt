@@ -122,6 +122,7 @@ internal fun ExploreMeSheet(
     receivedStatsKind: ReceivedStatsKind? = null,
     onOpenReceivedStats: (ReceivedStatsKind) -> Unit = {},
     onCloseReceivedStats: () -> Unit = {},
+    onOpenPost: (Long) -> Unit = {},
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -831,7 +832,8 @@ internal fun ExploreMeSheet(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(16.dp))
-                                    .border(1.dp, cardBorder, RoundedCornerShape(16.dp)),
+                                    .border(1.dp, cardBorder, RoundedCornerShape(16.dp))
+                                    .clickable(enabled = item.postId > 0L) { onOpenPost(item.postId) },
                             ) {
                                 ExploreCardContent(
                                     item = item,
@@ -854,7 +856,8 @@ internal fun ExploreMeSheet(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(16.dp))
-                                    .border(1.dp, cardBorder, RoundedCornerShape(16.dp)),
+                                    .border(1.dp, cardBorder, RoundedCornerShape(16.dp))
+                                    .clickable(enabled = item.postId > 0L) { onOpenPost(item.postId) },
                             ) {
                                 ExploreCardContent(
                                     item = item,
@@ -1304,6 +1307,7 @@ internal fun mapPostDtoToCardItem(dto: PostDto, idx: Int, idPrefix: String = "po
     return ExploreCardItem(
         id = "${idPrefix}_${dto.id ?: idx}",
         feedId = dto.id ?: 0L,
+        postId = dto.id ?: 0L,
         category = ExploreCategory.POST,
         badgeText = boardLabel,
         title = dto.title?.ifBlank { "无标题" }.orEmpty().ifBlank { "无标题" },

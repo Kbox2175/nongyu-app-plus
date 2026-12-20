@@ -75,6 +75,7 @@ fun ExploreUserDetailSheet(
     uiScale: Float,
     isNight: Boolean,
     onDismiss: () -> Unit,
+    onOpenPost: (Long) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -671,7 +672,8 @@ fun ExploreUserDetailSheet(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(16.dp))
-                                    .border(1.dp, cardBorder, RoundedCornerShape(16.dp)),
+                                    .border(1.dp, cardBorder, RoundedCornerShape(16.dp))
+                                    .clickable(enabled = item.postId > 0L) { onOpenPost(item.postId) },
                             ) {
                                 ExploreCardContent(
                                     item = item,
@@ -694,7 +696,8 @@ fun ExploreUserDetailSheet(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(16.dp))
-                                    .border(1.dp, cardBorder, RoundedCornerShape(16.dp)),
+                                    .border(1.dp, cardBorder, RoundedCornerShape(16.dp))
+                                    .clickable(enabled = item.postId > 0L) { onOpenPost(item.postId) },
                             ) {
                                 ExploreCardContent(
                                     item = item,

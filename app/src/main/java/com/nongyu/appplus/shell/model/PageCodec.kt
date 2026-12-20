@@ -50,6 +50,7 @@ object PageCodec {
                 Page.ExploreSub.MeViews,
                 Page.ExploreSub.UserDetail,
                 Page.ExploreSub.Settings,
+                Page.ExploreSub.PostDetail(),
             ),
         )
         addAll(
@@ -99,6 +100,12 @@ object PageCodec {
         }
 
         // 探索页
+        // 帖子详情：explore:post / explore:post:<postId>
+        if (path == "${Page.Explore.path}:post") return Page.ExploreSub.PostDetail(null)
+        if (path.startsWith("${Page.Explore.path}:post:")) {
+            val postId = path.removePrefix("${Page.Explore.path}:post:").toLongOrNull()
+            return if (postId != null && postId > 0L) Page.ExploreSub.PostDetail(postId) else null
+        }
         if (path.startsWith("${Page.Explore.path}:")) {
             if (path.startsWith("${Page.Explore.path}:me:chat:")) {
                 val cid = path.removePrefix("${Page.Explore.path}:me:chat:").toLongOrNull()

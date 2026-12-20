@@ -117,6 +117,16 @@ sealed interface Page {
         data object MeViews : ExploreSub { override val childPath = "me:views" }
         data object UserDetail : ExploreSub { override val childPath = "user" }
         data object Settings : ExploreSub { override val childPath = "settings" }
+
+        /**
+         * 帖子详情页（动态 postId）。
+         *
+         * [postId] 为空或非正数时落到 `explore:post`（无具体帖子），便于日志里识别。
+         */
+        data class PostDetail(val postId: Long? = null) : ExploreSub {
+            override val childPath: String
+                get() = if (postId == null || postId <= 0L) "post" else "post:$postId"
+        }
     }
 
     data object Profile : Page { override val path = "profile" }
