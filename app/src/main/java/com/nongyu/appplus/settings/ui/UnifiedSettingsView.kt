@@ -643,6 +643,9 @@ fun rememberUnifiedSettingsController(
                     }
                     showTextToast(context, "已清理网页缓存与 Cookie", uiScale = uiScale)
                 }
+                BrowserSettings.Keys.AllowlistPolicy -> {
+                    activeSubpage = SettingsSubpage.AllowlistPolicy
+                }
                 BrowserSettings.Keys.OfficialSite -> {
                     activeSubpage = SettingsSubpage.WebPage(
                         title = "IoT 工作室官网",
