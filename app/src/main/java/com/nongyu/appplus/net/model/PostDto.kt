@@ -79,7 +79,12 @@ data class PostListDto(
     val next: String? = null,
 )
 
-/** 回复（后端 `replyView`）。作者匿名不下发，但 `likedByMe` 要下发以便渲染已选中态。 */
+/**
+ * 回复（后端 `replyView`）。作者匿名不下发，但 `likedByMe` 要下发以便渲染已选中态。
+ *
+ * 多级评论（2026-12-19）：`parentReplyId` 为 0/null 表示一级评论，非 0 指向同帖父评论；
+ * `likeCount` 用于逐条画点赞数。后端按 publishedAt 升序平铺返回，不返回树。
+ */
 @Serializable
 data class PostReplyDto(
     val id: Long? = null,
@@ -87,6 +92,10 @@ data class PostReplyDto(
     val body: String? = null,
     /** RFC3339 字符串。 */
     val publishedAt: String? = null,
+    /** 父评论 id；0/null = 一级评论。 */
+    val parentReplyId: Long? = null,
+    /** 该评论的点赞数（逐请求现算）。 */
+    val likeCount: Int = 0,
     val likedByMe: Boolean? = null,
 )
 
@@ -174,10 +183,15 @@ data class UpdatePostRequest(
     val detail: Map<String, JsonElement>? = null,
 )
 
-/** `POST /posts/:id/replies` 的请求体。 */
+/**
+ * `POST /posts/:id/replies` 的请求体。
+ *
+ * `parentReplyId` 为 0/省略表示评论帖子本身（一级评论）；非 0 表示回复同帖某条评论（多级评论）。
+ */
 @Serializable
 data class CreateReplyRequest(
     val body: String? = null,
+    val parentReplyId: Long? = null,
 )
 
 /**
