@@ -4,6 +4,7 @@ import com.nongyu.appplus.net.auth.AuthTokenProvider
 import com.nongyu.appplus.net.auth.SessionInvalidListener
 import com.nongyu.appplus.net.core.NongyuLogger
 import com.nongyu.appplus.net.sign.AppRequestSigner
+import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
 
@@ -66,6 +67,12 @@ object OkHttpFactory {
         webVpnTicketRequired: ((code: String?, status: Int) -> Unit)? = null,
         campusNetworkEnabled: Boolean = false,
         backendResponseHandling: Boolean = true,
+        /**
+         * 后端源（scheme+host+port）。传了它，`AuthInterceptor` 与 `AppSignInterceptor`
+         * 就只对同源请求挂 `Authorization` / NY1 签名，外部地址原样透传（避免凭据外泄）。
+         * 默认 null = 不做同源限制（单测/兼容）。
+         */
+        backendOrigin: HttpUrl? = null,
     ): OkHttpClient {
         val builder = OkHttpClient.Builder()
             .connectTimeout(CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
@@ -76,9 +83,9 @@ object OkHttpFactory {
             .retryOnConnectionFailure(false)
             // 拦截器：由外到内。签名在鉴权之内，这样缺票短路不会白签。
             .addInterceptor(SessionInvalidInterceptor(sessionInvalidListener, logger))
-            .addInterceptor(AuthInterceptor(tokenProvider, logger))
+            .addInterceptor(AuthInterceptor(tokenProvider, logger, backendOrigin))
         if (requestSigner != null) {
-            builder.addInterceptor(AppSignInterceptor(requestSigner))
+            builder.addInterceptor(AppSignInterceptor(requestSigner, backendOrigin))
         }
         // 校内/校外判定头：挂在校验层之内。
         // 默认 false —— 测试与无关调用点行为与改动前逐字一致。

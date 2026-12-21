@@ -2,6 +2,7 @@ package com.nongyu.appplus.net.api.http
 
 import com.nongyu.appplus.net.auth.AuthTokenProvider
 import com.nongyu.appplus.net.core.NongyuLogger
+import okhttp3.HttpUrl
 import okhttp3.Interceptor
 import okhttp3.Response
 import retrofit2.Invocation
@@ -13,6 +14,8 @@ import java.io.IOException
  * ## 分区判定
  * - 标了 [PublicEndpoint] 的方法 → **照发**，不挂 `Authorization`。
  * - 其余方法 → 没 token 就**不发**，直接抛 [MissingCredentialException]。
+ * - **非同源请求**（见 [BackendOrigin]）→ 原样透传：既**不挂票**，也不因缺票短路
+ *   或抛异常。外部图片/第三方地址绝不能收到用户令牌。
  *
  * 判据读的是 Retrofit 自动附加的 [Invocation] 上的方法注解，而**不是**路径前缀 ——
  * 路径前缀白名单会在后端改路径时静默失效。
@@ -28,10 +31,18 @@ import java.io.IOException
 class AuthInterceptor(
     private val tokenProvider: AuthTokenProvider,
     private val logger: NongyuLogger = NongyuLogger.Noop,
+    /** 后端源（scheme+host+port）；null 表示不做同源限制（单测/未配置场景）。 */
+    private val backendOrigin: HttpUrl? = null,
 ) : Interceptor {
 
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
+
+        // 非同源（外部图片 / 第三方链接）：不挂票、不短路，原样发出去。
+        if (!BackendOrigin.isSameOrigin(request.url, backendOrigin)) {
+            logger.log(NongyuLogger.Level.DEBUG, "非同源请求，不挂票：${request.url.host}")
+            return chain.proceed(request)
+        }
 
         // Retrofit 会把 Invocation 挂到 request 的 tag 上；非 Retrofit 请求没有 tag，视为需鉴权
         val invocation = request.tag(Invocation::class.java)

@@ -9,6 +9,7 @@ import com.nongyu.appplus.net.api.http.OkHttpFactory
 import com.nongyu.appplus.net.api.http.SafeLoggingInterceptor
 import com.nongyu.appplus.net.core.UrlBuilder
 import com.nongyu.appplus.net.sign.AppRequestSigner
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -85,13 +86,18 @@ class SkinCatalogFetcher(
                 BuildConfig.APP_SIGNING_KEY_ID,
                 BuildConfig.APP_SIGNING_KEY_B64,
             )
+            // 包体 downloadUrl 可能是绝对地址（字段名就叫 relativeOrAbsoluteUrl）：
+            // 签名只发给后端同源，外部绝对地址不能带 NY1 头。
+            val backendOrigin = runCatching {
+                UrlBuilder.normalize(NetConfig.BASE_URL).toHttpUrl()
+            }.getOrNull()
             return OkHttpClient.Builder()
                 .connectTimeout(OkHttpFactory.CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
                 .readTimeout(OkHttpFactory.READ_TIMEOUT_SECONDS, TimeUnit.SECONDS)
                 .writeTimeout(OkHttpFactory.WRITE_TIMEOUT_SECONDS, TimeUnit.SECONDS)
                 .callTimeout(OkHttpFactory.CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
                 .retryOnConnectionFailure(false)
-                .addInterceptor(AppSignInterceptor(signer))
+                .addInterceptor(AppSignInterceptor(signer, backendOrigin))
                 .addInterceptor(
                     SafeLoggingInterceptor(enabled = BuildConfig.DEBUG, logger = AndroidLogger),
                 )

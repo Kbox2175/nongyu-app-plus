@@ -23,6 +23,7 @@ import com.nongyu.appplus.BuildConfig
 import com.nongyu.appplus.net.api.http.OkHttpFactory
 import com.nongyu.appplus.net.sign.AppRequestSigner
 import com.nongyu.appplus.net.model.NetJson
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import retrofit2.Retrofit
 
@@ -441,8 +442,13 @@ object NetHolder {
         // 2) token 来源：读会话存储（票 #90 起，接真实登录）
         val tokenProvider = defaultTokenProvider(store)
 
-        // 3) OkHttp：超时 + retryOnConnectionFailure(false) + 三个拦截器
-        //    日志开关按变体分流
+        // 3) baseUrl 规范化（空串会在这里抛带明确文案的异常，不静默失败）
+        val baseUrl = com.nongyu.appplus.net.core.UrlBuilder.normalize(NetConfig.BASE_URL).toHttpUrl()
+
+        // 4) OkHttp：超时 + retryOnConnectionFailure(false) + 三个拦截器
+        //    日志开关按变体分流。
+        //    backendOrigin = 后端源：AuthInterceptor / AppSignInterceptor 只对同源请求
+        //    挂 Authorization 与 NY1 签名，外部图片/第三方地址原样透传（避免凭据外泄）。
         val client: OkHttpClient = OkHttpFactory.build(
             tokenProvider = tokenProvider,
             sessionInvalidListener = sessionInvalidListener,
@@ -459,10 +465,9 @@ object NetHolder {
             campusNetworkEnabled = true,
             // 全部后端请求统一在 OkHttp 层做 429 退避、遮板与升级放行。
             backendResponseHandling = true,
+            backendOrigin = baseUrl,
         )
 
-        // 4) baseUrl 规范化（空串会在这里抛带明确文案的异常，不静默失败）
-        val baseUrl = com.nongyu.appplus.net.core.UrlBuilder.normalize(NetConfig.BASE_URL)
         return Retrofit.Builder()
             .baseUrl(baseUrl)
             .client(client)
@@ -477,6 +482,7 @@ object NetHolder {
         tokenProvider: () -> String?,
         onSessionInvalid: () -> Unit = {},
     ): Retrofit {
+        val baseUrl = com.nongyu.appplus.net.core.UrlBuilder.normalize(NetConfig.BASE_URL).toHttpUrl()
         val client: OkHttpClient = OkHttpFactory.build(
             tokenProvider = AuthTokenProvider { tokenProvider() },
             sessionInvalidListener = SessionInvalidListener { onSessionInvalid() },
@@ -488,8 +494,8 @@ object NetHolder {
             ),
             webVpnTicketRequired = { code, status -> onWebVpnTicketRequired?.invoke(code, status) },
             campusNetworkEnabled = true,
+            backendOrigin = baseUrl,
         )
-        val baseUrl = com.nongyu.appplus.net.core.UrlBuilder.normalize(NetConfig.BASE_URL)
         return Retrofit.Builder()
             .baseUrl(baseUrl)
             .client(client)

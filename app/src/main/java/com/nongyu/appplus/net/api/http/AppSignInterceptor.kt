@@ -1,6 +1,7 @@
 package com.nongyu.appplus.net.api.http
 
 import com.nongyu.appplus.net.sign.AppRequestSigner
+import okhttp3.HttpUrl
 import okhttp3.Interceptor
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
@@ -17,15 +18,26 @@ import okio.Buffer
  * 其它一切请求都要签名，**包括登录、发验证码这些「公开」端点**：
  * 「公开」只是不需要 `Authorization: Bearer`，不等于免签名。
  *
+ * ## 非同源请求
+ * 只有发往后端同源（见 [BackendOrigin]）的请求才签名；外部地址（图片/链接）
+ * 原样透传——NY1 签名只对自家后端有意义，发给第三方只会泄露签名信息。
+ *
  * 注意这与 [com.nongyu.appplus.net.api.http.PublicEndpoint] 是两套概念：
  * 那个注解只决定要不要挂令牌，不决定要不要签名。
  */
 class AppSignInterceptor(
     private val signer: AppRequestSigner,
+    /** 后端源（scheme+host+port）；null 表示不做同源限制（单测/未配置场景）。 */
+    private val backendOrigin: HttpUrl? = null,
 ) : Interceptor {
 
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
+
+        // 非同源请求不签名：外部图片/第三方地址不该收到 NY1 头。
+        if (!BackendOrigin.isSameOrigin(request.url, backendOrigin)) {
+            return chain.proceed(request)
+        }
 
         // 唯二豁免：后端 appSign middleware 不校验这两条，客户端也不该挂签名头。
         // 用 encodedPath 精确匹配，不用前缀 —— 防止 /healthz/xxx 之类被误豁免。
