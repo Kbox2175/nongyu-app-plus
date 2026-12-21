@@ -206,6 +206,7 @@ data class ChatMessageDto(
     val body: String = "",
     val recalled: Boolean = false,
     val createdAt: String = "",
+    val clientMsgId: String = "",
 )
 
 @Serializable

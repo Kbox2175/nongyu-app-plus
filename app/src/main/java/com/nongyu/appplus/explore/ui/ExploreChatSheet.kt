@@ -77,6 +77,8 @@ import com.nongyu.appplus.design.showTextToast
 import com.nongyu.appplus.explore.data.ChatWsEvent
 import com.nongyu.appplus.explore.data.ChatWsState
 import com.nongyu.appplus.explore.data.ExploreChatWsHolder
+import com.nongyu.appplus.explore.logic.ExploreChatMessageReducer
+import com.nongyu.appplus.explore.model.ChatUiMessage
 import com.nongyu.appplus.net.NetHolder
 import com.nongyu.appplus.net.model.ChatConversationDetailDto
 import com.nongyu.appplus.net.model.ChatMemberIdsBody
@@ -99,20 +101,6 @@ internal data class ChatLaunchTarget(
     val peerUserId: Long? = null,
     val initialTitle: String = "",
     val isGroup: Boolean = false,
-)
-
-private data class ChatUiMessage(
-    val key: String,
-    val id: Long,
-    val seq: Long,
-    val senderId: Long,
-    val kind: String,
-    val body: String,
-    val recalled: Boolean,
-    val createdAt: String,
-    val clientMsgId: String = "",
-    val pending: Boolean = false,
-    val failed: Boolean = false,
 )
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -154,7 +142,6 @@ internal fun ExploreChatSheet(
     var messages by remember(target) { mutableStateOf<List<ChatUiMessage>>(emptyList()) }
     var isLoading by remember(target) { mutableStateOf(true) }
     var errorMessage by remember(target) { mutableStateOf<String?>(null) }
-    var inputText by remember { mutableStateOf("") }
     var isUploadingImage by remember { mutableStateOf(false) }
 
     // Step 2: 设置/群聊信息抽屉、子弹窗状态
@@ -198,18 +185,21 @@ internal fun ExploreChatSheet(
                     val att = resp.body()!!
                     val clientId = UUID.randomUUID().toString()
                     val sent = wsClient.sendImage(cid, att.key, clientId)
-                    messages = messages + ChatUiMessage(
-                        key = "pending_$clientId",
-                        id = 0L,
-                        seq = (messages.maxOfOrNull { it.seq } ?: 0L) + 1L,
-                        senderId = myUserId,
-                        kind = "image",
-                        body = att.url,
-                        recalled = false,
-                        createdAt = "",
-                        clientMsgId = clientId,
-                        pending = sent,
-                        failed = !sent,
+                    messages = ExploreChatMessageReducer.appendPending(
+                        messages,
+                        ChatUiMessage(
+                            key = "pending_$clientId",
+                            id = 0L,
+                            seq = (messages.maxOfOrNull { it.seq } ?: 0L) + 1L,
+                            senderId = myUserId,
+                            kind = "image",
+                            body = att.url,
+                            recalled = false,
+                            createdAt = "",
+                            clientMsgId = clientId,
+                            pending = sent,
+                            failed = !sent,
+                        ),
                     )
                     if (!sent) {
                         showTextToast(context, "实时通道未连接，图片未发送", uiScale = uiScale)
@@ -290,9 +280,11 @@ internal fun ExploreChatSheet(
             }
 
             val loadedMsgs = if (msgResp?.isSuccessful == true) {
-                msgResp.body()?.items.orEmpty()
-                    .sortedBy { it.seq }
-                    .map { it.toUiMessage() }
+                ExploreChatMessageReducer.normalize(
+                    msgResp.body()?.items.orEmpty()
+                        .sortedBy { it.seq }
+                        .map { it.toUiMessage() },
+                )
             } else {
                 emptyList()
             }
@@ -330,47 +322,32 @@ internal fun ExploreChatSheet(
             when (ev) {
                 is ChatWsEvent.Message -> if (ev.conversationId == conversationId) {
                     val incoming = ev.message.toUiMessage()
-                    if (messages.none { it.id == incoming.id && incoming.id > 0L }) {
-                        messages = (messages + incoming).sortedWith(compareBy({ it.pending }, { it.seq }, { it.id }))
-                    }
+                    messages = ExploreChatMessageReducer.applyMessage(messages, incoming)
                     if (incoming.seq > 0L) {
                         wsClient.sendRead(conversationId, incoming.seq)
                     }
                 }
                 is ChatWsEvent.Ack -> if (ev.message.conversationId == conversationId) {
-                    val confirmed = ev.message.toUiMessage()
-                    val idx = messages.indexOfFirst { it.clientMsgId.isNotEmpty() && it.clientMsgId == ev.clientMsgId }
-                    messages = if (idx >= 0) {
-                        messages.toMutableList().apply { set(idx, confirmed) }
-                    } else if (messages.none { it.id == confirmed.id }) {
-                        (messages + confirmed).sortedWith(compareBy({ it.pending }, { it.seq }, { it.id }))
-                    } else {
-                        messages
-                    }
+                    messages = ExploreChatMessageReducer.applyAck(
+                        current = messages,
+                        clientMsgId = ev.clientMsgId,
+                        confirmed = ev.message.toUiMessage(),
+                    )
                 }
                 is ChatWsEvent.Sync -> if (ev.conversationId == conversationId && ev.messages.isNotEmpty()) {
-                    val byId = messages.associateBy { it.id }.toMutableMap()
-                    val pendingList = messages.filter { it.pending }
-                    ev.messages.forEach { dto ->
-                        byId[dto.id] = dto.toUiMessage()
-                    }
-                    val merged = (byId.values.filter { !it.pending } + pendingList)
-                        .sortedWith(compareBy({ it.pending }, { it.seq }, { it.id }))
-                    messages = merged
+                    val synced = ExploreChatMessageReducer.applySync(
+                        current = messages,
+                        incoming = ev.messages.map { it.toUiMessage() },
+                    )
+                    messages = synced
                     val maxSeq = ev.messages.maxOfOrNull { it.seq } ?: 0L
                     if (maxSeq > 0L) wsClient.sendRead(conversationId, maxSeq)
                 }
                 is ChatWsEvent.Recall -> if (ev.conversationId == conversationId) {
-                    messages = messages.map {
-                        if (it.id == ev.message.id) it.copy(recalled = true, body = "") else it
-                    }
+                    messages = ExploreChatMessageReducer.applyRecall(messages, ev.message.id)
                 }
                 is ChatWsEvent.Error -> {
-                    if (ev.clientMsgId.isNotEmpty()) {
-                        messages = messages.map {
-                            if (it.clientMsgId == ev.clientMsgId) it.copy(pending = false, failed = true) else it
-                        }
-                    }
+                    messages = ExploreChatMessageReducer.applyError(messages, ev.clientMsgId)
                     if (ev.message.isNotBlank()) {
                         showTextToast(context, ev.message, uiScale = uiScale)
                     }
@@ -785,91 +762,28 @@ internal fun ExploreChatSheet(
                 }
             }
 
-            // 底部输入栏（外层白色/深色容器一直铺到屏幕底部，内部输入控件上移避开悬浮导航栏与 AI 球）
-            val imeOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(cardBg),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(1.dp)
-                        .background(cardBorder),
-                )
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(
-                            start = 12.dp,
-                            end = 12.dp,
-                            top = 10.dp,
-                            bottom = if (imeOpen) 10.dp else (104f * uiScale).dp,
-                        ),
-                    verticalAlignment = Alignment.Bottom,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(CircleShape)
-                        .background(cardSoftBg)
-                        .border(1.dp, cardBorder, CircleShape)
-                        .clickable(enabled = conversationId > 0L && !isUploadingImage) {
-                            imagePicker.launch("image/*")
-                        },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_toolbar_add),
-                        contentDescription = "发送图片",
-                        tint = subColor,
-                        modifier = Modifier.size(17.dp),
-                    )
-                }
-
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(cardSoftBg)
-                        .padding(horizontal = 12.dp, vertical = 9.dp),
-                ) {
-                    if (inputText.isEmpty()) {
-                        Text(
-                            text = if (isUploadingImage) "图片上传中…" else "发消息…",
-                            color = subColor,
-                            fontSize = (13.5f * uiScale).sp,
-                        )
-                    }
-                    BasicTextField(
-                        value = inputText,
-                        onValueChange = { inputText = it },
-                        textStyle = TextStyle(
-                            color = titleColor,
-                            fontSize = (13.5f * uiScale).sp,
-                        ),
-                        cursorBrush = SolidColor(accent),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = 80.dp),
-                    )
-                }
-
-                val canSend = inputText.trim().isNotEmpty() && conversationId > 0L
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(CircleShape)
-                        .background(if (canSend) accent else cardSoftBg)
-                        .clickable(enabled = canSend) {
-                            val text = inputText.trim()
-                            if (text.isEmpty() || conversationId <= 0L) return@clickable
-                            val cid = conversationId
-                            val clientId = UUID.randomUUID().toString()
-                            val sent = wsClient.sendText(cid, text, clientId)
-                            messages = messages + ChatUiMessage(
+            // 底部输入栏：输入状态收进独立 composable，避免每次按键重组整页消息列表
+            ChatComposer(
+                uiScale = uiScale,
+                cardBg = cardBg,
+                cardSoftBg = cardSoftBg,
+                cardBorder = cardBorder,
+                titleColor = titleColor,
+                subColor = subColor,
+                accent = accent,
+                onBrand = onBrand,
+                canAttach = conversationId > 0L,
+                isUploadingImage = isUploadingImage,
+                canSendConversation = conversationId > 0L,
+                onPickImage = { imagePicker.launch("image/*") },
+                onSendText = { text ->
+                    val cid = conversationId
+                    if (cid > 0L) {
+                        val clientId = UUID.randomUUID().toString()
+                        val sent = wsClient.sendText(cid, text, clientId)
+                        messages = ExploreChatMessageReducer.appendPending(
+                            messages,
+                            ChatUiMessage(
                                 key = "pending_$clientId",
                                 id = 0L,
                                 seq = (messages.maxOfOrNull { it.seq } ?: 0L) + 1L,
@@ -881,23 +795,14 @@ internal fun ExploreChatSheet(
                                 clientMsgId = clientId,
                                 pending = sent,
                                 failed = !sent,
-                            )
-                            inputText = ""
-                            if (!sent) {
-                                showTextToast(context, "实时通道未连接，请稍后重试", uiScale = uiScale)
-                            }
-                        },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_composer_send),
-                        contentDescription = "发送",
-                        tint = if (canSend) onBrand else subColor,
-                        modifier = Modifier.size(16.dp),
-                    )
-                }
-                }
-            }
+                            ),
+                        )
+                        if (!sent) {
+                            showTextToast(context, "实时通道未连接，请稍后重试", uiScale = uiScale)
+                        }
+                    }
+                },
+            )
         }
 
         // ── 聊天设置 / 群聊信息底部抽屉 ──
@@ -1338,6 +1243,118 @@ internal fun ExploreChatSheet(
 }
 
 @Composable
+private fun ChatComposer(
+    uiScale: Float,
+    cardBg: Color,
+    cardSoftBg: Color,
+    cardBorder: Color,
+    titleColor: Color,
+    subColor: Color,
+    accent: Color,
+    onBrand: Color,
+    canAttach: Boolean,
+    isUploadingImage: Boolean,
+    canSendConversation: Boolean,
+    onPickImage: () -> Unit,
+    onSendText: (String) -> Unit,
+) {
+    var inputText by remember { mutableStateOf("") }
+    val imeOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(cardBg),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(cardBorder),
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(
+                    start = 12.dp,
+                    end = 12.dp,
+                    top = 10.dp,
+                    bottom = if (imeOpen) 10.dp else (104f * uiScale).dp,
+                ),
+            verticalAlignment = Alignment.Bottom,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(cardSoftBg)
+                    .border(1.dp, cardBorder, CircleShape)
+                    .clickable(enabled = canAttach && !isUploadingImage, onClick = onPickImage),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_toolbar_add),
+                    contentDescription = "发送图片",
+                    tint = subColor,
+                    modifier = Modifier.size(17.dp),
+                )
+            }
+
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(cardSoftBg)
+                    .padding(horizontal = 12.dp, vertical = 9.dp),
+            ) {
+                if (inputText.isEmpty()) {
+                    Text(
+                        text = if (isUploadingImage) "图片上传中…" else "发消息…",
+                        color = subColor,
+                        fontSize = (13.5f * uiScale).sp,
+                    )
+                }
+                BasicTextField(
+                    value = inputText,
+                    onValueChange = { inputText = it },
+                    textStyle = TextStyle(
+                        color = titleColor,
+                        fontSize = (13.5f * uiScale).sp,
+                    ),
+                    cursorBrush = SolidColor(accent),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 80.dp),
+                )
+            }
+
+            val canSend = inputText.trim().isNotEmpty() && canSendConversation
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(if (canSend) accent else cardSoftBg)
+                    .clickable(enabled = canSend) {
+                        val text = inputText.trim()
+                        if (text.isNotEmpty() && canSendConversation) {
+                            onSendText(text)
+                            inputText = ""
+                        }
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_composer_send),
+                    contentDescription = "发送",
+                    tint = if (canSend) onBrand else subColor,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun SheetActionRow(
     label: String,
     titleColor: Color,
@@ -1542,4 +1559,5 @@ private fun ChatMessageDto.toUiMessage(): ChatUiMessage = ChatUiMessage(
     body = body,
     recalled = recalled,
     createdAt = createdAt,
+    clientMsgId = clientMsgId,
 )
