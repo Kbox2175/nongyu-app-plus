@@ -13,6 +13,7 @@ data class ChatUiMessage(
     val senderId: Long,
     val kind: String,
     val body: String,
+    val attachmentUrl: String = "",
     val recalled: Boolean,
     val createdAt: String,
     val clientMsgId: String = "",

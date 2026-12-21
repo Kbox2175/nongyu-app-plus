@@ -204,6 +204,8 @@ data class ChatMessageDto(
     val senderId: Long = 0L,
     val kind: String = "",
     val body: String = "",
+    val attachmentKey: String? = null,
+    val attachmentUrl: String? = null,
     val recalled: Boolean = false,
     val createdAt: String = "",
     val clientMsgId: String = "",

@@ -152,6 +152,7 @@ internal fun ExploreChatSheet(
     var profileUserId by remember { mutableStateOf<Long?>(null) }
     var editingNotice by remember { mutableStateOf(false) }
     var noticeDraft by remember { mutableStateOf("") }
+    var previewImageUrl by remember { mutableStateOf<String?>(null) }
 
     val listState = rememberLazyListState()
 
@@ -194,7 +195,8 @@ internal fun ExploreChatSheet(
                             seq = (messages.maxOfOrNull { it.seq } ?: 0L) + 1L,
                             senderId = myUserId,
                             kind = "image",
-                            body = att.url,
+                            body = "",
+                            attachmentUrl = att.url,
                             recalled = false,
                             createdAt = "",
                             clientMsgId = clientId,
@@ -666,11 +668,12 @@ internal fun ExploreChatSheet(
                                             )
 
                                             if (msg.kind == "image") {
-                                                var imgBitmap by remember(msg.body) { mutableStateOf<ImageBitmap?>(null) }
-                                                LaunchedEffect(msg.body) {
-                                                    if (msg.body.isNotBlank()) {
+                                                val imageUrl = msg.attachmentUrl
+                                                var imgBitmap by remember(imageUrl) { mutableStateOf<ImageBitmap?>(null) }
+                                                LaunchedEffect(imageUrl) {
+                                                    if (imageUrl.isNotBlank()) {
                                                         withContext(Dispatchers.IO) {
-                                                            AvatarImageLoader.load(context, msg.body)?.asImageBitmap()
+                                                            AvatarImageLoader.load(context, imageUrl)?.asImageBitmap()
                                                         }?.let { imgBitmap = it }
                                                     }
                                                 }
@@ -679,6 +682,9 @@ internal fun ExploreChatSheet(
                                                         .clip(bubbleShape)
                                                         .background(cardBg)
                                                         .border(1.dp, cardBorder, bubbleShape)
+                                                        .clickable(enabled = imageUrl.isNotBlank()) {
+                                                            previewImageUrl = imageUrl
+                                                        }
                                                         .padding(4.dp),
                                                 ) {
                                                     if (imgBitmap != null) {
@@ -1240,6 +1246,59 @@ internal fun ExploreChatSheet(
                 onDismiss = { profileUserId = null },
             )
         }
+
+        previewImageUrl?.let { url ->
+            ChatImagePreviewDialog(
+                url = url,
+                uiScale = uiScale,
+                onDismiss = { previewImageUrl = null },
+            )
+        }
+    }
+}
+
+@Composable
+private fun ChatImagePreviewDialog(
+    url: String,
+    uiScale: Float,
+    onDismiss: () -> Unit,
+) {
+    val context = LocalContext.current
+    var bitmap by remember(url) { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(url) {
+        bitmap = withContext(Dispatchers.IO) {
+            AvatarImageLoader.load(context, url)?.asImageBitmap()
+        }
+    }
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.92f))
+                .clickable(onClick = onDismiss),
+            contentAlignment = Alignment.Center,
+        ) {
+            val image = bitmap
+            if (image != null) {
+                Image(
+                    bitmap = image,
+                    contentDescription = "查看图片",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                )
+            } else {
+                Text(
+                    text = "图片加载中…",
+                    color = Color.White,
+                    fontSize = (13f * uiScale).sp,
+                )
+            }
+        }
     }
 }
 
@@ -1570,6 +1629,7 @@ private fun ChatMessageDto.toUiMessage(): ChatUiMessage = ChatUiMessage(
     senderId = senderId,
     kind = kind,
     body = body,
+    attachmentUrl = attachmentUrl.orEmpty(),
     recalled = recalled,
     createdAt = createdAt,
     clientMsgId = clientMsgId,
