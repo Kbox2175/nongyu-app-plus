@@ -6,6 +6,19 @@
 
 - **这是什么**：农屿 App 翻新版的 Android 原生客户端，Kotlin + Jetpack Compose。
 - **技能套件**：本仓库使用 mattpocock-skills 工程技能套件，配置见 `docs/agents/`。
+- **架构与公用 API 索引**：开发前必读 [`docs/agents/architecture-and-apis.md`](docs/agents/architecture-and-apis.md)，标准化链路与提问模板见 [`docs/agents/workflow-checklist.md`](docs/agents/workflow-checklist.md)。
+
+## 团队开发链路与 AI 协作纪律（强制，2026-12-21 维护者定）
+
+1. **开工前先拉取**：开始任何新任务前，必须先执行 `git pull` 同步远端最新代码（有未提交改动时先确认或 `stash`），防止多人直接推送产生冲突。
+2. **先查已有 API，严禁重复造轮子**：新增页面、接口、弹窗、样式或工具前，必须先查阅 `docs/agents/architecture-and-apis.md` 并检索对应包（`design` / `icon` / `net` / `shell` 等）；动手前先列出「复用了哪些已有能力 / 为何需要新增」。
+3. **Push 前门禁（人工放行制）**：本仓库采用直接 push，但 **AI 严禁在未获人工确认前执行 `git push`**。每次推送前必须依次完成：
+   - **提交物自检**：确认 `git status` / `git diff --cached --name-only` 不含 `app/src/admin/`、`app/src/testAdmin/`、密钥文件或调试截图/日志等非源码临时产物。
+   - **全量纯 JVM 单测**：执行 `./gradlew :app:testUserDebugUnitTest`（Windows 用 `gradlew.bat`），全部通过。
+   - **Debug 构建与装机实测**：执行 `./gradlew :app:assembleUserDebug`（若改动了 `admin` 源集，额外执行 `:app:compileAdminDebugKotlin -x :app:processAdminDebugGoogleServices`），装入设备/蓝叠并由开发者人工测试确认后，方可 `git push`。
+4. **基础设施锁定保护**：未获维护者明确授权，**禁止**修改 `app/build.gradle.kts` 中的依赖版本（尤其是锁定的 `Compose BOM 2025.12.00`）、`gradle.properties`、`.github/workflows/*` 与 `.gitignore`。
+5. **单测与验收底线**：涉及 `*/logic/` 或 `net/core/` 的新增或修改，必须同步补充纯 JVM 单元测试；严禁用 `@Ignore`、删减断言或吞异常的方式让测试通过。
+6. **AI 统一汇报格式**：每次完成任务后，必须按固定三段汇报：① **复用的已有 API 与修改文件清单** → ② **执行的构建/测试命令及真实结果** → ③ **需要人工装机验证的操作步骤**。
 
 ## UI 实施纪律（强制，2026-11-27 维护者定）
 
@@ -59,8 +72,12 @@ Windows 下用 `gradlew.bat`。详细版本约束与踩坑见 `README.md`（尤�
 
 ### 发版须知（强制）
 
-- **只有推送 `v<versionName>` 标签才会发版**；tag 必须与 `app/build.gradle.kts` 的 `versionName` 一致（如 `v0.0.85test`）。普通 push `master` 只跑 CI，不会发布。
-- 发版前必须先递增 `versionCode` / `versionName`，并确保 `master` CI 通过。
+- **只有推送 `v<versionName>` 标签才会发版**；tag 必须与 `app/build.gradle.kts` 的 `versionName` 一致（如 `v0.0.85test`，由 `.github/workflows/release.yml` 强制校验）。普通 push `master` 只跑 `.github/workflows/ci.yml`，不会发布。
+- **发版前必做链路**：
+  1. 递增 `app/build.gradle.kts` 的 `versionCode` 与 `versionName`。
+  2. 本地跑通 `./gradlew :app:testUserDebugUnitTest :app:assembleUserRelease`。
+  3. 将 `app/build/outputs/apk/user/release/app-user-release.apk` 装机做**人工冒烟测试**（注意 release 连公网测试后端，与 debug 的本地后端 Redis 数据完全隔离）。
+  4. 人工确认无误后推送 `master` 并确认 `ci.yml` 全绿，再推送 `v<versionName>` 标签触发自动发版。
 
 
 ## Kotlin 代码规则
