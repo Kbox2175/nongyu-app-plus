@@ -112,6 +112,9 @@ internal fun ExplorePostDetailSheet(
     }
     var replyTarget by remember(postId) { mutableStateOf<Pair<Long, Int>?>(null) }
     var expandedComments by remember(postId) { mutableStateOf<Set<Long>>(emptySet()) }
+    var reportTarget by remember(postId) { mutableStateOf<ReportTarget?>(null) }
+    var reportReason by remember(postId) { mutableStateOf<String?>(null) }
+    var reportNote by remember(postId) { mutableStateOf("") }
 
     LaunchedEffect(postId, reloadKey) {
         isLoading = true
@@ -148,7 +151,18 @@ internal fun ExplorePostDetailSheet(
         }
     }
 
-    BackHandler(onBack = onDismiss)
+    fun openReport(kind: String, id: Long, summary: String) {
+        reportTarget = ReportTarget(kind, id, summary)
+        reportReason = null
+        reportNote = ""
+    }
+
+    BackHandler(enabled = reportTarget == null, onBack = onDismiss)
+    BackHandler(enabled = reportTarget != null) {
+        reportTarget = null
+        reportReason = null
+        reportNote = ""
+    }
 
     Box(
         modifier = modifier
@@ -192,6 +206,29 @@ internal fun ExplorePostDetailSheet(
                         .weight(1f)
                         .alpha(if (showBarTitle) 1f else 0f),
                 )
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(cardSoftBg)
+                        .border(1.dp, cardBorder, CircleShape)
+                        .clickable(enabled = post != null) {
+                            val c = post ?: return@clickable
+                            openReport(
+                                "post",
+                                postId,
+                                c.title?.ifBlank { "无标题" }.orEmpty(),
+                            )
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "⋮",
+                        color = titleColor,
+                        fontSize = (18f * uiScale).sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
             }
 
             val likeActive = if (isNight) Color(0xFFFB7185) else Color(0xFFE11D48)
@@ -382,6 +419,9 @@ internal fun ExplorePostDetailSheet(
                                 expandedComments + rid
                             }
                         },
+                        onReportComment = { rid, floor, body ->
+                            openReport("comment", rid, "#${floor}楼：$body")
+                        },
                         onToggleLike = { rid ->
                             if (interactionBusy) return@ExploreBilibiliComments
                             val prev = replyReactions[rid] ?: (false to 0)
@@ -495,6 +535,212 @@ internal fun ExplorePostDetailSheet(
                         }
                     },
                 )
+            }
+        }
+        val activeReport = reportTarget
+        if (activeReport != null) {
+            ExploreReportSheet(
+                target = activeReport,
+                reason = reportReason,
+                note = reportNote,
+                uiScale = uiScale,
+                bg = cardBg,
+                softBg = cardSoftBg,
+                border = cardBorder,
+                titleColor = titleColor,
+                subColor = subColor,
+                accent = accent,
+                onPickReason = { reportReason = it },
+                onNoteChange = { reportNote = it },
+                onDismiss = {
+                    reportTarget = null
+                    reportReason = null
+                    reportNote = ""
+                },
+                onSubmit = {
+                    reportTarget = null
+                    reportReason = null
+                    reportNote = ""
+                    showTextToast(context, "举报已提交，感谢反馈", uiScale)
+                },
+            )
+        }
+    }
+}
+
+private data class ReportTarget(
+    val kind: String,
+    val id: Long,
+    val summary: String,
+)
+
+private val reportReasons = listOf(
+    "垃圾广告",
+    "色情低俗",
+    "人身攻击",
+    "不实信息",
+    "其他违规",
+)
+
+/**
+ * 举报底部弹层：与原型一致，提交只弹提示。
+ * 当前后端帖子域没有举报端点，因此不构造假请求、不假称已上报服务端。
+ */
+@Composable
+private fun ExploreReportSheet(
+    target: ReportTarget,
+    reason: String?,
+    note: String,
+    uiScale: Float,
+    bg: Color,
+    softBg: Color,
+    border: Color,
+    titleColor: Color,
+    subColor: Color,
+    accent: Color,
+    onPickReason: (String) -> Unit,
+    onNoteChange: (String) -> Unit,
+    onDismiss: () -> Unit,
+    onSubmit: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0x66000000))
+            .clickable(onClick = onDismiss),
+    ) {
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
+                .clickable {}
+                .background(bg)
+                .border(1.dp, border, RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
+                .navigationBarsPadding()
+                .padding(horizontal = 18.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "举报${if (target.kind == "post") "帖子" else "评论"}",
+                    color = titleColor,
+                    fontSize = (16f * uiScale).sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text = "✕",
+                    color = subColor,
+                    fontSize = (15f * uiScale).sp,
+                    modifier = Modifier.clickable(onClick = onDismiss),
+                )
+            }
+            Text(
+                text = target.summary,
+                color = subColor,
+                fontSize = (12f * uiScale).sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            reportReasons.forEach { item ->
+                val selected = reason == item
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (selected) softBg else Color.Transparent)
+                        .border(
+                            1.dp,
+                            if (selected) accent else border,
+                            RoundedCornerShape(10.dp),
+                        )
+                        .clickable { onPickReason(item) }
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(16.dp)
+                            .clip(CircleShape)
+                            .border(1.5.dp, if (selected) accent else subColor, CircleShape)
+                            .background(if (selected) accent else Color.Transparent),
+                    )
+                    Text(
+                        text = item,
+                        color = if (selected) accent else titleColor,
+                        fontSize = (13f * uiScale).sp,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                    )
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(64.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(softBg)
+                    .border(1.dp, border, RoundedCornerShape(10.dp))
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+            ) {
+                BasicTextField(
+                    value = note,
+                    onValueChange = onNoteChange,
+                    textStyle = TextStyle(
+                        color = titleColor,
+                        fontSize = (12.5f * uiScale).sp,
+                    ),
+                    cursorBrush = SolidColor(accent),
+                )
+                if (note.isEmpty()) {
+                    Text(
+                        text = "补充说明（选填）",
+                        color = subColor,
+                        fontSize = (12.5f * uiScale).sp,
+                    )
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(40.dp)
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(softBg)
+                        .border(1.dp, border, RoundedCornerShape(20.dp))
+                        .clickable(onClick = onDismiss),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "取消",
+                        color = subColor,
+                        fontSize = (13f * uiScale).sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .weight(1.4f)
+                        .height(40.dp)
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(if (reason != null) accent else softBg)
+                        .clickable(enabled = reason != null, onClick = onSubmit),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "提交",
+                        color = if (reason != null) Color.White else subColor,
+                        fontSize = (13f * uiScale).sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
             }
         }
     }
@@ -727,6 +973,7 @@ private fun ExploreBilibiliComments(
     onReplyClick: (Long, Int) -> Unit,
     onToggleExpand: (Long) -> Unit,
     onToggleLike: (Long) -> Unit,
+    onReportComment: (Long, Int, String) -> Unit,
 ) {
     val roots = remember(replies) { buildCommentTree(replies) }
     Column(
@@ -774,6 +1021,7 @@ private fun ExploreBilibiliComments(
                     likeActive = likeActive,
                     onReplyClick = onReplyClick,
                     onToggleLike = onToggleLike,
+                    onReportComment = onReportComment,
                     trailingText = if (descendants.isEmpty()) null else {
                         if (isExpanded) "收起 ${descendants.size} 条回复 ⌃" else "共 ${descendants.size} 条回复 ⌄"
                     },
@@ -793,6 +1041,7 @@ private fun ExploreBilibiliComments(
                             likeActive = likeActive,
                             onReplyClick = onReplyClick,
                             onToggleLike = onToggleLike,
+                    onReportComment = onReportComment,
                             trailingText = null,
                             onTrailingClick = {},
                         )
@@ -823,6 +1072,7 @@ private fun CommentRow(
     likeActive: Color,
     onReplyClick: (Long, Int) -> Unit,
     onToggleLike: (Long) -> Unit,
+    onReportComment: (Long, Int, String) -> Unit,
     trailingText: String?,
     onTrailingClick: () -> Unit,
 ) {
@@ -891,6 +1141,15 @@ private fun CommentRow(
                     )
                 }
             }
+            Text(
+                text = "⋮",
+                color = subColor,
+                fontSize = (15f * uiScale).sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.clickable {
+                    onReportComment(rid, node.floor, node.reply.body.orEmpty())
+                },
+            )
         }
     }
 }
