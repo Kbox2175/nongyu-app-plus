@@ -37,6 +37,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
@@ -1310,7 +1311,9 @@ private fun ChatComposer(
                     .weight(1f)
                     .clip(RoundedCornerShape(18.dp))
                     .background(cardSoftBg)
-                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                    .heightIn(min = 38.dp)
+                    .padding(horizontal = 12.dp),
+                contentAlignment = Alignment.CenterStart,
             ) {
                 BasicTextField(
                     value = inputText,
@@ -1321,9 +1324,12 @@ private fun ChatComposer(
                         .fillMaxWidth()
                         .heightIn(max = 80.dp),
                     decorationBox = { innerTextField ->
-                        Box(contentAlignment = Alignment.TopStart) {
+                        Box(
+                            modifier = Modifier.fillMaxWidth(),
+                            contentAlignment = Alignment.CenterStart,
+                        ) {
                             if (inputText.isEmpty()) {
-                                Text(
+                                BasicText(
                                     text = if (isUploadingImage) "图片上传中…" else "发消息…",
                                     style = inputStyle.copy(color = subColor),
                                     maxLines = 1,
