@@ -121,6 +121,8 @@ fun MainShell() {
     var secondClassPage by remember { mutableStateOf<Page?>(null) }
     // 课程学习平台根页面（独立于 Tab 的全屏页面，当前仅深链进入）。
     var learningPlatformOpen by remember { mutableStateOf(false) }
+    // 农屿迷你生态星球根页面（独立于 Tab 的全屏页面）。
+    var islandOpen by remember { mutableStateOf(false) }
 
     // 切换 Tab 时关闭另一页残留的详情卡
     LaunchedEffect(selectedTab) {
@@ -164,6 +166,7 @@ fun MainShell() {
             exploreSubpage = exploreSubpage?.let { PageCodec.parse(it) },
             secondClassSubpage = secondClassPage,
             learningPlatformOpen = learningPlatformOpen,
+            islandOpen = islandOpen,
         ),
     )
     LaunchedEffect(resolvedShellPage) {
@@ -191,6 +194,7 @@ fun MainShell() {
                 settingsState.open = false
                 secondClassPage = null
                 learningPlatformOpen = false
+                islandOpen = false
                 pendingProfileNavigation = null
                 if (parsed.tabIndex == AppPageId.TAB_EXPLORE) {
                     pendingExploreNavigation = nav
@@ -206,6 +210,7 @@ fun MainShell() {
                 settingsState.open = true
                 secondClassPage = null
                 learningPlatformOpen = false
+                islandOpen = false
                 pendingProfileNavigation = null
                 pendingExploreNavigation = null
                 PageNavigator.consumePending(nav.id)
@@ -218,6 +223,7 @@ fun MainShell() {
                 settingsState.open = true
                 secondClassPage = null
                 learningPlatformOpen = false
+                islandOpen = false
                 pendingProfileNavigation = null
                 pendingExploreNavigation = null
                 PageNavigator.consumePending(nav.id)
@@ -229,6 +235,7 @@ fun MainShell() {
                 settingsState.open = true
                 secondClassPage = null
                 learningPlatformOpen = false
+                islandOpen = false
                 pendingProfileNavigation = null
                 pendingExploreNavigation = null
                 PageNavigator.consumePending(nav.id)
@@ -238,6 +245,7 @@ fun MainShell() {
                 settingsState.open = false
                 secondClassPage = null
                 learningPlatformOpen = false
+                islandOpen = false
                 pendingProfileNavigation = null
                 pendingExploreNavigation = nav
             }
@@ -246,6 +254,7 @@ fun MainShell() {
                 settingsState.open = false
                 secondClassPage = null
                 learningPlatformOpen = false
+                islandOpen = false
                 pendingExploreNavigation = null
                 pendingProfileNavigation = nav
             }
@@ -253,6 +262,7 @@ fun MainShell() {
                 // 二课活动是独立根页面：不切 Tab、不经过个人页，直接打开列表、总览或详情
                 settingsState.open = false
                 learningPlatformOpen = false
+                islandOpen = false
                 pendingProfileNavigation = null
                 pendingExploreNavigation = null
                 secondClassPage = PageCodec.parse(nav.targetPage)
@@ -262,9 +272,20 @@ fun MainShell() {
                 // 课程学习平台是独立根页面（当前仅深链进入）
                 settingsState.open = false
                 secondClassPage = null
+                islandOpen = false
                 pendingProfileNavigation = null
                 pendingExploreNavigation = null
                 learningPlatformOpen = true
+                PageNavigator.consumePending(nav.id)
+            }
+            ParsedPageTarget.IslandPage -> {
+                // 农屿迷你生态星球是独立根页面
+                settingsState.open = false
+                secondClassPage = null
+                learningPlatformOpen = false
+                pendingProfileNavigation = null
+                pendingExploreNavigation = null
+                islandOpen = true
                 PageNavigator.consumePending(nav.id)
             }
             is ParsedPageTarget.Guide -> {
@@ -570,6 +591,18 @@ fun MainShell() {
                     },
                 )
             },
+            island = {
+                com.nongyu.appplus.island.ui.IslandScreen(
+                    visible = islandOpen,
+                    uiScale = uiScale,
+                    onDismiss = {
+                        PageNavigator.goBack()
+                    },
+                    onNavigateTo = { pageId ->
+                        PageNavigator.navigateTo(pageId)
+                    },
+                )
+            },
         )
 
         // 页面专属设置面板：位于页面内容之上、底栏与星云球之下（挡板只压暗背后页面，不挡导航栏）。
@@ -590,8 +623,9 @@ fun MainShell() {
             )
         }
 
-        val hideBottomBar = selectedTab == AppPageId.TAB_EXPLORE &&
-            exploreSubpage == AppPageId.EXPLORE_ME_SCAN
+        val hideBottomBar = islandOpen ||
+            (selectedTab == AppPageId.TAB_EXPLORE &&
+                exploreSubpage == AppPageId.EXPLORE_ME_SCAN)
         if (!hideBottomBar) {
             ShellBottomBar(
                 barMode = barMode,

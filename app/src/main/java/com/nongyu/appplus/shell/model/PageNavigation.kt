@@ -23,6 +23,8 @@ sealed interface ParsedPageTarget {
     data class SecondClassPage(val fullPageId: String) : ParsedPageTarget
     /** 课程学习平台根页面，独立于 Tab，直接由主壳渲染（当前仅深链进入）。 */
     data object LearningPlatformPage : ParsedPageTarget
+    /** 农屿迷你生态星球根页面，独立于 Tab，直接由主壳渲染。 */
+    data object IslandPage : ParsedPageTarget
     data class GlobalDialog(val dialogId: String) : ParsedPageTarget
     data class Guide(val guideKey: String, val hostPage: String? = null) : ParsedPageTarget
 }
@@ -74,6 +76,8 @@ object PageNavigationParser {
                 ParsedPageTarget.SecondClassPage(trimmed)
             trimmed == AppPageId.LEARNING_PLATFORM ->
                 ParsedPageTarget.LearningPlatformPage
+            trimmed == AppPageId.ISLAND ->
+                ParsedPageTarget.IslandPage
             else -> null
         }
     }

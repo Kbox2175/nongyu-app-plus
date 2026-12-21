@@ -83,6 +83,9 @@ object AppPageId {
     /** 课程学习平台根页面（独立页面根，深链进入）：`learning_platform`。 */
     const val LEARNING_PLATFORM = "learning_platform"
 
+    /** 农屿迷你生态星球根页面（独立页面根，深链进入）：`island`。 */
+    const val ISLAND = "island"
+
     /** 二课活动根页面（独立页面根，列表页）：`second_class`。 */
     const val SECOND_CLASS = "second_class"
     const val SECOND_CLASS_MY_ACTIVITIES = "second_class:my_activities"
@@ -210,6 +213,8 @@ object AppPageId {
         val secondClassSubpage: Page? = null,
         /** 课程学习平台根页面是否打开（独立全屏页，来自 MainShell）。 */
         val learningPlatformOpen: Boolean = false,
+        /** 农屿迷你生态星球根页面是否打开（独立全屏页，来自 MainShell）。 */
+        val islandOpen: Boolean = false,
     )
 
     /**
@@ -228,6 +233,10 @@ object AppPageId {
                 "activity" -> Page.ExploreSub.Settings
                 else -> settingPageOf(section) ?: Page.ProfileSub.SettingTimetable
             }
+        }
+        // 农屿迷你生态星球根页面：全屏独立页面
+        if (input.islandOpen) {
+            return Page.Island
         }
         // 课程学习平台根页面是独立于 Tab 的全屏页面：它开着时优先报它
         if (input.learningPlatformOpen) {

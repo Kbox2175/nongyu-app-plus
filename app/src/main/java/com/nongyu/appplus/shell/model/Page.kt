@@ -56,6 +56,11 @@ sealed interface Page {
     data object LearningPlatform : Page { override val path = "learning_platform" }
 
     /**
+     * 农屿迷你生态星球根页面（独立于 Tab 的页面根，深链 `nongyu://page/island`）。
+     */
+    data object Island : Page { override val path = "island" }
+
+    /**
      * 二课活动根页面（独立于 Tab 的页面根，深链 `nongyu://page/second_class`）。
      *
      * 二课活动不再挂在个人页下：列表与详情同属一个页面根，
