@@ -52,6 +52,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -75,9 +76,11 @@ import com.nongyu.appplus.design.NongyuTheme
 import com.nongyu.appplus.design.UserAvatar
 import com.nongyu.appplus.design.responsiveBubbleMaxWidthDp
 import com.nongyu.appplus.design.showTextToast
+import com.nongyu.appplus.explore.data.ChatHistoryCacheStore
 import com.nongyu.appplus.explore.data.ChatWsEvent
 import com.nongyu.appplus.explore.data.ChatWsState
 import com.nongyu.appplus.explore.data.ExploreChatWsHolder
+import com.nongyu.appplus.explore.logic.ChatImageSizing
 import com.nongyu.appplus.explore.logic.ExploreChatMessageReducer
 import com.nongyu.appplus.explore.model.ChatUiMessage
 import com.nongyu.appplus.net.NetHolder
@@ -90,6 +93,8 @@ import com.nongyu.appplus.net.model.PatchGroupInfoBody
 import com.nongyu.appplus.net.model.PublicProfileDto
 import com.nongyu.appplus.profile.data.AvatarImageLoader
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
@@ -144,6 +149,10 @@ internal fun ExploreChatSheet(
     var isLoading by remember(target) { mutableStateOf(true) }
     var errorMessage by remember(target) { mutableStateOf<String?>(null) }
     var isUploadingImage by remember { mutableStateOf(false) }
+    var loadingOlder by remember(target) { mutableStateOf(false) }
+    var historyNoMore by remember(target) { mutableStateOf(false) }
+    var historyInitialized by remember(target) { mutableStateOf(false) }
+    val historyCache = remember(context) { ChatHistoryCacheStore(context) }
 
     // Step 2: 设置/群聊信息抽屉、子弹窗状态
     var showSettingsSheet by remember { mutableStateOf(false) }
@@ -220,7 +229,7 @@ internal fun ExploreChatSheet(
         onDispose { }
     }
 
-    // 1. 解析会话 ID 并拉取会话详情 + 历史消息
+    // 1. 解析会话 ID 并拉取会话详情 + 历史消息（先展示本地缓存，再合并服务端最新一页）
     LaunchedEffect(target) {
         isLoading = true
         errorMessage = null
@@ -267,8 +276,25 @@ internal fun ExploreChatSheet(
                 return@withContext
             }
 
+            // 先读本地缓存并立即展示，随后请求服务端最新一页合并更新
+            val cachedMsgs = historyCache.load(uid, cid)
+                .sortedBy { it.seq }
+                .map { it.toUiMessage() }
+                .let { ExploreChatMessageReducer.normalize(it) }
+            if (cachedMsgs.isNotEmpty()) {
+                withContext(Dispatchers.Main) {
+                    myUserId = uid
+                    myAvatarUrl = selfAvatar
+                    conversationId = cid
+                    messages = cachedMsgs
+                    isLoading = false
+                }
+            }
+
             val detailResp = runCatching { social.getConversation(cid) }.getOrNull()
-            val msgResp = runCatching { social.listConversationMessages(cid, limit = 50) }.getOrNull()
+            val msgResp = runCatching {
+                social.listConversationMessages(cid, limit = CHAT_PAGE_SIZE)
+            }.getOrNull()
 
             val detailBody = if (detailResp?.isSuccessful == true) detailResp.body() else null
             var resolvedPeerName = target.initialTitle
@@ -282,15 +308,17 @@ internal fun ExploreChatSheet(
                 }
             }
 
-            val loadedMsgs = if (msgResp?.isSuccessful == true) {
-                ExploreChatMessageReducer.normalize(
-                    msgResp.body()?.items.orEmpty()
-                        .sortedBy { it.seq }
-                        .map { it.toUiMessage() },
-                )
+            val serverItems = if (msgResp?.isSuccessful == true) {
+                msgResp.body()?.items.orEmpty()
             } else {
-                emptyList()
+                null
             }
+            val serverMsgs = serverItems.orEmpty()
+                .sortedBy { it.seq }
+                .map { it.toUiMessage() }
+            val mergedMsgs = ExploreChatMessageReducer.mergeHistory(cachedMsgs, serverMsgs)
+            // 服务端最新一页不足一页 → 说明没有更早的消息了；请求失败不置 noMore，允许下次上滑重试
+            val noMore = serverItems != null && serverItems.size < CHAT_PAGE_SIZE
 
             withContext(Dispatchers.Main) {
                 myUserId = uid
@@ -299,15 +327,28 @@ internal fun ExploreChatSheet(
                 detail = detailBody
                 noticeDraft = detailBody?.notice.orEmpty()
                 peerName = resolvedPeerName.ifBlank { if (target.isGroup) "群聊" else "会话" }
-                messages = loadedMsgs
+                messages = mergedMsgs
+                historyNoMore = noMore
+                historyInitialized = true
                 isLoading = false
                 onConversationResolved(cid)
             }
 
-            val latestSeq = loadedMsgs.maxOfOrNull { it.seq } ?: 0L
+            val latestSeq = mergedMsgs.filter { it.id > 0L }.maxOfOrNull { it.seq } ?: 0L
             if (latestSeq > 0L) {
                 wsClient.sendRead(cid, latestSeq)
             }
+        }
+    }
+
+    // 1.1 把已确认消息写入本地缓存（pending/失败条目不落盘）
+    LaunchedEffect(messages, myUserId, conversationId) {
+        if (myUserId <= 0L || conversationId <= 0L) return@LaunchedEffect
+        val dtos = messages
+            .filter { it.id > 0L && !it.pending && !it.failed }
+            .map { it.toDto(conversationId) }
+        if (dtos.isNotEmpty()) {
+            historyCache.save(myUserId, conversationId, dtos)
         }
     }
 
@@ -375,11 +416,55 @@ internal fun ExploreChatSheet(
         }
     }
 
-    // 4. 新消息自动滚到底部
-    LaunchedEffect(messages.size) {
+    // 4. 新消息自动滚到底部（仅最新一条变化时；上滑加载旧消息不触发）
+    val latestMessageKey = messages.lastOrNull()?.key
+    LaunchedEffect(latestMessageKey) {
         if (messages.isNotEmpty()) {
-            listState.animateScrollToItem(messages.lastIndex)
+            // LazyColumn 顶部有固定的 history_header item（下标 0），最后一条消息的下标是 messages.size
+            listState.animateScrollToItem(messages.size)
         }
+    }
+
+    // 4.1 上滑到顶加载更早一页；后端返回空/不足一页后标记 noMore，后续不再请求
+    LaunchedEffect(listState, conversationId) {
+        snapshotFlow { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }
+            .distinctUntilChanged()
+            .drop(1)
+            .collect { (index, offset) ->
+                if (index != 0 || offset != 0) return@collect
+                if (!historyInitialized || conversationId <= 0L || historyNoMore || loadingOlder) return@collect
+                val oldestSeq = ExploreChatMessageReducer.oldestConfirmedSeq(messages) ?: return@collect
+                if (oldestSeq <= 1L) {
+                    historyNoMore = true
+                    return@collect
+                }
+                loadingOlder = true
+                try {
+                    val resp = withContext(Dispatchers.IO) {
+                        runCatching {
+                            NetHolder.social(context).listConversationMessages(
+                                conversationId,
+                                beforeSeq = oldestSeq,
+                                limit = CHAT_PAGE_SIZE,
+                            )
+                        }.getOrNull()
+                    }
+                    if (resp?.isSuccessful == true) {
+                        val olderItems = resp.body()?.items.orEmpty()
+                        if (olderItems.isNotEmpty()) {
+                            messages = ExploreChatMessageReducer.prependOlder(
+                                messages,
+                                olderItems.sortedBy { it.seq }.map { it.toUiMessage() },
+                            )
+                        }
+                        if (olderItems.size < CHAT_PAGE_SIZE) {
+                            historyNoMore = true
+                        }
+                    }
+                } finally {
+                    loadingOlder = false
+                }
+            }
     }
 
     // 5. 拉取消息发送者头像与昵称（确保左侧用户头像正常显示）
@@ -605,6 +690,27 @@ internal fun ExploreChatSheet(
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
+                            item(key = "history_header") {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(28.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    val headerText = when {
+                                        loadingOlder -> "正在加载更早的消息…"
+                                        historyNoMore -> "没有更多消息了"
+                                        else -> ""
+                                    }
+                                    if (headerText.isNotEmpty()) {
+                                        Text(
+                                            text = headerText,
+                                            color = subColor,
+                                            fontSize = (11f * uiScale).sp,
+                                        )
+                                    }
+                                }
+                            }
                             items(items = messages, key = { it.key }) { msg ->
                                 if (msg.recalled) {
                                     Box(
@@ -687,13 +793,26 @@ internal fun ExploreChatSheet(
                                                         }
                                                         .padding(4.dp),
                                                 ) {
-                                                    if (imgBitmap != null) {
+                                                    val bitmap = imgBitmap
+                                                    if (bitmap != null) {
+                                                        val density = LocalDensity.current.density
+                                                        val maxWidthDp = (bubbleMaxWidth - 8.dp).value.coerceAtLeast(80f)
+                                                        val size = ChatImageSizing.fit(
+                                                            imageWidthPx = bitmap.width,
+                                                            imageHeightPx = bitmap.height,
+                                                            density = density,
+                                                            maxWidthDp = maxWidthDp,
+                                                            maxHeightDp = CHAT_IMAGE_MAX_HEIGHT_DP,
+                                                        )
                                                         Image(
-                                                            bitmap = imgBitmap!!,
+                                                            bitmap = bitmap,
                                                             contentDescription = "图片消息",
-                                                            contentScale = ContentScale.Crop,
+                                                            contentScale = ContentScale.Fit,
                                                             modifier = Modifier
-                                                                .size(width = 184.dp, height = 120.dp)
+                                                                .size(
+                                                                    width = size.widthDp.dp,
+                                                                    height = size.heightDp.dp,
+                                                                )
                                                                 .clip(RoundedCornerShape(12.dp)),
                                                         )
                                                     } else {
@@ -1634,3 +1753,19 @@ private fun ChatMessageDto.toUiMessage(): ChatUiMessage = ChatUiMessage(
     createdAt = createdAt,
     clientMsgId = clientMsgId,
 )
+
+private fun ChatUiMessage.toDto(conversationId: Long): ChatMessageDto = ChatMessageDto(
+    id = id,
+    conversationId = conversationId,
+    seq = seq,
+    senderId = senderId,
+    kind = kind,
+    body = body,
+    attachmentUrl = attachmentUrl.takeIf { it.isNotBlank() },
+    recalled = recalled,
+    createdAt = createdAt,
+    clientMsgId = clientMsgId,
+)
+
+private const val CHAT_PAGE_SIZE = 50
+private const val CHAT_IMAGE_MAX_HEIGHT_DP = 280f

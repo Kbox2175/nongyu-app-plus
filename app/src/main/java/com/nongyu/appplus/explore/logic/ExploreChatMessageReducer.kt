@@ -122,4 +122,19 @@ object ExploreChatMessageReducer {
 
     fun appendPending(current: List<ChatUiMessage>, pending: ChatUiMessage): List<ChatUiMessage> =
         normalize(current + pending)
+
+    /** 合并本地缓存与服务端最新一页：同 id 以服务端为准，保留缓存里更早的消息。 */
+    fun mergeHistory(cached: List<ChatUiMessage>, server: List<ChatUiMessage>): List<ChatUiMessage> =
+        normalize(cached + server)
+
+    /** 把服务端返回的更早一页合并进来（按 id/key 去重，保持升序）。 */
+    fun prependOlder(current: List<ChatUiMessage>, older: List<ChatUiMessage>): List<ChatUiMessage> =
+        normalize(older + current)
+
+    /** 已确认消息里最小的 seq（用于 beforeSeq 翻页）；没有返回 null。 */
+    fun oldestConfirmedSeq(current: List<ChatUiMessage>): Long? =
+        current.asSequence()
+            .filter { it.id > 0L && it.seq > 0L }
+            .map { it.seq }
+            .minOrNull()
 }

@@ -108,4 +108,32 @@ class ExploreChatMessageReducerTest {
         assertEquals(normalized.size, normalized.map { it.key }.distinct().size)
         assertEquals(normalized.size, normalized.filter { it.id > 0L }.map { it.id }.distinct().size + normalized.count { it.id == 0L })
     }
+
+    @Test
+    fun `mergeHistory 保留缓存旧消息并用服务端同 id 新状态覆盖`() {
+        val cached = listOf(
+            confirmed(1L, 1L),
+            confirmed(2L, 2L).copy(body = "旧正文"),
+            confirmed(3L, 3L),
+        )
+        val server = listOf(
+            confirmed(2L, 2L).copy(body = "新正文", recalled = true),
+            confirmed(4L, 4L),
+        )
+        val merged = ExploreChatMessageReducer.mergeHistory(cached, server)
+        assertEquals(listOf(1L, 2L, 3L, 4L), merged.map { it.id })
+        assertEquals("新正文", merged.first { it.id == 2L }.body)
+        assertEquals(true, merged.first { it.id == 2L }.recalled)
+        assertEquals(4, merged.size)
+    }
+
+    @Test
+    fun `prependOlder 合并旧页并去重，oldestConfirmedSeq 取最小确认 seq`() {
+        val current = listOf(confirmed(5L, 5L), confirmed(6L, 6L))
+        val older = listOf(confirmed(3L, 3L), confirmed(4L, 4L), confirmed(5L, 5L))
+        val merged = ExploreChatMessageReducer.prependOlder(current, older)
+        assertEquals(listOf(3L, 4L, 5L, 6L), merged.map { it.id })
+        assertEquals(3L, ExploreChatMessageReducer.oldestConfirmedSeq(merged))
+        assertEquals(null, ExploreChatMessageReducer.oldestConfirmedSeq(listOf(pending("c1"))))
+    }
 }
