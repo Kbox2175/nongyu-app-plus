@@ -107,6 +107,11 @@ internal fun ExplorePostDetailSheet(
     var interactionBusy by remember(postId) { mutableStateOf(false) }
     val scrollState = rememberScrollState()
     val showBarTitle by remember { derivedStateOf { scrollState.value > 48 } }
+    var replyReactions by remember(postId) {
+        mutableStateOf<Map<Long, Pair<Boolean, Int>>>(emptyMap())
+    }
+    var replyTarget by remember(postId) { mutableStateOf<Pair<Long, Int>?>(null) }
+    var expandedComments by remember(postId) { mutableStateOf<Set<Long>>(emptySet()) }
 
     LaunchedEffect(postId, reloadKey) {
         isLoading = true
@@ -123,7 +128,14 @@ internal fun ExplorePostDetailSheet(
                     detail == null -> errorMessage = "帖子不存在或已被删除"
                     else -> {
                         post = detail
-                        replies = body.replies.orEmpty()
+                        val loadedReplies = body.replies.orEmpty()
+                        replies = loadedReplies
+                        replyReactions = buildMap {
+                            loadedReplies.forEach { item ->
+                                val rid = item.id ?: return@forEach
+                                put(rid, (item.likedByMe == true) to item.likeCount)
+                            }
+                        }
                         liked = detail.likedByMe == true
                         favorited = detail.favoritedByMe == true
                         likeCount = detail.likeCount
@@ -182,6 +194,8 @@ internal fun ExplorePostDetailSheet(
                 )
             }
 
+            val likeActive = if (isNight) Color(0xFFFB7185) else Color(0xFFE11D48)
+            val favActive = if (isNight) Color(0xFFFBBF24) else Color(0xFFC76A0B)
             val current = post
             when {
                 isLoading -> Box(
@@ -347,49 +361,55 @@ internal fun ExplorePostDetailSheet(
                             .background(cardBorder),
                     )
 
-                    Text(
-                        text = "全部回复（${replies.size}）",
-                        color = titleColor,
-                        fontSize = (14f * uiScale).sp,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-
-                    if (replies.isEmpty()) {
-                        Text(
-                            text = "还没有回复",
-                            color = subColor,
-                            fontSize = (12.5f * uiScale).sp,
-                        )
-                    } else {
-                        replies.forEachIndexed { index, reply ->
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(cardSoftBg)
-                                    .border(1.dp, cardBorder, RoundedCornerShape(14.dp))
-                                    .padding(12.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                Text(
-                                    text = "#${index + 1} · ${formatPostTime(reply.publishedAt)}",
-                                    color = subColor,
-                                    fontSize = (10.5f * uiScale).sp,
-                                )
-                                Text(
-                                    text = reply.body.orEmpty(),
-                                    color = titleColor,
-                                    fontSize = (12.5f * uiScale).sp,
-                                    lineHeight = (19f * uiScale).sp,
-                                )
+                    ExploreBilibiliComments(
+                        replies = replies,
+                        reactions = replyReactions,
+                        expanded = expandedComments,
+                        replyTarget = replyTarget,
+                        uiScale = uiScale,
+                        titleColor = titleColor,
+                        subColor = subColor,
+                        accent = accent,
+                        likeActive = likeActive,
+                        onReplyClick = { rid, floor ->
+                            replyTarget = if (replyTarget?.first == rid) null else rid to floor
+                            commentOpen = true
+                        },
+                        onToggleExpand = { rid ->
+                            expandedComments = if (rid in expandedComments) {
+                                expandedComments - rid
+                            } else {
+                                expandedComments + rid
                             }
-                        }
-                    }
+                        },
+                        onToggleLike = { rid ->
+                            if (interactionBusy) return@ExploreBilibiliComments
+                            val prev = replyReactions[rid] ?: (false to 0)
+                            val next = !prev.first
+                            replyReactions = replyReactions + (
+                                rid to (next to prev.second + if (next) 1 else -1)
+                                )
+                            interactionBusy = true
+                            scope.launch {
+                                val ok = ExplorePostInteractionRepository
+                                    .setCommentLike(context, postId, rid, next)
+                                    .isSuccess
+                                interactionBusy = false
+                                if (!ok) {
+                                    replyReactions = replyReactions + (rid to prev)
+                                    showTextToast(
+                                        context,
+                                        "评论点赞失败，请稍后重试",
+                                        uiScale,
+                                        long = true,
+                                    )
+                                }
+                            }
+                        },
+                    )
                 }
             }
             if (current != null) {
-                val likeActive = if (isNight) Color(0xFFFB7185) else Color(0xFFE11D48)
-                val favActive = if (isNight) Color(0xFFFBBF24) else Color(0xFFC76A0B)
                 ExplorePostDetailActionBar(
                     replyCount = replyCount,
                     likeCount = likeCount,
@@ -398,6 +418,7 @@ internal fun ExplorePostDetailSheet(
                     favorited = favorited,
                     commentOpen = commentOpen,
                     commentDraft = commentDraft,
+                    replyTargetFloor = replyTarget?.second,
                     busy = interactionBusy,
                     uiScale = uiScale,
                     barBg = cardBg,
@@ -410,20 +431,26 @@ internal fun ExplorePostDetailSheet(
                     favActive = favActive,
                     onOpenComment = { commentOpen = true },
                     onDraftChange = { commentDraft = it },
+                    onCancelReply = {
+                        replyTarget = null
+                        commentDraft = ""
+                    },
                     onSendComment = {
                         val text = commentDraft.trim()
                         if (text.isEmpty() || interactionBusy) {
                             return@ExplorePostDetailActionBar
                         }
+                        val parentId = replyTarget?.first ?: 0L
                         interactionBusy = true
                         scope.launch {
                             val ok = ExplorePostInteractionRepository
-                                .addComment(context, postId, text)
+                                .addComment(context, postId, text, parentId)
                                 .isSuccess
                             interactionBusy = false
                             if (ok) {
                                 commentDraft = ""
                                 commentOpen = false
+                                replyTarget = null
                                 showTextToast(context, "评论已发布", uiScale)
                                 reloadKey++
                             } else {
@@ -482,6 +509,7 @@ private fun ExplorePostDetailActionBar(
     favorited: Boolean,
     commentOpen: Boolean,
     commentDraft: String,
+    replyTargetFloor: Int?,
     busy: Boolean,
     uiScale: Float,
     barBg: Color,
@@ -494,6 +522,7 @@ private fun ExplorePostDetailActionBar(
     favActive: Color,
     onOpenComment: () -> Unit,
     onDraftChange: (String) -> Unit,
+    onCancelReply: () -> Unit,
     onSendComment: () -> Unit,
     onToggleLike: () -> Unit,
     onToggleFavorite: () -> Unit,
@@ -527,6 +556,14 @@ private fun ExplorePostDetailActionBar(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
+                        if (replyTargetFloor != null) {
+                            Text(
+                                text = "取消",
+                                color = subColor,
+                                fontSize = (11.5f * uiScale).sp,
+                                modifier = Modifier.clickable(onClick = onCancelReply),
+                            )
+                        }
                         BasicTextField(
                             value = commentDraft,
                             onValueChange = onDraftChange,
@@ -551,7 +588,11 @@ private fun ExplorePostDetailActionBar(
                     }
                 } else {
                     Text(
-                        text = "点我并评论",
+                        text = if (replyTargetFloor != null) {
+                            "回复 @${replyTargetFloor}楼："
+                        } else {
+                            "点我并评论"
+                        },
                         color = subColor,
                         fontSize = (12.5f * uiScale).sp,
                     )
@@ -664,6 +705,245 @@ private fun PostAttachmentImage(
             )
         }
     }
+}
+
+/**
+ * B 站式评论区：一级评论按点赞数降序（同数按楼层升序），
+ * 多级回复按 parentReplyId 组织，点「共 N 条回复」折叠展开，与正文左对齐。
+ *
+ * 后端 replyView 匿名不下发作者，因此不伪造头像、昵称、等级与地区。
+ */
+@Composable
+private fun ExploreBilibiliComments(
+    replies: List<PostReplyDto>,
+    reactions: Map<Long, Pair<Boolean, Int>>,
+    expanded: Set<Long>,
+    replyTarget: Pair<Long, Int>?,
+    uiScale: Float,
+    titleColor: Color,
+    subColor: Color,
+    accent: Color,
+    likeActive: Color,
+    onReplyClick: (Long, Int) -> Unit,
+    onToggleExpand: (Long) -> Unit,
+    onToggleLike: (Long) -> Unit,
+) {
+    val roots = remember(replies) { buildCommentTree(replies) }
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "评论 ${replies.size}",
+                color = titleColor,
+                fontSize = (14f * uiScale).sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Spacer(Modifier.weight(1f))
+            Text(
+                text = "按热度",
+                color = subColor,
+                fontSize = (11.5f * uiScale).sp,
+            )
+        }
+        if (roots.isEmpty()) {
+            Text(
+                text = "还没有评论，来抢沙发吧",
+                color = subColor,
+                fontSize = (12.5f * uiScale).sp,
+                modifier = Modifier.padding(vertical = 8.dp),
+            )
+        } else {
+            roots.forEach { root ->
+                val rid = root.reply.id ?: return@forEach
+                val descendants = flatDescendants(root)
+                val isExpanded = rid in expanded
+                CommentRow(
+                    node = root,
+                    replyToFloor = null,
+                    isReplyTarget = replyTarget?.first == rid,
+                    reactions = reactions,
+                    uiScale = uiScale,
+                    titleColor = titleColor,
+                    subColor = subColor,
+                    accent = accent,
+                    likeActive = likeActive,
+                    onReplyClick = onReplyClick,
+                    onToggleLike = onToggleLike,
+                    trailingText = if (descendants.isEmpty()) null else {
+                        if (isExpanded) "收起 ${descendants.size} 条回复 ⌃" else "共 ${descendants.size} 条回复 ⌄"
+                    },
+                    onTrailingClick = { onToggleExpand(rid) },
+                )
+                if (isExpanded) {
+                    descendants.forEach { child ->
+                        CommentRow(
+                            node = child,
+                            replyToFloor = child.replyToFloor,
+                            isReplyTarget = replyTarget?.first == child.reply.id,
+                            reactions = reactions,
+                            uiScale = uiScale,
+                            titleColor = titleColor,
+                            subColor = subColor,
+                            accent = accent,
+                            likeActive = likeActive,
+                            onReplyClick = onReplyClick,
+                            onToggleLike = onToggleLike,
+                            trailingText = null,
+                            onTrailingClick = {},
+                        )
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 10.dp)
+                        .height(1.dp)
+                        .background(subColor.copy(alpha = 0.18f)),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CommentRow(
+    node: CommentNode,
+    replyToFloor: Int?,
+    isReplyTarget: Boolean,
+    reactions: Map<Long, Pair<Boolean, Int>>,
+    uiScale: Float,
+    titleColor: Color,
+    subColor: Color,
+    accent: Color,
+    likeActive: Color,
+    onReplyClick: (Long, Int) -> Unit,
+    onToggleLike: (Long) -> Unit,
+    trailingText: String?,
+    onTrailingClick: () -> Unit,
+) {
+    val rid = node.reply.id ?: return
+    val likedNow = reactions[rid]?.first == true
+    val likeNow = reactions[rid]?.second ?: node.reply.likeCount
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(
+            text = buildString {
+                append("#${node.floor}")
+                append(" · ")
+                append(formatPostTime(node.reply.publishedAt))
+                if (replyToFloor != null) append(" · 回复 @${replyToFloor}楼")
+            },
+            color = subColor,
+            fontSize = (10.5f * uiScale).sp,
+        )
+        Text(
+            text = node.reply.body.orEmpty(),
+            color = titleColor,
+            fontSize = (13.5f * uiScale).sp,
+            lineHeight = (20f * uiScale).sp,
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Text(
+                text = if (isReplyTarget) "正在回复" else "回复",
+                color = if (isReplyTarget) accent else subColor,
+                fontSize = (12f * uiScale).sp,
+                fontWeight = if (isReplyTarget) FontWeight.SemiBold else FontWeight.Normal,
+                modifier = Modifier.clickable { onReplyClick(rid, node.floor) },
+            )
+            if (trailingText != null) {
+                Text(
+                    text = trailingText,
+                    color = subColor,
+                    fontSize = (11.5f * uiScale).sp,
+                    modifier = Modifier.clickable(onClick = onTrailingClick),
+                )
+            }
+            Spacer(Modifier.weight(1f))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                modifier = Modifier.clickable { onToggleLike(rid) },
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_me_heart),
+                    contentDescription = "评论点赞",
+                    tint = if (likedNow) likeActive else subColor,
+                    modifier = Modifier.size(14.dp),
+                )
+                if (likeNow > 0) {
+                    Text(
+                        text = likeNow.toString(),
+                        color = if (likedNow) likeActive else subColor,
+                        fontSize = (11f * uiScale).sp,
+                    )
+                }
+            }
+        }
+    }
+}
+
+private data class CommentNode(
+    val reply: PostReplyDto,
+    val floor: Int,
+    val replyToFloor: Int?,
+    val children: List<CommentNode>,
+)
+
+private fun buildCommentTree(replies: List<PostReplyDto>): List<CommentNode> {
+    val floorById = HashMap<Long, Int>(replies.size * 2)
+    replies.forEachIndexed { index, r ->
+        r.id?.let { floorById[it] = index + 1 }
+    }
+    val childrenByParent = HashMap<Long, MutableList<PostReplyDto>>()
+    val roots = ArrayList<PostReplyDto>()
+    replies.forEach { r ->
+        val parent = r.parentReplyId
+        if (parent != null && parent > 0 && floorById.containsKey(parent)) {
+            childrenByParent.getOrPut(parent) { ArrayList() }.add(r)
+        } else {
+            roots.add(r)
+        }
+    }
+    fun nodeOf(r: PostReplyDto): CommentNode {
+        val id = r.id
+        val kids = if (id == null) emptyList() else {
+            childrenByParent[id].orEmpty().map(::nodeOf)
+        }
+        return CommentNode(
+            reply = r,
+            floor = floorById[r.id] ?: 0,
+            replyToFloor = r.parentReplyId?.let { floorById[it] },
+            children = kids,
+        )
+    }
+    return roots.map(::nodeOf).sortedByDescending {
+        it.reply.likeCount
+    }
+}
+
+private fun flatDescendants(node: CommentNode): List<CommentNode> {
+    val out = ArrayList<CommentNode>()
+    fun walk(list: List<CommentNode>) {
+        list.forEach { child ->
+            out.add(child)
+            walk(child.children)
+        }
+    }
+    walk(node.children)
+    return out
 }
 
 private fun postBoardLabel(board: String?): String = when (board) {
