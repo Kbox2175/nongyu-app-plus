@@ -25,6 +25,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -33,6 +34,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -43,6 +45,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nongyu.appplus.R
@@ -102,6 +105,8 @@ internal fun ExplorePostDetailSheet(
     var commentOpen by remember(postId) { mutableStateOf(false) }
     var commentDraft by remember(postId) { mutableStateOf("") }
     var interactionBusy by remember(postId) { mutableStateOf(false) }
+    val scrollState = rememberScrollState()
+    val showBarTitle by remember { derivedStateOf { scrollState.value > 48 } }
 
     LaunchedEffect(postId, reloadKey) {
         isLoading = true
@@ -165,10 +170,15 @@ internal fun ExplorePostDetailSheet(
                     )
                 }
                 Text(
-                    text = "帖子详情",
+                    text = post?.title?.ifBlank { "无标题" }.orEmpty(),
                     color = titleColor,
-                    fontSize = (16f * uiScale).sp,
+                    fontSize = (15f * uiScale).sp,
                     fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .weight(1f)
+                        .alpha(if (showBarTitle) 1f else 0f),
                 )
             }
 
@@ -213,7 +223,7 @@ internal fun ExplorePostDetailSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f)
-                        .verticalScroll(rememberScrollState())
+                        .verticalScroll(scrollState)
                         .padding(horizontal = 16.dp, vertical = 14.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
@@ -265,6 +275,7 @@ internal fun ExplorePostDetailSheet(
                                 },
                             )
                             if (!current.editedAt.isNullOrBlank()) append(" · 已编辑")
+                            if (current.isMine == true) append(" · 浏览 ${current.clickCount}")
                         },
                         color = subColor,
                         fontSize = (11.5f * uiScale).sp,
@@ -328,12 +339,6 @@ internal fun ExplorePostDetailSheet(
                                 uiScale = uiScale,
                             )
                         }
-
-                    Text(
-                        text = "点赞 ${current.likeCount} · 收藏 ${current.favoriteCount} · 回复 ${current.replyCount} · 浏览 ${current.clickCount}",
-                        color = subColor,
-                        fontSize = (12f * uiScale).sp,
-                    )
 
                     Box(
                         modifier = Modifier
