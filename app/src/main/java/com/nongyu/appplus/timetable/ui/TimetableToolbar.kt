@@ -66,6 +66,8 @@ fun TimetableToolbar(
     gearTakenOver: Boolean = false,
     /** 上报设置齿轮中心在**屏幕**上的像素坐标，供设置面板做「克隆跟随」动画用。 */
     onGearCenterChange: (Offset?) -> Unit = {},
+    /** 点击「学务」按钮进入学务工作台（可选，为空时不显示）。 */
+    onOpenAcademic: (() -> Unit)? = null,
 ) {
     val colors = NongyuTheme.colors
     fun s(dp: Dp): Dp = (dp.value * uiScale).dp
@@ -79,6 +81,16 @@ fun TimetableToolbar(
         horizontalArrangement = Arrangement.spacedBy(gap, Alignment.End),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (onOpenAcademic != null) {
+            ToolbarButton(buttonSize, corner, colors.surface.colorCard, uiScale, onOpenAcademic) {
+                androidx.compose.material3.Text(
+                    text = "学",
+                    color = colors.brand.colorBrand,
+                    fontSize = androidx.compose.ui.unit.TextUnit(13f * uiScale, androidx.compose.ui.unit.TextUnitType.Sp),
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold,
+                )
+            }
+        }
         ToolbarButton(
             buttonSize,
             corner,

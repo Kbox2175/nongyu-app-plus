@@ -639,6 +639,15 @@ fun TimetableScreen(
                     gearRotation = gearRotation,
                     gearTakenOver = gearTakenOver,
                     onGearCenterChange = onGearCenterChange,
+                    onOpenAcademic = {
+                        if (isBarMorphed) {
+                            onDismissMorphedBar()
+                        } else {
+                            com.nongyu.appplus.shell.state.PageNavigator.navigateTo(
+                                com.nongyu.appplus.shell.model.AppPageId.ACADEMIC,
+                            )
+                        }
+                    },
                     onToggleDayWeek = {
                         if (isBarMorphed) {
                             onDismissMorphedBar()

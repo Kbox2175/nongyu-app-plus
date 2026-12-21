@@ -94,6 +94,8 @@ fun ProfileMeSheet(
     onOpenScore: () -> Unit = {},
     /** 点二课分卡片进入二课子窗体。 */
     onOpenSecondClass: () -> Unit = {},
+    /** 点「学务工作台」进入学务工作台根页面。 */
+    onOpenAcademic: () -> Unit = {},
     /** 点底部「个人设置」进入设置页用户栏目。 */
     onOpenPersonalSettings: () -> Unit = {},
     /** 首次读到成绩时回传给 ProfileHome（用于深链直达成绩子窗体时也有数据）。 */
@@ -538,6 +540,32 @@ fun ProfileMeSheet(
                                 .background(panelBg)
                                 .border(1.dp, cardBorder, RoundedCornerShape(16.dp)),
                         ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable(onClick = onOpenAcademic)
+                                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text(
+                                    text = "学务工作台",
+                                    color = titleColor,
+                                    fontSize = (14f * uiScale).sp,
+                                    fontWeight = FontWeight.Medium,
+                                )
+                                Text(
+                                    text = ">",
+                                    color = subColor,
+                                    fontSize = (14f * uiScale).sp,
+                                )
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(1.dp)
+                                    .background(cardBorder),
+                            )
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()

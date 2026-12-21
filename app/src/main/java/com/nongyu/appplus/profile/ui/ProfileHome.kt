@@ -370,6 +370,9 @@ fun ProfileHome(
             onOpenSecondClass = {
                 com.nongyu.appplus.shell.state.PageNavigator.navigateTo(AppPageId.SECOND_CLASS)
             },
+            onOpenAcademic = {
+                com.nongyu.appplus.shell.state.PageNavigator.navigateTo(AppPageId.ACADEMIC)
+            },
             onOpenPersonalSettings = {
                 com.nongyu.appplus.shell.state.PageNavigator.navigateTo(AppPageId.PROFILE_SETTING_USER)
             },
