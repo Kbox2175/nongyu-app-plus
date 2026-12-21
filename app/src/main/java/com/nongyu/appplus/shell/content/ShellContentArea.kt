@@ -57,6 +57,8 @@ fun ShellContentArea(
     learningPlatform: @Composable () -> Unit = {},
     /** 农屿迷你生态星球根页面（全屏覆盖，独立于 Tab）。 */
     island: @Composable () -> Unit = {},
+    /** 学务工作台根页面（全屏覆盖，独立于 Tab）。 */
+    academic: @Composable () -> Unit = {},
 ) {
     Box(
         modifier = Modifier
@@ -116,6 +118,9 @@ fun ShellContentArea(
 
         // 农屿迷你生态星球根页面：全屏覆盖在 Tab 内容之上
         island()
+
+        // 学务工作台根页面：全屏覆盖在 Tab 内容之上
+        academic()
 
         // 【输入态】除输入框外所有区域都是空白：盖在课表之上，点哪都退出。
         if (barMode == BarMode.Input) {

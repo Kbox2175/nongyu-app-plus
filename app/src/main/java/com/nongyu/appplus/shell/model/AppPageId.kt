@@ -86,6 +86,12 @@ object AppPageId {
     /** 农屿迷你生态星球根页面（独立页面根，深链进入）：`island`。 */
     const val ISLAND = "island"
 
+    /** 学务工作台根页面及子页（独立页面根，深链进入）：`academic`。 */
+    const val ACADEMIC = "academic"
+    const val ACADEMIC_COURSE_SELECTION = "academic:course_selection"
+    const val ACADEMIC_COURSES = "academic:courses"
+    const val ACADEMIC_EVALUATION = "academic:evaluation"
+
     /** 二课活动根页面（独立页面根，列表页）：`second_class`。 */
     const val SECOND_CLASS = "second_class"
     const val SECOND_CLASS_MY_ACTIVITIES = "second_class:my_activities"
@@ -215,6 +221,8 @@ object AppPageId {
         val learningPlatformOpen: Boolean = false,
         /** 农屿迷你生态星球根页面是否打开（独立全屏页，来自 MainShell）。 */
         val islandOpen: Boolean = false,
+        /** 学务工作台根页面的当前子页（结构化，来自 MainShell）。 */
+        val academicSubpage: Page? = null,
     )
 
     /**
@@ -237,6 +245,12 @@ object AppPageId {
         // 农屿迷你生态星球根页面：全屏独立页面
         if (input.islandOpen) {
             return Page.Island
+        }
+        // 学务工作台根页面：全屏独立页面
+        if (input.academicSubpage is Page.Academic ||
+            input.academicSubpage is Page.AcademicSub
+        ) {
+            return input.academicSubpage
         }
         // 课程学习平台根页面是独立于 Tab 的全屏页面：它开着时优先报它
         if (input.learningPlatformOpen) {

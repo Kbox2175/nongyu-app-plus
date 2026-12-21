@@ -19,7 +19,15 @@ object PageCodec {
 
     /** 所有静态页面（不含带动态参数的子页）。由枚举式列举 + path 生成，避免与定义漂移。 */
     val ALL: List<Page> = buildList {
-        addAll(listOf(Page.All, Page.Timetable, Page.Explore, Page.Profile, Page.SecondClass, Page.SecondClassSub.Overview, Page.LearningPlatform, Page.Island))
+        addAll(
+            listOf(
+                Page.All, Page.Timetable, Page.Explore, Page.Profile,
+                Page.SecondClass, Page.SecondClassSub.Overview,
+                Page.LearningPlatform, Page.Island,
+                Page.Academic, Page.AcademicSub.CourseSelection,
+                Page.AcademicSub.Courses, Page.AcademicSub.Evaluation,
+            ),
+        )
         addAll(
             listOf(
                 Page.Login.CampusPassword, Page.Login.CampusPhone, Page.Login.CampusWechat,

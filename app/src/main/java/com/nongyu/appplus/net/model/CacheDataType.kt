@@ -50,6 +50,10 @@ enum class CacheDataType(val wireValue: String) {
     SCORE_PERSONAL("scorePersonal"),
     RANK_ALL("rankAll"),
     RANK_FIRST_REQUIRED("rankFirstRequired"),
+
+    // ── 教务评教（后端 internal/school/jiaowu/evaluation_test.go，不走缓存）──
+    EVALUATION("evaluation"),
+    EVALUATION_SUBMIT("evaluationSubmit"),
     ;
 
     companion object {

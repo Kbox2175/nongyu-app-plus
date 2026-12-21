@@ -123,6 +123,8 @@ fun MainShell() {
     var learningPlatformOpen by remember { mutableStateOf(false) }
     // 农屿迷你生态星球根页面（独立于 Tab 的全屏页面）。
     var islandOpen by remember { mutableStateOf(false) }
+    // 学务工作台根页面及其子页（独立于 Tab 的全屏页面）。
+    var academicPage by remember { mutableStateOf<Page?>(null) }
 
     // 切换 Tab 时关闭另一页残留的详情卡
     LaunchedEffect(selectedTab) {
@@ -167,6 +169,7 @@ fun MainShell() {
             secondClassSubpage = secondClassPage,
             learningPlatformOpen = learningPlatformOpen,
             islandOpen = islandOpen,
+            academicSubpage = academicPage,
         ),
     )
     LaunchedEffect(resolvedShellPage) {
@@ -195,6 +198,7 @@ fun MainShell() {
                 secondClassPage = null
                 learningPlatformOpen = false
                 islandOpen = false
+                academicPage = null
                 pendingProfileNavigation = null
                 if (parsed.tabIndex == AppPageId.TAB_EXPLORE) {
                     pendingExploreNavigation = nav
@@ -211,6 +215,7 @@ fun MainShell() {
                 secondClassPage = null
                 learningPlatformOpen = false
                 islandOpen = false
+                academicPage = null
                 pendingProfileNavigation = null
                 pendingExploreNavigation = null
                 PageNavigator.consumePending(nav.id)
@@ -224,6 +229,7 @@ fun MainShell() {
                 secondClassPage = null
                 learningPlatformOpen = false
                 islandOpen = false
+                academicPage = null
                 pendingProfileNavigation = null
                 pendingExploreNavigation = null
                 PageNavigator.consumePending(nav.id)
@@ -236,6 +242,7 @@ fun MainShell() {
                 secondClassPage = null
                 learningPlatformOpen = false
                 islandOpen = false
+                academicPage = null
                 pendingProfileNavigation = null
                 pendingExploreNavigation = null
                 PageNavigator.consumePending(nav.id)
@@ -246,6 +253,7 @@ fun MainShell() {
                 secondClassPage = null
                 learningPlatformOpen = false
                 islandOpen = false
+                academicPage = null
                 pendingProfileNavigation = null
                 pendingExploreNavigation = nav
             }
@@ -255,6 +263,7 @@ fun MainShell() {
                 secondClassPage = null
                 learningPlatformOpen = false
                 islandOpen = false
+                academicPage = null
                 pendingExploreNavigation = null
                 pendingProfileNavigation = nav
             }
@@ -263,6 +272,7 @@ fun MainShell() {
                 settingsState.open = false
                 learningPlatformOpen = false
                 islandOpen = false
+                academicPage = null
                 pendingProfileNavigation = null
                 pendingExploreNavigation = null
                 secondClassPage = PageCodec.parse(nav.targetPage)
@@ -273,6 +283,7 @@ fun MainShell() {
                 settingsState.open = false
                 secondClassPage = null
                 islandOpen = false
+                academicPage = null
                 pendingProfileNavigation = null
                 pendingExploreNavigation = null
                 learningPlatformOpen = true
@@ -283,9 +294,21 @@ fun MainShell() {
                 settingsState.open = false
                 secondClassPage = null
                 learningPlatformOpen = false
+                academicPage = null
                 pendingProfileNavigation = null
                 pendingExploreNavigation = null
                 islandOpen = true
+                PageNavigator.consumePending(nav.id)
+            }
+            is ParsedPageTarget.AcademicPage -> {
+                // 学务工作台是独立根页面
+                settingsState.open = false
+                secondClassPage = null
+                learningPlatformOpen = false
+                islandOpen = false
+                pendingProfileNavigation = null
+                pendingExploreNavigation = null
+                academicPage = PageCodec.parse(nav.targetPage)
                 PageNavigator.consumePending(nav.id)
             }
             is ParsedPageTarget.Guide -> {
@@ -603,6 +626,38 @@ fun MainShell() {
                     },
                 )
             },
+            academic = {
+                when (academicPage) {
+                    is Page.Academic -> com.nongyu.appplus.academic.ui.AcademicHomeScreen(
+                        visible = true,
+                        isNight = effectiveNight,
+                        uiScale = uiScale,
+                        onDismiss = { PageNavigator.goBack() },
+                        onOpenPage = { pageId -> PageNavigator.navigateTo(pageId) },
+                    )
+                    is Page.AcademicSub.Courses -> com.nongyu.appplus.academic.ui.AcademicCourseListScreen(
+                        visible = true,
+                        isNight = effectiveNight,
+                        uiScale = uiScale,
+                        onDismiss = { PageNavigator.goBack() },
+                    )
+                    is Page.AcademicSub.CourseSelection -> com.nongyu.appplus.academic.ui.AcademicCourseSelectionScreen(
+                        visible = true,
+                        isNight = effectiveNight,
+                        uiScale = uiScale,
+                        onDismiss = { PageNavigator.goBack() },
+                        onOpenPage = { pageId -> PageNavigator.navigateTo(pageId) },
+                    )
+                    is Page.AcademicSub.Evaluation -> com.nongyu.appplus.academic.ui.AcademicEvaluationScreen(
+                        visible = true,
+                        isNight = effectiveNight,
+                        uiScale = uiScale,
+                        onDismiss = { PageNavigator.goBack() },
+                        onOpenPage = { pageId -> PageNavigator.navigateTo(pageId) },
+                    )
+                    else -> Unit
+                }
+            },
         )
 
         // 页面专属设置面板：位于页面内容之上、底栏与星云球之下（挡板只压暗背后页面，不挡导航栏）。
@@ -686,8 +741,12 @@ fun MainShell() {
         // 拖时间条时的遮罩：必须在星云球之后（维护者要求遮板遮住星云球）。
         RulerScrim(visible = rulerState.dragging)
 
-        // 时间条（页面级 overlay）：在遮罩之后 → 浮在遮罩之上不被压暗；设置面板展开时随页面一并退让。
-        if (settingsState.progress.value < 0.05f) {
+        // 时间条（页面级 overlay）：在遮罩之后 → 浮在遮罩之上不被压暗；设置面板或独立根页面展开时随页面一并退让。
+        val rootOverlayOpen = secondClassPage != null ||
+            learningPlatformOpen ||
+            islandOpen ||
+            academicPage != null
+        if (settingsState.progress.value < 0.05f && !rootOverlayOpen) {
             TimetableRulerOverlay(
                 selectedTab = selectedTab,
                 rulerState = rulerState,

@@ -61,6 +61,21 @@ sealed interface Page {
     data object Island : Page { override val path = "island" }
 
     /**
+     * 学务工作台根页面（独立于 Tab 的页面根，深链 `nongyu://page/academic`）。
+     */
+    data object Academic : Page { override val path = "academic" }
+
+    /** 学务工作台子页（挂在根 [Academic] 下）。 */
+    sealed interface AcademicSub : Page {
+        val childPath: String
+        override val path: String get() = "${Academic.path}:$childPath"
+
+        data object CourseSelection : AcademicSub { override val childPath = "course_selection" }
+        data object Courses : AcademicSub { override val childPath = "courses" }
+        data object Evaluation : AcademicSub { override val childPath = "evaluation" }
+    }
+
+    /**
      * 二课活动根页面（独立于 Tab 的页面根，深链 `nongyu://page/second_class`）。
      *
      * 二课活动不再挂在个人页下：列表与详情同属一个页面根，

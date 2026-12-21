@@ -176,7 +176,7 @@ class CacheDtoTest {
     // ---------- 20 个 dataType 受控词表 ----------
 
     @Test
-    fun `词表恰好 20 个且与后端 wire 值一致`() {
+    fun `词表恰好 22 个且与后端 wire 值一致`() {
         val expected = listOf(
             "course", "score", "exam", "progress", "rank", "plan", "personal",
             "notice", "teachingNotice", "competition", "classroomInfo", "teacherInfo",
@@ -184,6 +184,8 @@ class CacheDtoTest {
             // 成绩扩展范围（后端 7060593，见 docs/tech/契约-教务成绩七范围实测.md）
             "scoreValidCredit", "scoreInnovation", "scorePersonal",
             "rankAll", "rankFirstRequired",
+            // 教务评教（后端 internal/school/jiaowu/evaluation_test.go，不走缓存）
+            "evaluation", "evaluationSubmit",
         )
         assertEquals(expected, CacheDataType.ALL.map { it.wireValue })
     }

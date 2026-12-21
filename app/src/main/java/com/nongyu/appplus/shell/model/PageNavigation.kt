@@ -25,6 +25,8 @@ sealed interface ParsedPageTarget {
     data object LearningPlatformPage : ParsedPageTarget
     /** 农屿迷你生态星球根页面，独立于 Tab，直接由主壳渲染。 */
     data object IslandPage : ParsedPageTarget
+    /** 学务工作台根页面及其子页，独立于 Tab，直接由主壳渲染。 */
+    data class AcademicPage(val fullPageId: String) : ParsedPageTarget
     data class GlobalDialog(val dialogId: String) : ParsedPageTarget
     data class Guide(val guideKey: String, val hostPage: String? = null) : ParsedPageTarget
 }
@@ -78,6 +80,8 @@ object PageNavigationParser {
                 ParsedPageTarget.LearningPlatformPage
             trimmed == AppPageId.ISLAND ->
                 ParsedPageTarget.IslandPage
+            trimmed == AppPageId.ACADEMIC || trimmed.startsWith("${AppPageId.ACADEMIC}:") ->
+                ParsedPageTarget.AcademicPage(trimmed)
             else -> null
         }
     }
