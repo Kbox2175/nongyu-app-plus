@@ -71,6 +71,10 @@ data class ExploreCardItem(
     val reviewStatus: String? = null,
     /** 驳回原因（后端 moderationReason，可空）。 */
     val moderationReason: String? = null,
+    /** 帖子互动计数（非空时卡片底栏用 XML 矢量图标渲染，不再拼接 emoji 字符串）。 */
+    val likeCount: Int? = null,
+    val replyCount: Int? = null,
+    val favoriteCount: Int? = null,
 )
 
 /**

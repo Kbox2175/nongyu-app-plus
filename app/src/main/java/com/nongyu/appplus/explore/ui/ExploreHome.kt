@@ -1834,14 +1834,56 @@ internal fun ExploreCardContent(
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = item.metaLeft,
-                color = subColor.copy(alpha = 0.78f),
-                fontSize = (10f * uiScale).sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            val hasStatCounts = item.likeCount != null || item.replyCount != null || item.favoriteCount != null
+            if (hasStatCounts) {
+                val statTint = subColor.copy(alpha = 0.78f)
+                val statItems = buildList {
+                    item.likeCount?.let { add(R.drawable.ic_me_heart to it) }
+                    item.replyCount?.let { add(R.drawable.ic_me_message to it) }
+                    item.favoriteCount?.let { add(R.drawable.ic_me_star to it) }
+                }
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    statItems.forEachIndexed { idx, (iconRes, count) ->
+                        if (idx > 0) {
+                            Text(
+                                text = "·",
+                                color = statTint,
+                                fontSize = (10f * uiScale).sp,
+                            )
+                        }
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                painter = painterResource(iconRes),
+                                contentDescription = null,
+                                tint = statTint,
+                                modifier = Modifier.size((11.5f * uiScale).dp),
+                            )
+                            Text(
+                                text = count.toString(),
+                                color = statTint,
+                                fontSize = (10f * uiScale).sp,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
+            } else {
+                Text(
+                    text = item.metaLeft,
+                    color = subColor.copy(alpha = 0.78f),
+                    fontSize = (10f * uiScale).sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             if (item.metaRight.isNotBlank()) {
                 Text(
                     text = item.metaRight,

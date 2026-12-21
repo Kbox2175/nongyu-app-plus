@@ -1312,10 +1312,12 @@ internal fun mapPostDtoToCardItem(dto: PostDto, idx: Int, idPrefix: String = "po
         badgeText = boardLabel,
         title = dto.title?.ifBlank { "无标题" }.orEmpty().ifBlank { "无标题" },
         body = dto.body?.trim().orEmpty(),
-        metaLeft = "👍 ${dto.likeCount} · ⭐ ${dto.favoriteCount}",
+        metaLeft = "",
         metaRight = dto.publishedAt?.take(10).orEmpty(),
         hasCoverBand = !dto.attachmentUrls.isNullOrEmpty() || (idx % 3 == 0),
         reviewStatus = dto.status,
         moderationReason = dto.moderationReason,
+        likeCount = dto.likeCount,
+        favoriteCount = dto.favoriteCount,
     )
 }

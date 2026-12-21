@@ -112,9 +112,12 @@ object ExploreRepository {
             else -> Triple(
                 ExploreCategory.POST,
                 if (dto.pinned) "置顶动态" else "校园动态",
-                "👍 ${dto.likeCount} · 💬 ${dto.replyCount}",
+                "",
             )
         }
+        val isPost = dto.sourceType != "announcement" &&
+            dto.sourceType != "secondclass_post" &&
+            dto.sourceType != "activity"
         return ExploreCardItem(
             id = "feed_${dto.id}",
             feedId = dto.id,
@@ -130,6 +133,8 @@ object ExploreRepository {
             hasCoverBand = !dto.coverUrl.isNullOrBlank() || dto.pinned || (idx % 3 == 0),
             fallbackMapX = ax,
             fallbackMapY = ay,
+            likeCount = if (isPost) dto.likeCount else null,
+            replyCount = if (isPost) dto.replyCount else null,
         )
     }
 }
