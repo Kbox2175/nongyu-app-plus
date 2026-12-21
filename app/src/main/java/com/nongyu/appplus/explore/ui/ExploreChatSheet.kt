@@ -1300,6 +1300,11 @@ private fun ChatComposer(
                 )
             }
 
+            val inputStyle = TextStyle(
+                color = titleColor,
+                fontSize = (13.5f * uiScale).sp,
+                lineHeight = (19f * uiScale).sp,
+            )
             Box(
                 modifier = Modifier
                     .weight(1f)
@@ -1307,24 +1312,26 @@ private fun ChatComposer(
                     .background(cardSoftBg)
                     .padding(horizontal = 12.dp, vertical = 9.dp),
             ) {
-                if (inputText.isEmpty()) {
-                    Text(
-                        text = if (isUploadingImage) "图片上传中…" else "发消息…",
-                        color = subColor,
-                        fontSize = (13.5f * uiScale).sp,
-                    )
-                }
                 BasicTextField(
                     value = inputText,
                     onValueChange = { inputText = it },
-                    textStyle = TextStyle(
-                        color = titleColor,
-                        fontSize = (13.5f * uiScale).sp,
-                    ),
+                    textStyle = inputStyle,
                     cursorBrush = SolidColor(accent),
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(max = 80.dp),
+                    decorationBox = { innerTextField ->
+                        Box(contentAlignment = Alignment.TopStart) {
+                            if (inputText.isEmpty()) {
+                                Text(
+                                    text = if (isUploadingImage) "图片上传中…" else "发消息…",
+                                    style = inputStyle.copy(color = subColor),
+                                    maxLines = 1,
+                                )
+                            }
+                            innerTextField()
+                        }
+                    },
                 )
             }
 
