@@ -13,11 +13,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -27,27 +29,33 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nongyu.appplus.R
 import com.nongyu.appplus.design.NongyuTheme
+import com.nongyu.appplus.design.showTextToast
+import com.nongyu.appplus.explore.data.ExplorePostInteractionRepository
 import com.nongyu.appplus.net.NetHolder
 import com.nongyu.appplus.net.model.NetJson
 import com.nongyu.appplus.net.model.PostDto
 import com.nongyu.appplus.net.model.PostReplyDto
 import com.nongyu.appplus.profile.data.AvatarImageLoader
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
@@ -56,7 +64,8 @@ import kotlinx.serialization.json.contentOrNull
 /**
  * 帖子详情页：按 `GET /posts/:id` 展示帖子正文、结构化字段、附件与回复。
  *
- * 只读：点赞 / 收藏 / 回复等写操作不在本页范围。
+ * 第 1 步：页面底部常驻互动栏，点赞 / 收藏 / 发表评论经
+ * [ExplorePostInteractionRepository] 调真实后端，失败回滚并提示。
  */
 @Composable
 internal fun ExplorePostDetailSheet(
@@ -78,11 +87,21 @@ internal fun ExplorePostDetailSheet(
     val accent = colors.brand.colorBrand
     val dangerColor = if (isNight) Color(0xFFF87171) else Color(0xFFDC2626)
 
+    val scope = rememberCoroutineScope()
     var post by remember(postId) { mutableStateOf<PostDto?>(null) }
     var replies by remember(postId) { mutableStateOf<List<PostReplyDto>>(emptyList()) }
     var isLoading by remember(postId) { mutableStateOf(true) }
     var errorMessage by remember(postId) { mutableStateOf<String?>(null) }
     var reloadKey by remember(postId) { mutableIntStateOf(0) }
+
+    var liked by remember(postId) { mutableStateOf(false) }
+    var favorited by remember(postId) { mutableStateOf(false) }
+    var likeCount by remember(postId) { mutableIntStateOf(0) }
+    var favoriteCount by remember(postId) { mutableIntStateOf(0) }
+    var replyCount by remember(postId) { mutableIntStateOf(0) }
+    var commentOpen by remember(postId) { mutableStateOf(false) }
+    var commentDraft by remember(postId) { mutableStateOf("") }
+    var interactionBusy by remember(postId) { mutableStateOf(false) }
 
     LaunchedEffect(postId, reloadKey) {
         isLoading = true
@@ -100,6 +119,11 @@ internal fun ExplorePostDetailSheet(
                     else -> {
                         post = detail
                         replies = body.replies.orEmpty()
+                        liked = detail.likedByMe == true
+                        favorited = detail.favoritedByMe == true
+                        likeCount = detail.likeCount
+                        favoriteCount = detail.favoriteCount
+                        replyCount = detail.replyCount
                     }
                 }
                 isLoading = false
@@ -358,7 +382,235 @@ internal fun ExplorePostDetailSheet(
                     }
                 }
             }
+            if (current != null) {
+                val likeActive = if (isNight) Color(0xFFFB7185) else Color(0xFFE11D48)
+                val favActive = if (isNight) Color(0xFFFBBF24) else Color(0xFFC76A0B)
+                ExplorePostDetailActionBar(
+                    replyCount = replyCount,
+                    likeCount = likeCount,
+                    favoriteCount = favoriteCount,
+                    liked = liked,
+                    favorited = favorited,
+                    commentOpen = commentOpen,
+                    commentDraft = commentDraft,
+                    busy = interactionBusy,
+                    uiScale = uiScale,
+                    barBg = cardBg,
+                    inputBg = cardSoftBg,
+                    barBorder = cardBorder,
+                    titleColor = titleColor,
+                    subColor = subColor,
+                    accent = accent,
+                    likeActive = likeActive,
+                    favActive = favActive,
+                    onOpenComment = { commentOpen = true },
+                    onDraftChange = { commentDraft = it },
+                    onSendComment = {
+                        val text = commentDraft.trim()
+                        if (text.isEmpty() || interactionBusy) {
+                            return@ExplorePostDetailActionBar
+                        }
+                        interactionBusy = true
+                        scope.launch {
+                            val ok = ExplorePostInteractionRepository
+                                .addComment(context, postId, text)
+                                .isSuccess
+                            interactionBusy = false
+                            if (ok) {
+                                commentDraft = ""
+                                commentOpen = false
+                                showTextToast(context, "评论已发布", uiScale)
+                                reloadKey++
+                            } else {
+                                showTextToast(context, "评论失败，请稍后重试", uiScale, long = true)
+                            }
+                        }
+                    },
+                    onToggleLike = {
+                        if (interactionBusy) return@ExplorePostDetailActionBar
+                        val next = !liked
+                        liked = next
+                        likeCount += if (next) 1 else -1
+                        interactionBusy = true
+                        scope.launch {
+                            val ok = ExplorePostInteractionRepository
+                                .setPostLike(context, postId, next)
+                                .isSuccess
+                            interactionBusy = false
+                            if (!ok) {
+                                liked = !next
+                                likeCount += if (next) -1 else 1
+                                showTextToast(context, "点赞操作失败，请稍后重试", uiScale, long = true)
+                            }
+                        }
+                    },
+                    onToggleFavorite = {
+                        if (interactionBusy) return@ExplorePostDetailActionBar
+                        val next = !favorited
+                        favorited = next
+                        favoriteCount += if (next) 1 else -1
+                        interactionBusy = true
+                        scope.launch {
+                            val ok = ExplorePostInteractionRepository
+                                .setPostFavorite(context, postId, next)
+                                .isSuccess
+                            interactionBusy = false
+                            if (!ok) {
+                                favorited = !next
+                                favoriteCount += if (next) -1 else 1
+                                showTextToast(context, "收藏操作失败，请稍后重试", uiScale, long = true)
+                            }
+                        }
+                    },
+                )
+            }
         }
+    }
+}
+
+@Composable
+private fun ExplorePostDetailActionBar(
+    replyCount: Int,
+    likeCount: Int,
+    favoriteCount: Int,
+    liked: Boolean,
+    favorited: Boolean,
+    commentOpen: Boolean,
+    commentDraft: String,
+    busy: Boolean,
+    uiScale: Float,
+    barBg: Color,
+    inputBg: Color,
+    barBorder: Color,
+    titleColor: Color,
+    subColor: Color,
+    accent: Color,
+    likeActive: Color,
+    favActive: Color,
+    onOpenComment: () -> Unit,
+    onDraftChange: (String) -> Unit,
+    onSendComment: () -> Unit,
+    onToggleLike: () -> Unit,
+    onToggleFavorite: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(barBg)
+            .border(1.dp, barBorder)
+            .navigationBarsPadding()
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(36.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(inputBg)
+                    .clickable(onClick = onOpenComment)
+                    .padding(horizontal = 13.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                if (commentOpen) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        BasicTextField(
+                            value = commentDraft,
+                            onValueChange = onDraftChange,
+                            modifier = Modifier.weight(1f),
+                            textStyle = TextStyle(
+                                color = titleColor,
+                                fontSize = (13f * uiScale).sp,
+                            ),
+                            cursorBrush = SolidColor(accent),
+                            singleLine = true,
+                        )
+                        Icon(
+                            painter = painterResource(R.drawable.ic_composer_send),
+                            contentDescription = "发送评论",
+                            tint = if (commentDraft.isNotBlank() && !busy) accent else subColor,
+                            modifier = Modifier
+                                .size(20.dp)
+                                .clickable(enabled = commentDraft.isNotBlank() && !busy) {
+                                    onSendComment()
+                                },
+                        )
+                    }
+                } else {
+                    Text(
+                        text = "点我并评论",
+                        color = subColor,
+                        fontSize = (12.5f * uiScale).sp,
+                    )
+                }
+            }
+            DetailActionIcon(
+                iconRes = R.drawable.ic_me_message,
+                count = replyCount,
+                active = false,
+                activeColor = subColor,
+                subColor = subColor,
+                uiScale = uiScale,
+                onClick = onOpenComment,
+            )
+            DetailActionIcon(
+                iconRes = R.drawable.ic_me_star,
+                count = favoriteCount,
+                active = favorited,
+                activeColor = favActive,
+                subColor = subColor,
+                uiScale = uiScale,
+                onClick = onToggleFavorite,
+            )
+            DetailActionIcon(
+                iconRes = R.drawable.ic_me_heart,
+                count = likeCount,
+                active = liked,
+                activeColor = likeActive,
+                subColor = subColor,
+                uiScale = uiScale,
+                onClick = onToggleLike,
+            )
+        }
+    }
+}
+
+@Composable
+private fun DetailActionIcon(
+    iconRes: Int,
+    count: Int,
+    active: Boolean,
+    activeColor: Color,
+    subColor: Color,
+    uiScale: Float,
+    onClick: () -> Unit,
+) {
+    val tint = if (active) activeColor else subColor
+    Row(
+        modifier = Modifier.clickable(onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        Icon(
+            painter = painterResource(iconRes),
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(18.dp),
+        )
+        Text(
+            text = count.toString(),
+            color = tint,
+            fontSize = (11.5f * uiScale).sp,
+            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+        )
     }
 }
 
