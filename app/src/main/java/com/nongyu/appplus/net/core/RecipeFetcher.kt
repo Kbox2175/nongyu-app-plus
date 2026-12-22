@@ -1,7 +1,9 @@
 package com.nongyu.appplus.net.core
 
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import java.nio.charset.Charset
 import java.util.concurrent.TimeUnit
 
@@ -92,6 +94,55 @@ object RecipeFetcher {
             else -> error("不支持的请求方式：$httpMethod")
         }
 
+        return executeText(request)
+    }
+
+    /** 表单 POST 响应（保留状态码与重定向 Location，供 ASP 表单提交判别成败）。 */
+    data class FormPostResponse(
+        val statusCode: Int,
+        val location: String?,
+        val body: String,
+    )
+
+    /**
+     * 以 `application/x-www-form-urlencoded` 直连提交表单（用于教务 ASP 表单如 `pjsave.asp`）。
+     *
+     * 必须在 IO 线程调用；[encodedFormBody] 应已按目标站要求完成 URL 编码（如 GBK）。
+     */
+    fun postForm(
+        address: String?,
+        cookies: List<CookiePair>,
+        encodedFormBody: String,
+        referer: String? = null,
+    ): FormPostResponse {
+        val url = address?.takeIf { it.isNotBlank() } ?: error("表单提交缺少地址")
+        val builder = Request.Builder().url(url)
+        cookieHeaderOf(cookies)?.let { builder.header("Cookie", it) }
+        builder.header("User-Agent", BROWSER_UA)
+        builder.header("Accept", HTML_ACCEPT)
+        builder.header("Accept-Language", ACCEPT_LANGUAGE)
+        if (!referer.isNullOrBlank()) {
+            builder.header("Referer", referer)
+        }
+        val body = encodedFormBody
+            .toByteArray(Charsets.US_ASCII)
+            .toRequestBody("application/x-www-form-urlencoded".toMediaType())
+        val request = builder.post(body).build()
+        return client().newCall(request).execute().use { resp ->
+            val rawBytes = resp.body?.bytes() ?: ByteArray(0)
+            val charsetName = charsetRegex
+                .find(resp.header("Content-Type").orEmpty())
+                ?.groupValues?.getOrNull(1)
+                ?: DEFAULT_CHARSET
+            FormPostResponse(
+                statusCode = resp.code,
+                location = resp.header("Location"),
+                body = String(rawBytes, charsetOf(charsetName)),
+            )
+        }
+    }
+
+    private fun executeText(request: Request): String {
         return client().newCall(request).execute().use { resp ->
             if (!resp.isSuccessful) error("拉取教务页面失败：HTTP ${resp.code}")
             val body = resp.body ?: error("教务响应为空")

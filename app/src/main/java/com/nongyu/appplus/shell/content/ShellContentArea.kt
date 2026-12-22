@@ -49,6 +49,8 @@ fun ShellContentArea(
     onPeriodColumnBounds: (top: Float, height: Float) -> Unit,
     onIntent: (ClickIntent) -> Unit,
     onExitInputMode: () -> Unit,
+    /** 全部 Tab（Tab 0）：农屿迷你生态星球首页。 */
+    allTab: @Composable () -> Unit = {},
     explore: @Composable () -> Unit = {},
     profile: @Composable () -> Unit,
     /** 二课活动根页面（全屏覆盖，独立于 Tab）；null = 不覆盖。 */
@@ -77,6 +79,10 @@ fun ShellContentArea(
                 DismissTarget.None -> null
             },
         )
+
+        if (selectedTab == 0) {
+            allTab()
+        }
 
         if (selectedTab == 1) {
             TimetableTab(

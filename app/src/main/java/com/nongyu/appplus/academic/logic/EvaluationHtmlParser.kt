@@ -20,16 +20,47 @@ data class EvaluationItem(
     val rawHref: String?,
 )
 
+data class EvaluationDimension(
+    val fieldName: String,
+    val suggestionField: String,
+    val title: String,
+    val description: String,
+)
+
+data class EvaluationFormSpec(
+    val actionUrl: String,
+    val hiddenFields: Map<String, String>,
+    val submitName: String,
+    val submitValue: String,
+    val dimensions: List<EvaluationDimension>,
+)
+
+sealed interface EvaluationSubmitOutcome {
+    data class Success(val message: String) : EvaluationSubmitOutcome
+    data class Error(val message: String) : EvaluationSubmitOutcome
+}
+
 /**
- * 教务课程评价列表页（`/xuesheng/pj/pj/index.asp`，GB2312 HTML）纯函数解析器。
+ * 教务课程评价列表页（`/xuesheng/pj/pj/index.asp`，GB2312 HTML）与表单页（`baojia.asp`）纯函数解析器。
  */
 object EvaluationHtmlParser {
 
     private val trRegex = Regex("<tr[^>]*>(.*?)</tr>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
     private val tdRegex = Regex("<td[^>]*>(.*?)</td>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
     private val hrefRegex = Regex("""href\s*=\s*["']?([^"'\s>]*baojia\.asp[^"'\s>]*)["']?""", RegexOption.IGNORE_CASE)
+    private val formActionRegex = Regex("""<form[^>]*\baction\s*=\s*["']?([^"'\s>]+)["']?""", RegexOption.IGNORE_CASE)
+    private val inputTagRegex = Regex("""<input\b[^>]*>""", RegexOption.IGNORE_CASE)
+    private val alertRegex = Regex("""alert\s*\(\s*['"]([^'"]+)['"]\s*\)""", RegexOption.IGNORE_CASE)
     private val tagRegex = Regex("<[^>]+>")
     private val wsRegex = Regex("\\s+")
+
+    private val defaultDimensions = listOf(
+        EvaluationDimension("pj1", "jy1", "授课内容", "教学内容深浅难易适度，符合学生发展需要；内容充实，理论联系实践，重点难点突出"),
+        EvaluationDimension("pj2", "jy2", "授课方法", "教学组织严谨，普通话授课，用语精炼；课件设计合理或配有适当板书"),
+        EvaluationDimension("pj3", "jy3", "授课态度", "遵守教学纪律，按时上下课；衣着得体，精神饱满；辅导答疑耐心细致"),
+        EvaluationDimension("pj4", "jy4", "课堂管理", "爱护学生，师生关系良好；对课堂秩序进行有效管理"),
+        EvaluationDimension("pj5", "jy5", "授课效果", "基本理论和基础知识清楚，有助于提高学生分析问题和解决问题的能力"),
+    )
 
     fun parse(html: String): List<EvaluationItem> {
         if (html.isBlank()) return emptyList()
@@ -99,6 +130,131 @@ object EvaluationHtmlParser {
             ?.substringAfter('=')
             ?.trim()
             ?.takeIf { it.isNotEmpty() }
+    }
+
+    /**
+     * 解析 `baojia.asp` HTML，提取提交目标（默认同目录下 `pjsave.asp`）、全部 hidden 字段与提交按钮。
+     */
+    fun parseForm(html: String, formUrl: String, fallbackItem: EvaluationItem): EvaluationFormSpec {
+        val baseDir = formUrl.substringBefore('?').substringBeforeLast('/') + "/"
+        val rawAction = formActionRegex.find(html)?.groupValues?.getOrNull(1)?.trim().orEmpty()
+        val actionUrl = when {
+            rawAction.startsWith("http://", ignoreCase = true) ||
+                rawAction.startsWith("https://", ignoreCase = true) -> rawAction
+            rawAction.startsWith("/") -> {
+                val schemeEnd = formUrl.indexOf("://")
+                val hostEnd = if (schemeEnd >= 0) formUrl.indexOf('/', schemeEnd + 3) else -1
+                if (hostEnd > 0) formUrl.substring(0, hostEnd) + rawAction else "${baseDir}pjsave.asp"
+            }
+            rawAction.isNotBlank() -> "$baseDir$rawAction"
+            else -> "${baseDir}pjsave.asp"
+        }
+
+        val hidden = linkedMapOf<String, String>()
+        var submitName = "cmdok"
+        var submitValue = "确 定"
+
+        for (match in inputTagRegex.findAll(html)) {
+            val tag = match.value
+            val type = attrOf(tag, "type")?.lowercase().orEmpty()
+            val name = attrOf(tag, "name")?.takeIf { it.isNotBlank() } ?: continue
+            val value = attrOf(tag, "value").orEmpty()
+            when (type) {
+                "hidden" -> hidden[name] = value
+                "submit" -> if (name.equals("cmdok", ignoreCase = true)) {
+                    submitName = name
+                    if (value.isNotBlank()) submitValue = value
+                }
+            }
+        }
+
+        // 确保契约必需的 jshi / kc / bh 存在
+        if (!hidden.containsKey("jshi") && fallbackItem.teacher.isNotBlank()) {
+            hidden["jshi"] = fallbackItem.teacher
+        }
+        if (!hidden.containsKey("kc") && fallbackItem.courseName.isNotBlank()) {
+            hidden["kc"] = fallbackItem.courseName
+        }
+        val fallbackBh = fallbackItem.bh ?: fallbackItem.rawHref?.let { extractQueryParam(it, "bh") }
+        if (!hidden.containsKey("bh") && !fallbackBh.isNullOrBlank()) {
+            hidden["bh"] = fallbackBh
+        }
+
+        return EvaluationFormSpec(
+            actionUrl = actionUrl,
+            hiddenFields = hidden,
+            submitName = submitName,
+            submitValue = submitValue,
+            dimensions = defaultDimensions,
+        )
+    }
+
+    /**
+     * 按实测契约 §5 构造 `application/x-www-form-urlencoded`（GBK 编码）提交体：
+     * `pj1..pj5`（1=满意 / 2=基本满意 / 3=不满意）、`jy1..jy5`、`jshi`、`kc`、`bh`、`cmdok`。
+     */
+    fun buildSubmitBody(
+        form: EvaluationFormSpec,
+        ratings: Map<String, Int>,
+        suggestions: Map<String, String>,
+    ): String {
+        val pairs = mutableListOf<String>()
+        for (dim in form.dimensions) {
+            val rating = (ratings[dim.fieldName] ?: 1).coerceIn(1, 3)
+            pairs.add("${encodeGbk(dim.fieldName)}=$rating")
+        }
+        for (dim in form.dimensions) {
+            val text = suggestions[dim.suggestionField].orEmpty().trim()
+            pairs.add("${encodeGbk(dim.suggestionField)}=${encodeGbk(text)}")
+        }
+        for ((k, v) in form.hiddenFields) {
+            pairs.add("${encodeGbk(k)}=${encodeGbk(v)}")
+        }
+        pairs.add("${encodeGbk(form.submitName)}=${encodeGbk(form.submitValue)}")
+        return pairs.joinToString("&")
+    }
+
+    /** 判别 `POST pjsave.asp` 返回结果（含 302 跳转、JS `alert(...)` 与页面文本）。 */
+    fun interpretSubmitResponse(
+        statusCode: Int,
+        location: String?,
+        html: String,
+    ): EvaluationSubmitOutcome {
+        if (statusCode in 300..399) {
+            val loc = location.orEmpty()
+            return if (loc.contains("/wui/", ignoreCase = true) || loc.contains("login", ignoreCase = true)) {
+                EvaluationSubmitOutcome.Error("WebVPN 会话已失效，请重新登录后再提交")
+            } else {
+                EvaluationSubmitOutcome.Success("评教提交成功")
+            }
+        }
+        if (statusCode !in 200..299) {
+            return EvaluationSubmitOutcome.Error("评教提交失败：HTTP $statusCode")
+        }
+        val alertMsg = alertRegex.find(html)?.groupValues?.getOrNull(1)?.trim()
+        val plain = cleanText(html)
+        val combined = listOfNotNull(alertMsg, plain.takeIf { it.isNotBlank() }).joinToString(" ")
+
+        if (combined.contains("登录") || combined.contains("川农e认证") || combined.contains("超时")) {
+            return EvaluationSubmitOutcome.Error("WebVPN 会话已失效，请重新登录后再提交")
+        }
+        if (combined.contains("失败") || combined.contains("错误") || combined.contains("请填写") || combined.contains("未选择")) {
+            return EvaluationSubmitOutcome.Error(alertMsg ?: "提交未通过校验，请检查评教内容")
+        }
+        if (combined.contains("成功") || combined.contains("感谢") || combined.contains("已评价") || combined.contains("完成")) {
+            return EvaluationSubmitOutcome.Success(alertMsg ?: "评教提交成功")
+        }
+        return if (!alertMsg.isNullOrBlank()) {
+            EvaluationSubmitOutcome.Success(alertMsg)
+        } else {
+            EvaluationSubmitOutcome.Success("评教已提交")
+        }
+    }
+
+    private fun attrOf(tag: String, attrName: String): String? {
+        val regex = Regex("""\b$attrName\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))""", RegexOption.IGNORE_CASE)
+        val m = regex.find(tag) ?: return null
+        return m.groupValues.drop(1).firstOrNull { it.isNotEmpty() }?.let { decodeEntities(it) }
     }
 
     private fun encodeGbk(raw: String): String =

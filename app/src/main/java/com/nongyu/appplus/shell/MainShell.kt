@@ -290,14 +290,15 @@ fun MainShell() {
                 PageNavigator.consumePending(nav.id)
             }
             ParsedPageTarget.IslandPage -> {
-                // 农屿迷你生态星球是独立根页面
+                // 农屿迷你生态星球即「全部」Tab（Tab 0），统一单真源避免重复创建 Filament 引擎
+                selectedTab = AppPageId.TAB_ALL
                 settingsState.open = false
                 secondClassPage = null
                 learningPlatformOpen = false
                 academicPage = null
+                islandOpen = false
                 pendingProfileNavigation = null
                 pendingExploreNavigation = null
-                islandOpen = true
                 PageNavigator.consumePending(nav.id)
             }
             is ParsedPageTarget.AcademicPage -> {
@@ -474,6 +475,17 @@ fun MainShell() {
             onPeriodColumnBounds = { top, h -> rulerState.onPeriodColumnBounds(top, h) },
             onIntent = ::applyIntent,
             onExitInputMode = { mode = OrbMode.Idle },
+            allTab = {
+                com.nongyu.appplus.island.ui.IslandScreen(
+                    visible = true,
+                    uiScale = uiScale,
+                    isTabRoot = true,
+                    onDismiss = {},
+                    onNavigateTo = { pageId ->
+                        PageNavigator.navigateTo(pageId)
+                    },
+                )
+            },
             explore = {
                 ExploreHome(
                     uiScale = uiScale,

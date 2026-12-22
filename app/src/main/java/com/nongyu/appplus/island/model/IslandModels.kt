@@ -25,7 +25,7 @@ object IslandPoiCatalog {
     val entries: List<IslandPoi> = listOf(
         IslandPoi("wheat", "课表", "今日课表 · 麦田风车", "麦", "timetable", -2.4f, 0.8f, 1.4f),
         IslandPoi("plaza", "探索", "校园广场 · 探索动态", "广", "explore", 0.0f, 0.9f, 2.2f),
-        IslandPoi("ginkgo", "校园", "银杏林 · 学习平台", "学", "learning_platform", 2.4f, 1.0f, 0.9f),
+        IslandPoi("ginkgo", "学务", "银杏林 · 学务工作台", "学", "academic", 2.4f, 1.0f, 0.9f),
         IslandPoi("hall", "二课", "二课礼堂 · 活动学分", "二", "second_class", 1.7f, 1.1f, -2.0f),
         IslandPoi("cottage", "我的", "个人小屋 · 我的农屿", "我", "profile", -1.9f, 0.9f, -1.8f),
     )

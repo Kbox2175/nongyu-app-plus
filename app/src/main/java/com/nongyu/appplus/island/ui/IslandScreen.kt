@@ -74,19 +74,17 @@ import java.nio.ByteBuffer
 fun IslandScreen(
     visible: Boolean,
     uiScale: Float,
+    isTabRoot: Boolean = false,
     onDismiss: () -> Unit,
     onNavigateTo: (String) -> Unit,
 ) {
     if (!visible) return
 
     val context = LocalContext.current
-    var cameraMode by remember { mutableStateOf(IslandCameraMode.GOD_VIEW) }
-    var selectedPoi by remember { mutableStateOf<IslandPoi?>(IslandPoiCatalog.entries.first()) }
-    var godYaw by remember { mutableFloatStateOf(0.45f) }
-    var godPitch by remember { mutableFloatStateOf(0.32f) }
-    var loadedGlbName by remember { mutableStateOf<String?>(null) }
+    var godYaw by remember { mutableFloatStateOf(0.42f) }
+    val fixedPitch = 0.24f
 
-    BackHandler(enabled = visible, onBack = onDismiss)
+    BackHandler(enabled = visible && !isTabRoot, onBack = onDismiss)
 
     val host = remember {
         Utils.init()
@@ -103,9 +101,7 @@ fun IslandScreen(
                     put(bytes)
                     rewind()
                 }
-                if (host.loadGlb(buffer)) {
-                    loadedGlbName = firstGlb
-                }
+                host.loadGlb(buffer)
             }
         }
         host.start()
@@ -114,32 +110,24 @@ fun IslandScreen(
         }
     }
 
-    // 把最新相机参数同步给 Filament 渲染循环
+    // 把最新相机参数同步给 Filament 渲染循环（对齐原型：仅允许水平环绕，俯仰角固定）
     host.updateCameraParams(
-        mode = cameraMode,
+        mode = IslandCameraMode.GOD_VIEW,
         yaw = godYaw,
-        pitch = godPitch,
+        pitch = fixedPitch,
     )
-
-    val emerald = Color(0xFF1E6B4B)
-    val glassBg = Color(0xD9FFFDF7)
-    val glassBorder = Color(0x281E6B4B)
-    val ink = Color(0xFF1C3126)
-    val subInk = Color(0xFF4A6B5A)
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .pointerInput(cameraMode) {
+            .pointerInput(Unit) {
                 detectDragGestures { _, dragAmount ->
-                    godYaw -= dragAmount.x * 0.0055f
-                    if (cameraMode == IslandCameraMode.GOD_VIEW) {
-                        godPitch = IslandSceneMath.clampPitch(godPitch + dragAmount.y * 0.003f)
-                    }
+                    // 仅允许水平方向环绕转动（同 prototype/nongyu-island.html）
+                    godYaw -= dragAmount.x * 0.005f
                 }
             },
     ) {
-        // 1. 原生 Google Filament 3D Surface
+        // 原生 Google Filament 3D Surface（零 WebView、零原型说明 UI）
         AndroidView(
             modifier = Modifier.fillMaxSize(),
             factory = { ctx ->
@@ -149,238 +137,25 @@ fun IslandScreen(
             },
         )
 
-        // 2. 原生 Compose HUD（零 WebView）
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.SpaceBetween,
-        ) {
-            // 顶部状态栏与模式切换
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(CircleShape)
-                            .background(glassBg)
-                            .border(1.dp, glassBorder, CircleShape)
-                            .clickable(onClick = onDismiss),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = "‹",
-                            color = ink,
-                            fontSize = (20f * uiScale).sp,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(18.dp))
-                            .background(glassBg)
-                            .border(1.dp, glassBorder, RoundedCornerShape(18.dp))
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(32.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(
-                                    Brush.linearGradient(
-                                        listOf(Color(0xFF143A29), emerald),
-                                    ),
-                                ),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = "N",
-                                color = Color(0xFFF2C14E),
-                                fontSize = (15f * uiScale).sp,
-                                fontWeight = FontWeight.ExtraBold,
-                            )
-                        }
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "农屿 · 迷你生态星球",
-                                color = ink,
-                                fontSize = (13.5f * uiScale).sp,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                text = if (loadedGlbName != null) {
-                                    "Filament 3D 已加载：$loadedGlbName"
-                                } else {
-                                    "Filament 3D 引擎就绪 · 待放入 assets/island/*.glb"
-                                },
-                                color = subInk,
-                                fontSize = (10.5f * uiScale).sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(glassBg)
-                            .border(1.dp, glassBorder, RoundedCornerShape(999.dp))
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
-                    ) {
-                        Text(
-                            text = if (cameraMode == IslandCameraMode.GOD_VIEW) {
-                                "状态 1 · 上帝视角"
-                            } else {
-                                "状态 2 · 岛内漫游"
-                            },
-                            color = emerald,
-                            fontSize = (11.5f * uiScale).sp,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(
-                                Brush.linearGradient(
-                                    listOf(emerald, Color(0xFF2E9B6B)),
-                                ),
-                            )
-                            .clickable {
-                                cameraMode = if (cameraMode == IslandCameraMode.GOD_VIEW) {
-                                    IslandCameraMode.THIRD_PERSON
-                                } else {
-                                    IslandCameraMode.GOD_VIEW
-                                }
-                            }
-                            .padding(horizontal = 14.dp, vertical = 7.dp),
-                    ) {
-                        Text(
-                            text = if (cameraMode == IslandCameraMode.GOD_VIEW) {
-                                "直接上岛（第三人称）"
-                            } else {
-                                "回到上帝视角"
-                            },
-                            color = Color.White,
-                            fontSize = (12f * uiScale).sp,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
-                }
-            }
-
-            // 底部 POI 浮卡与 Dock
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                val poi = selectedPoi
-                if (poi != null) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(18.dp))
-                            .background(glassBg)
-                            .border(1.dp, glassBorder, RoundedCornerShape(18.dp))
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(2.dp),
-                        ) {
-                            Text(
-                                text = poi.fullLabel,
-                                color = ink,
-                                fontSize = (14f * uiScale).sp,
-                                fontWeight = FontWeight.Bold,
-                            )
-                            Text(
-                                text = "点击右侧即可直达原生功能页",
-                                color = subInk,
-                                fontSize = (11.5f * uiScale).sp,
-                            )
-                        }
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(emerald)
-                                .clickable { onNavigateTo(poi.targetPage) }
-                                .padding(horizontal = 14.dp, vertical = 7.dp),
-                        ) {
-                            Text(
-                                text = "进入 ›",
-                                color = Color.White,
-                                fontSize = (12f * uiScale).sp,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                        }
-                    }
-                }
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(22.dp))
-                        .background(glassBg)
-                        .border(1.dp, glassBorder, RoundedCornerShape(22.dp))
-                        .padding(horizontal = 8.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    IslandPoiCatalog.entries.forEach { item ->
-                        val active = selectedPoi?.id == item.id
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(if (active) emerald.copy(alpha = 0.12f) else Color.Transparent)
-                                .clickable { selectedPoi = item }
-                                .padding(vertical = 6.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(3.dp),
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(26.dp)
-                                    .clip(CircleShape)
-                                    .background(if (active) emerald else Color(0xFFE0EFE7)),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    text = item.badge,
-                                    color = if (active) Color.White else emerald,
-                                    fontSize = (11.5f * uiScale).sp,
-                                    fontWeight = FontWeight.Bold,
-                                )
-                            }
-                            Text(
-                                text = item.label,
-                                color = if (active) emerald else subInk,
-                                fontSize = (11f * uiScale).sp,
-                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                            )
-                        }
-                    }
-                }
+        if (!isTabRoot) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .statusBarsPadding()
+                    .padding(start = 14.dp, top = 12.dp)
+                    .size(38.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xD9FFFDF7))
+                    .border(1.dp, Color(0x281E6B4B), CircleShape)
+                    .clickable(onClick = onDismiss),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "‹",
+                    color = Color(0xFF1C3126),
+                    fontSize = (20f * uiScale).sp,
+                    fontWeight = FontWeight.Bold,
+                )
             }
         }
     }
@@ -496,11 +271,11 @@ private class FilamentIslandHost : Choreographer.FrameCallback {
         if (!running) return
         choreographer.postFrameCallback(this)
 
-        val dist = if (cameraMode == IslandCameraMode.GOD_VIEW) 14.0f else 6.5f
-        val eye = IslandSceneMath.computeGodEye(yaw, pitch, dist, targetY = 0.2f)
+        val dist = if (cameraMode == IslandCameraMode.GOD_VIEW) 17.5f else 7.5f
+        val eye = IslandSceneMath.computeGodEye(yaw, pitch, dist, targetY = -0.4f)
         camera.lookAt(
             eye[0].toDouble(), eye[1].toDouble(), eye[2].toDouble(),
-            0.0, 0.0, 0.0,
+            0.0, -0.6, 0.0,
             0.0, 1.0, 0.0,
         )
 
