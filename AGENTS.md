@@ -15,7 +15,7 @@
 3. **Push 前门禁（人工放行制）**：本仓库采用直接 push，但 **AI 严禁在未获人工确认前执行 `git push`**。每次推送前必须依次完成：
    - **提交物自检**：确认 `git status` / `git diff --cached --name-only` 不含 `app/src/admin/`、`app/src/testAdmin/`、密钥文件或调试截图/日志等非源码临时产物。
    - **全量纯 JVM 单测**：执行 `./gradlew :app:testUserDebugUnitTest`（Windows 用 `gradlew.bat`），全部通过。
-   - **Debug 构建与装机实测**：执行 `./gradlew :app:assembleUserDebug`（若改动了 `admin` 源集，额外执行 `:app:compileAdminDebugKotlin -x :app:processAdminDebugGoogleServices`），装入设备/蓝叠；**人工验证前，AI 必须先用深链（如 `adb shell am start -a android.intent.action.VIEW -d "nongyu://page/<path>" -n com.nongyu.appplus/.MainActivity`）或 UI 操作跳转到本次改动对应的页面，确认页面能打开且无崩溃；有必要时可执行 `adb exec-out screencap -p > shot.png` 截屏留存或发给维护者确认**，再由开发者人工测试确认，确认后方可 `git push`。
+   - **Debug 构建与装机实测**：执行 `./gradlew :app:assembleUserDebug`（若改动了 `admin` 源集，额外执行 `:app:compileAdminDebugKotlin -x :app:processAdminDebugGoogleServices`），装入设备/蓝叠；**人工验证前，AI 必须先用深链（如 `adb shell am start -a android.intent.action.VIEW -d "nongyu://page/<path>" -n com.nongyu.appplus/.MainActivity`）或 UI 操作跳转到本次改动对应的页面，确认页面能打开且无崩溃；有必要时可执行 `adb exec-out screencap -p > shot.png` 截屏留存或发给维护者确认，并停留在本次待测界面**，再由开发者人工测试确认，确认后方可 `git push`。
 4. **基础设施锁定保护**：未获维护者明确授权，**禁止**修改 `app/build.gradle.kts` 中的依赖版本（尤其是锁定的 `Compose BOM 2025.12.00`）、`gradle.properties`、`.github/workflows/*` 与 `.gitignore`。
 5. **单测与验收底线**：涉及 `*/logic/` 或 `net/core/` 的新增或修改，必须同步补充纯 JVM 单元测试；严禁用 `@Ignore`、删减断言或吞异常的方式让测试通过。
 6. **AI 统一汇报格式**：每次完成任务后，必须按固定三段汇报：① **复用的已有 API 与修改文件清单** → ② **执行的构建/测试命令及真实结果** → ③ **需要人工装机验证的操作步骤**。
@@ -27,7 +27,7 @@
 具体约束：
 
 1. **一次只做一个可视步**：一节动画、一个手势、一颗果实、一个页面。不把多步攒在一次提交里。
-2. **每步必须装机可见**：`assembleDebug` → 装到蓝叠 → **先用深链或 UI 操作跳到本次改动对应页面，必要时截屏** → 维护者亲眼看。**编译通过、单测绿、assemblesRelease 成功都不算完成**。
+2. **每步必须装机可见**：`assembleDebug` → 装到蓝叠 → **先用深链或 UI 操作跳到本次改动对应页面，确认无崩溃、必要时截屏，并停留在待测界面** → 维护者亲眼看。**编译通过、单测绿、assemblesRelease 成功都不算完成**。
 3. **未经确认不得继续**：上一步没被维护者认可，绝不写下一步的代码。
 4. **视觉由维护者判断**：形状、位置、动效、手感一律以装机观感为准，不以「规格这么写的」为由辩护。
 5. 每一步的提交信息要写明这是「第 N 步」，便于回退到任意一步。

@@ -30,11 +30,16 @@ git pull
    .\gradlew.bat :app:assembleUserDebug
    ```
    （若改动了本地 `admin` 源集，额外执行 `.\gradlew.bat :app:compileAdminDebugKotlin -x :app:processAdminDebugGoogleServices`）
-4. **装机人工实测**：
+4. **AI 自动装机与跳转预检 → 人工实测**：
    ```powershell
    adb install -r app\build\outputs\apk\user\debug\app-user-debug.apk
+   # 用深链直达本次改动页面（示例）
+   adb shell am start -a android.intent.action.VIEW -d "nongyu://page/<path>" -n com.nongyu.appplus/.MainActivity
+   # 必要时截屏留存或发给维护者确认
+   adb exec-out screencap -p > shot.png
    ```
    - 如需连本地后端，在 `../nongyu-backend-plus` 运行 `.\scripts\dev-start.ps1`，并执行 `adb reverse tcp:3000 tcp:3000`。
+   - **人工验证前，AI 必须先用深链或 UI 操作跳转到本次改动对应的页面，确认页面能打开且无崩溃，必要时截屏，并把画面停留在本次待测界面交给人看。**
    - **必须由开发者/维护者亲眼在设备/蓝叠上验证通过，并明确回复「确认推送」后，AI 才能执行 `git push`。**
 
 ### 第 4 步：发版链路（对齐 `.github/workflows/ci.yml` 与 `release.yml`）
@@ -69,17 +74,17 @@ git pull
 > 1. 先检索项目中已有的 API、组件和路由，列出准备复用的部分，禁止重复造轮子；
 > 2. 如果是新页面，先定义 SSOT 页面码和深链路由；
 > 3. UI 按一步一个可视步推进，不要一次性改完所有页面；
-> 4. 完成后不要直接 `git push`，先跑单测和 Debug 构建并给出装机测试步骤。
+> 4. 完成后不要直接 `git push`，先跑单测和 Debug 构建，自动装机并用深链/UI 跳转到改动页面确认无崩溃（必要时截屏），最后停留在待测界面等我人工确认。
 
 ### 模板 B：排查与修复 Bug
 > 请先 `git pull` 同步代码。
 > 目前遇到的问题是：【贴报错信息 / 复现步骤 / 截图说明】。
-> 请先定位根因并说明涉及到哪些文件和已有 API，给出修复方案后再改代码。修完后请补充对应的纯 JVM 单元测试（如涉及 `logic/` 或 `net/core/`），并跑通 `:app:testUserDebugUnitTest` 和 `:app:assembleUserDebug`，等我装机验证后再 push。
+> 请先定位根因并说明涉及到哪些文件和已有 API，给出修复方案后再改代码。修完后请补充对应的纯 JVM 单元测试（如涉及 `logic/` 或 `net/core/`），跑通 `:app:testUserDebugUnitTest` 和 `:app:assembleUserDebug`，自动装机并用深链/UI 跳转到对应页面确认无崩溃（必要时截屏），停留在待测界面等我装机验证后再 push。
 
 ### 模板 C：准备推送前自检
 > 请帮我做推送前检查：
 > 1. 检查 `git status` 确保没有 `admin` 源码、密钥或临时截图文件；
-> 2. 依次运行 `:app:testUserDebugUnitTest` 和 `:app:assembleUserDebug`；
+> 2. 依次运行 `:app:testUserDebugUnitTest` 和 `:app:assembleUserDebug`，装机后用深链/UI 跳转到改动页面确认无崩溃（必要时截屏），并停留在待测界面；
 > 3. 按统一格式汇报改动清单、测试结果和需要我装机测试的步骤。**不要直接 `git push`，等我确认。**
 
 ### 模板 D：准备发版
