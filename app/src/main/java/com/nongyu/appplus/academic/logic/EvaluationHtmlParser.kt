@@ -40,6 +40,13 @@ sealed interface EvaluationSubmitOutcome {
     data class Error(val message: String) : EvaluationSubmitOutcome
 }
 
+data class CourseReviewSyncPayload(
+    val courseName: String,
+    val teacherName: String,
+    val rating: Int,
+    val body: String,
+)
+
 /**
  * 教务课程评价列表页（`/xuesheng/pj/pj/index.asp`，GB2312 HTML）与表单页（`baojia.asp`）纯函数解析器。
  */
@@ -249,6 +256,51 @@ object EvaluationHtmlParser {
         } else {
             EvaluationSubmitOutcome.Success("评教已提交")
         }
+    }
+
+    /**
+     * 把教务 5 维评教（1=满意 / 2=基本满意 / 3=不满意）与建议文本，
+     * 汇总成 `POST /posts`（`board="course_review"`）所需的星级（1..5）与正文。
+     */
+    fun toCourseReviewPayload(
+        item: EvaluationItem,
+        dimensions: List<EvaluationDimension>,
+        ratings: Map<String, Int>,
+        suggestions: Map<String, String>,
+    ): CourseReviewSyncPayload {
+        val scores = dimensions.map { dim ->
+            when ((ratings[dim.fieldName] ?: 1).coerceIn(1, 3)) {
+                1 -> 5
+                2 -> 3
+                else -> 1
+            }
+        }
+        val avgRating = if (scores.isEmpty()) 5 else kotlin.math.round(scores.average()).toInt().coerceIn(1, 5)
+        val dimSummary = dimensions.joinToString(" · ") { dim ->
+            val label = when ((ratings[dim.fieldName] ?: 1).coerceIn(1, 3)) {
+                1 -> "满意"
+                2 -> "基本满意"
+                else -> "不满意"
+            }
+            "${dim.title}：$label"
+        }
+        val adviceLines = dimensions.mapNotNull { dim ->
+            val text = suggestions[dim.suggestionField].orEmpty().trim()
+            if (text.isNotBlank()) "${dim.title}建议：$text" else null
+        }
+        val body = buildString {
+            append(dimSummary)
+            if (adviceLines.isNotEmpty()) {
+                append("\n")
+                append(adviceLines.joinToString("\n"))
+            }
+        }
+        return CourseReviewSyncPayload(
+            courseName = item.courseName.trim(),
+            teacherName = item.teacher.trim(),
+            rating = avgRating,
+            body = body,
+        )
     }
 
     private fun attrOf(tag: String, attrName: String): String? {

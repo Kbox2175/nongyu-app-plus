@@ -14,7 +14,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -35,12 +38,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
+import com.nongyu.appplus.academic.logic.CourseReviewSyncPayload
 import com.nongyu.appplus.academic.logic.EvaluationFormSpec
 import com.nongyu.appplus.academic.logic.EvaluationHtmlParser
 import com.nongyu.appplus.academic.logic.EvaluationItem
 import com.nongyu.appplus.academic.logic.EvaluationSubmitOutcome
+import com.nongyu.appplus.timetable.data.CourseReviewRepository
 import com.nongyu.appplus.academic.logic.KaikeCourseItem
 import com.nongyu.appplus.academic.logic.KaikeParser
 import com.nongyu.appplus.academic.model.AcademicCourseGroup
@@ -452,51 +455,15 @@ fun AcademicEvaluationScreen(
     var items by remember { mutableStateOf<List<EvaluationItem>>(emptyList()) }
     var listUrl by remember { mutableStateOf<String?>(null) }
     var listCookies by remember { mutableStateOf<List<IssuedCookie>>(emptyList()) }
-    var activeForm by remember { mutableStateOf<Pair<EvaluationItem, String>?>(null) }
+    var batchRunning by remember { mutableStateOf(false) }
+    var batchProgress by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(visible, refreshTick) {
         if (!visible) return@LaunchedEffect
         loading = true
         needsWebVpn = false
-        val outcome = withContext(Dispatchers.IO) {
-            val res = runCatching {
-                NetHolder.cache(context).get(CacheDataType.EVALUATION.wireValue)
-            }.getOrNull()
-            when {
-                res == null -> EvalLoadOutcome.Error("请求评教接口失败（网络异常）")
-                !res.isSuccessful -> EvalLoadOutcome.Error("评教接口返回 HTTP ${res.code()}")
-                else -> {
-                    when (val body = res.body()?.discriminate()) {
-                        is CacheResult.Miss -> {
-                            val addr = body.address?.takeIf { it.isNotBlank() }
-                            if (body.needsWebVpnLogin()) {
-                                EvalLoadOutcome.NeedWebVpn("请先登录 WebVPN 后再拉取评教列表。")
-                            } else if (addr == null) {
-                                EvalLoadOutcome.Error("后端未返回评教列表地址。")
-                            } else {
-                                val cookiePairs = body.cookies.mapNotNull { c ->
-                                    val name = c.name?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
-                                    RecipeFetcher.CookiePair(name, c.value.orEmpty())
-                                }
-                                runCatching {
-                                    val html = RecipeFetcher.fetch(
-                                        address = addr,
-                                        method = body.method,
-                                        cookies = cookiePairs,
-                                    )
-                                    val parsed = EvaluationHtmlParser.parse(html)
-                                    EvalLoadOutcome.Success(parsed, addr, body.cookies)
-                                }.getOrElse { e ->
-                                    EvalLoadOutcome.NeedWebVpn("拉取评教页失败：${e.message ?: "可能需要重新登录 WebVPN"}")
-                                }
-                            }
-                        }
-                        is CacheResult.Hit -> EvalLoadOutcome.Error("当前评教接口返回了缓存形态，请稍后刷新。")
-                        null -> EvalLoadOutcome.Error("评教接口响应为空。")
-                    }
-                }
-            }
-        }
+        val outcome = fetchEvaluationList(context)
         when (outcome) {
             is EvalLoadOutcome.Success -> {
                 items = outcome.items
@@ -522,12 +489,118 @@ fun AcademicEvaluationScreen(
         loading = false
     }
 
+    val pendingItems = remember(items) { items.filter { !it.evaluated } }
+
+    fun runOneClickExcellent() {
+        if (batchRunning || loading) return
+        if (pendingItems.isEmpty()) {
+            showTextToast(context, "当前没有待评教课程", uiScale = uiScale)
+            return
+        }
+        val baseUrl = listUrl
+        if (baseUrl.isNullOrBlank()) {
+            showTextToast(context, "未获取到评教地址，请先刷新", uiScale = uiScale)
+            return
+        }
+        val cookiePairs = listCookies.mapNotNull { c ->
+            val name = c.name?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            RecipeFetcher.CookiePair(name, c.value.orEmpty())
+        }
+        scope.launch {
+            batchRunning = true
+            var successCount = 0
+            var failCount = 0
+            var firstError: String? = null
+            for ((index, item) in pendingItems.withIndex()) {
+                batchProgress = (index + 1) to pendingItems.size
+                val formUrl = EvaluationHtmlParser.resolveFormUrl(baseUrl, item)
+                if (formUrl == null) {
+                    failCount++
+                    if (firstError == null) firstError = "${item.courseName} 缺少表单地址"
+                    continue
+                }
+                val stepResult = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val html = RecipeFetcher.fetch(
+                            address = formUrl,
+                            method = "GET",
+                            cookies = cookiePairs,
+                        )
+                        val spec = EvaluationHtmlParser.parseForm(html, formUrl, item)
+                        val body = EvaluationHtmlParser.buildSubmitBody(
+                            form = spec,
+                            ratings = spec.dimensions.associate { it.fieldName to 1 },
+                            suggestions = emptyMap(),
+                        )
+                        val resp = RecipeFetcher.postForm(
+                            address = spec.actionUrl,
+                            cookies = cookiePairs,
+                            encodedFormBody = body,
+                            referer = formUrl,
+                        )
+                        EvaluationHtmlParser.interpretSubmitResponse(
+                            statusCode = resp.statusCode,
+                            location = resp.location,
+                            html = resp.body,
+                        )
+                    }
+                }
+                var stopBatch = false
+                stepResult.onSuccess { outcome ->
+                    when (outcome) {
+                        is EvaluationSubmitOutcome.Success -> successCount++
+                        is EvaluationSubmitOutcome.Error -> {
+                            failCount++
+                            if (firstError == null) firstError = outcome.message
+                            if (outcome.message.contains("WebVPN") || outcome.message.contains("会话")) {
+                                needsWebVpn = true
+                                stopBatch = true
+                            }
+                        }
+                    }
+                }.onFailure { e ->
+                    failCount++
+                    if (firstError == null) firstError = e.message ?: "网络异常"
+                }
+                if (stopBatch) break
+            }
+            batchRunning = false
+            batchProgress = null
+            val summaryMsg = when {
+                failCount == 0 -> "一键评优完成：成功 $successCount 门"
+                successCount == 0 -> "一键评优失败：${firstError ?: "请检查 WebVPN 状态"}"
+                else -> "一键评优完成：成功 $successCount 门，失败 $failCount 门"
+            }
+            showTextToast(context, summaryMsg, uiScale = uiScale)
+            refreshTick++
+        }
+    }
+
     ProfileSubpageScaffold(
         visible = visible,
         title = "评教",
         isNight = isNight,
         uiScale = uiScale,
-        onDismiss = onDismiss,
+        onDismiss = { if (!batchRunning) onDismiss() },
+        headerTrailing = {
+            if (pendingItems.isNotEmpty() || batchRunning) {
+                val btnText = batchProgress?.let { (cur, total) -> "评优中 $cur/$total" } ?: "一键评优"
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(if (batchRunning) accent.copy(alpha = 0.55f) else accent)
+                        .clickable(enabled = !batchRunning && !loading) { runOneClickExcellent() }
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                ) {
+                    Text(
+                        text = btnText,
+                        color = Color.White,
+                        fontSize = (12f * uiScale).sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
+        },
     ) {
         Column(
             modifier = Modifier
@@ -611,12 +684,7 @@ fun AcademicEvaluationScreen(
                         .background(cardBg)
                         .border(1.dp, cardBorder, RoundedCornerShape(14.dp))
                         .clickable(enabled = !item.evaluated) {
-                            val formUrl = listUrl?.let { EvaluationHtmlParser.resolveFormUrl(it, item) }
-                            if (formUrl != null) {
-                                activeForm = item to formUrl
-                            } else {
-                                showTextToast(context, "未解析到评教表单地址，请通过校内网站进入", uiScale = uiScale)
-                            }
+                            onOpenPage(AppPageId.academicEvaluationForm(item.bh))
                         }
                         .padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(5.dp),
@@ -662,22 +730,48 @@ fun AcademicEvaluationScreen(
             }
         }
     }
-
-    activeForm?.let { (item, formUrl) ->
-        AcademicEvaluationFormDialog(
-            item = item,
-            formUrl = formUrl,
-            cookies = listCookies,
-            isNight = isNight,
-            uiScale = uiScale,
-            onDismiss = { activeForm = null },
-            onSubmitted = {
-                activeForm = null
-                refreshTick++
-            },
-        )
-    }
 }
+
+private suspend fun fetchEvaluationList(context: android.content.Context): EvalLoadOutcome =
+    withContext(Dispatchers.IO) {
+        val res = runCatching {
+            NetHolder.cache(context).get(CacheDataType.EVALUATION.wireValue)
+        }.getOrNull()
+        when {
+            res == null -> EvalLoadOutcome.Error("请求评教接口失败（网络异常）")
+            !res.isSuccessful -> EvalLoadOutcome.Error("评教接口返回 HTTP ${res.code()}")
+            else -> {
+                when (val body = res.body()?.discriminate()) {
+                    is CacheResult.Miss -> {
+                        val addr = body.address?.takeIf { it.isNotBlank() }
+                        if (body.needsWebVpnLogin()) {
+                            EvalLoadOutcome.NeedWebVpn("请先登录 WebVPN 后再拉取评教列表。")
+                        } else if (addr == null) {
+                            EvalLoadOutcome.Error("后端未返回评教列表地址。")
+                        } else {
+                            val cookiePairs = body.cookies.mapNotNull { c ->
+                                val name = c.name?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                                RecipeFetcher.CookiePair(name, c.value.orEmpty())
+                            }
+                            runCatching {
+                                val html = RecipeFetcher.fetch(
+                                    address = addr,
+                                    method = body.method,
+                                    cookies = cookiePairs,
+                                )
+                                val parsed = EvaluationHtmlParser.parse(html)
+                                EvalLoadOutcome.Success(parsed, addr, body.cookies)
+                            }.getOrElse { e ->
+                                EvalLoadOutcome.NeedWebVpn("拉取评教页失败：${e.message ?: "可能需要重新登录 WebVPN"}")
+                            }
+                        }
+                    }
+                    is CacheResult.Hit -> EvalLoadOutcome.Error("当前评教接口返回了缓存形态，请稍后刷新。")
+                    null -> EvalLoadOutcome.Error("评教接口响应为空。")
+                }
+            }
+        }
+    }
 
 private sealed interface EvalLoadOutcome {
     data class Success(
@@ -690,285 +784,411 @@ private sealed interface EvalLoadOutcome {
     data class Error(val message: String) : EvalLoadOutcome
 }
 
+/**
+ * 教务评教表单子页（`academic:evaluation:form` / `academic:evaluation:form:<bh>`）。
+ *
+ * 使用 [ProfileSubpageScaffold] 渲染在内容区内部，不遮盖底部导航栏，并支持深链直达。
+ */
 @Composable
-private fun AcademicEvaluationFormDialog(
-    item: EvaluationItem,
-    formUrl: String,
-    cookies: List<IssuedCookie>,
+fun AcademicEvaluationFormScreen(
+    bh: String?,
+    visible: Boolean,
     isNight: Boolean,
     uiScale: Float,
     onDismiss: () -> Unit,
-    onSubmitted: () -> Unit,
+    onSubmitted: () -> Unit = onDismiss,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val colors = NongyuTheme.colors
     val bgColor = if (isNight) Color(0xFF0E1512) else Color.White
-    val cardBg = if (isNight) Color(0xFF17201B) else Color(0xFFF6FBF8)
-    val titleColor = if (isNight) Color(0xFFEEF4F0) else Color(0xFF1A221D)
-    val subColor = if (isNight) Color(0xFFA7B5AC) else colors.surface.colorTextSecondary
-    val borderColor = if (isNight) Color(0xFF2A3730) else Color(0xFFE3EAE5)
+    val cardBg = if (isNight) Color(0xFF19221D) else colors.surface.colorCard
+    val titleColor = if (isNight) Color(0xFFEEF4F0) else colors.surface.colorText
+    val subColor = if (isNight) Color(0xFF9EB0A5) else colors.surface.colorTextSecondary
+    val borderColor = if (isNight) Color(0xFF2A3730) else colors.surface.colorOutline
     val accent = colors.brand.colorBrand
 
-    val cookiePairs = remember(cookies) {
-        cookies.mapNotNull { c ->
-            val name = c.name?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
-            RecipeFetcher.CookiePair(name, c.value.orEmpty())
-        }
-    }
-
     var loadingForm by remember { mutableStateOf(true) }
+    var needsWebVpn by remember { mutableStateOf(false) }
     var submitting by remember { mutableStateOf(false) }
+    var targetItem by remember { mutableStateOf<EvaluationItem?>(null) }
+    var formUrl by remember { mutableStateOf<String?>(null) }
+    var cookiePairs by remember { mutableStateOf<List<RecipeFetcher.CookiePair>>(emptyList()) }
     var formSpec by remember { mutableStateOf<EvaluationFormSpec?>(null) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
+    var refreshTick by remember { mutableIntStateOf(0) }
+    var pendingReviewSync by remember { mutableStateOf<CourseReviewSyncPayload?>(null) }
+    var syncAnonymous by remember { mutableStateOf(false) }
+    var syncingReview by remember { mutableStateOf(false) }
 
-    val ratings = remember(formUrl) { mutableStateMapOf<String, Int>() }
-    val suggestions = remember(formUrl) { mutableStateMapOf<String, String>() }
+    val ratings = remember(bh, refreshTick) { mutableStateMapOf<String, Int>() }
+    val suggestions = remember(bh, refreshTick) { mutableStateMapOf<String, String>() }
 
-    LaunchedEffect(formUrl) {
+    LaunchedEffect(visible, bh, refreshTick) {
+        if (!visible) return@LaunchedEffect
         loadingForm = true
+        needsWebVpn = false
         errorMsg = null
-        val loaded = withContext(Dispatchers.IO) {
-            runCatching {
-                val html = RecipeFetcher.fetch(
-                    address = formUrl,
-                    method = "GET",
-                    cookies = cookiePairs,
-                )
-                EvaluationHtmlParser.parseForm(html, formUrl, item)
+        formSpec = null
+
+        when (val outcome = fetchEvaluationList(context)) {
+            is EvalLoadOutcome.NeedWebVpn -> {
+                needsWebVpn = true
+                errorMsg = outcome.message
             }
-        }
-        loaded.onSuccess { spec ->
-            formSpec = spec
-            spec.dimensions.forEach { dim ->
-                if (!ratings.containsKey(dim.fieldName)) ratings[dim.fieldName] = 1
+            is EvalLoadOutcome.Error -> {
+                errorMsg = outcome.message
             }
-        }.onFailure { e ->
-            errorMsg = "加载评教表单失败：${e.message ?: "请检查 WebVPN 登录状态"}"
+            is EvalLoadOutcome.Success -> {
+                val chosen = if (!bh.isNullOrBlank()) {
+                    outcome.items.firstOrNull {
+                        it.bh == bh || it.rawHref?.contains("bh=$bh", ignoreCase = true) == true
+                    }
+                } else {
+                    outcome.items.firstOrNull { !it.evaluated }
+                }
+                if (chosen == null) {
+                    errorMsg = if (bh.isNullOrBlank()) "当前没有待评教课程" else "未找到课程编号 $bh 对应的评教条目"
+                } else if (chosen.evaluated) {
+                    targetItem = chosen
+                    errorMsg = "「${chosen.courseName}」已完成评价"
+                } else {
+                    targetItem = chosen
+                    val resolvedUrl = EvaluationHtmlParser.resolveFormUrl(outcome.listUrl, chosen)
+                    if (resolvedUrl == null) {
+                        errorMsg = "未解析到评教表单地址"
+                    } else {
+                        val pairs = outcome.cookies.mapNotNull { c ->
+                            val name = c.name?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                            RecipeFetcher.CookiePair(name, c.value.orEmpty())
+                        }
+                        cookiePairs = pairs
+                        formUrl = resolvedUrl
+                        val loaded = withContext(Dispatchers.IO) {
+                            runCatching {
+                                val html = RecipeFetcher.fetch(
+                                    address = resolvedUrl,
+                                    method = "GET",
+                                    cookies = pairs,
+                                )
+                                EvaluationHtmlParser.parseForm(html, resolvedUrl, chosen)
+                            }
+                        }
+                        loaded.onSuccess { spec ->
+                            formSpec = spec
+                            spec.dimensions.forEach { dim ->
+                                if (!ratings.containsKey(dim.fieldName)) ratings[dim.fieldName] = 1
+                            }
+                        }.onFailure { e ->
+                            errorMsg = "加载评教表单失败：${e.message ?: "请检查 WebVPN 登录状态"}"
+                        }
+                    }
+                }
+            }
         }
         loadingForm = false
     }
 
-    Dialog(
-        onDismissRequest = { if (!submitting) onDismiss() },
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ProfileSubpageScaffold(
+        visible = visible,
+        title = targetItem?.let { "评教 · ${it.courseName}" } ?: "课程评教",
+        isNight = isNight,
+        uiScale = uiScale,
+        onDismiss = { if (!submitting) onDismiss() },
     ) {
         Column(
             modifier = Modifier
-                .fillMaxSize()
-                .background(bgColor),
+                .fillMaxWidth()
+                .weight(1f)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .border(1.dp, borderColor)
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "评教 · ${item.courseName}",
-                        color = titleColor,
-                        fontSize = (15f * uiScale).sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    if (item.teacher.isNotBlank()) {
-                        Text(
-                            text = "教师：${item.teacher}",
-                            color = subColor,
-                            fontSize = (11.5f * uiScale).sp,
-                        )
-                    }
-                }
+            targetItem?.teacher?.takeIf { it.isNotBlank() }?.let { teacher ->
                 Text(
-                    text = "关闭",
-                    color = accent,
-                    fontSize = (13.5f * uiScale).sp,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable(enabled = !submitting) { onDismiss() }
-                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                    text = "授课教师：$teacher",
+                    color = subColor,
+                    fontSize = (12.5f * uiScale).sp,
                 )
             }
 
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-                    .verticalScroll(rememberScrollState())
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                if (loadingForm) {
-                    Text("正在拉取评教表单…", color = subColor, fontSize = (13f * uiScale).sp)
-                }
+            if (loadingForm) {
+                Text("正在拉取评教表单…", color = subColor, fontSize = (13f * uiScale).sp)
+            }
 
-                errorMsg?.let { msg ->
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(Color(0x22DC2626))
-                            .border(1.dp, Color(0x55DC2626), RoundedCornerShape(12.dp))
-                            .padding(12.dp),
-                    ) {
-                        Text(msg, color = Color(0xFFDC2626), fontSize = (12.5f * uiScale).sp)
-                    }
-                }
-
-                val spec = formSpec
-                if (spec != null) {
-                    spec.dimensions.forEachIndexed { idx, dim ->
-                        val selected = ratings[dim.fieldName] ?: 1
-                        val suggestion = suggestions[dim.suggestionField].orEmpty()
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(cardBg)
-                                .border(1.dp, borderColor, RoundedCornerShape(14.dp))
-                                .padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Text(
-                                text = "${idx + 1}. ${dim.title}",
-                                color = titleColor,
-                                fontSize = (14f * uiScale).sp,
-                                fontWeight = FontWeight.Bold,
-                            )
-                            Text(
-                                text = dim.description,
-                                color = subColor,
-                                fontSize = (11.5f * uiScale).sp,
-                            )
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                listOf(1 to "A. 满意", 2 to "B. 基本满意", 3 to "C. 不满意").forEach { (code, label) ->
-                                    val isChosen = selected == code
-                                    Box(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .clip(RoundedCornerShape(10.dp))
-                                            .background(if (isChosen) accent else bgColor)
-                                            .border(1.dp, if (isChosen) accent else borderColor, RoundedCornerShape(10.dp))
-                                            .clickable(enabled = !submitting) {
-                                                ratings[dim.fieldName] = code
-                                            }
-                                            .padding(vertical = 8.dp),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Text(
-                                            text = label,
-                                            color = if (isChosen) Color.White else titleColor,
-                                            fontSize = (12f * uiScale).sp,
-                                            fontWeight = if (isChosen) FontWeight.SemiBold else FontWeight.Normal,
-                                        )
-                                    }
-                                }
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(bgColor)
-                                    .border(
-                                        width = 1.dp,
-                                        color = if (selected == 3 && suggestion.isBlank()) Color(0xFFF59E0B) else borderColor,
-                                        shape = RoundedCornerShape(10.dp),
-                                    )
-                                    .padding(horizontal = 10.dp, vertical = 8.dp),
-                            ) {
-                                if (suggestion.isEmpty()) {
-                                    Text(
-                                        text = if (selected == 3) "请说明不满意原因（必填）" else "教学建议（选填）",
-                                        color = subColor,
-                                        fontSize = (12f * uiScale).sp,
-                                    )
-                                }
-                                BasicTextField(
-                                    value = suggestion,
-                                    onValueChange = { suggestions[dim.suggestionField] = it },
-                                    enabled = !submitting,
-                                    textStyle = TextStyle(color = titleColor, fontSize = (12.5f * uiScale).sp),
-                                    cursorBrush = SolidColor(accent),
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
-                            }
-                        }
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(if (submitting) accent.copy(alpha = 0.5f) else accent)
-                            .clickable(enabled = !submitting) {
-                                val missingReason = spec.dimensions.firstOrNull { dim ->
-                                    (ratings[dim.fieldName] ?: 1) == 3 &&
-                                        suggestions[dim.suggestionField].orEmpty().isBlank()
-                                }
-                                if (missingReason != null) {
-                                    errorMsg = "「${missingReason.title}」选择了不满意，请先说明理由"
-                                    return@clickable
-                                }
-                                submitting = true
-                                errorMsg = null
-                                scope.launch {
-                                    val result = withContext(Dispatchers.IO) {
-                                        runCatching {
-                                            val body = EvaluationHtmlParser.buildSubmitBody(
-                                                form = spec,
-                                                ratings = ratings.toMap(),
-                                                suggestions = suggestions.toMap(),
-                                            )
-                                            val resp = RecipeFetcher.postForm(
-                                                address = spec.actionUrl,
-                                                cookies = cookiePairs,
-                                                encodedFormBody = body,
-                                                referer = formUrl,
-                                            )
-                                            EvaluationHtmlParser.interpretSubmitResponse(
-                                                statusCode = resp.statusCode,
-                                                location = resp.location,
-                                                html = resp.body,
-                                            )
-                                        }
-                                    }
-                                    submitting = false
-                                    result.onSuccess { outcome ->
-                                        when (outcome) {
-                                            is EvaluationSubmitOutcome.Success -> {
-                                                showTextToast(context, outcome.message, uiScale = uiScale)
-                                                onSubmitted()
-                                            }
-                                            is EvaluationSubmitOutcome.Error -> {
-                                                errorMsg = outcome.message
-                                            }
-                                        }
-                                    }.onFailure { e ->
-                                        errorMsg = "提交失败：${e.message ?: "网络异常"}"
-                                    }
-                                }
-                            }
-                            .padding(vertical = 13.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
+            errorMsg?.let { msg ->
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0x22DC2626))
+                        .border(1.dp, Color(0x55DC2626), RoundedCornerShape(12.dp))
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(msg, color = Color(0xFFDC2626), fontSize = (12.5f * uiScale).sp)
+                    if (needsWebVpn) {
                         Text(
-                            text = if (submitting) "正在提交…" else "提交评教",
-                            color = Color.White,
-                            fontSize = (14.5f * uiScale).sp,
-                            fontWeight = FontWeight.Bold,
+                            text = "去登录 WebVPN",
+                            color = accent,
+                            fontSize = (13f * uiScale).sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable {
+                                    WebVpnDialogScheduler.request(WebVpnTrigger.MANUAL)
+                                }
+                                .padding(vertical = 4.dp),
+                        )
+                    } else if (formSpec == null && !loadingForm) {
+                        Text(
+                            text = "重试",
+                            color = accent,
+                            fontSize = (13f * uiScale).sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { refreshTick++ }
+                                .padding(vertical = 4.dp),
                         )
                     }
                 }
             }
+
+            val spec = formSpec
+            if (spec != null) {
+                spec.dimensions.forEachIndexed { idx, dim ->
+                    val selected = ratings[dim.fieldName] ?: 1
+                    val suggestion = suggestions[dim.suggestionField].orEmpty()
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(cardBg)
+                            .border(1.dp, borderColor, RoundedCornerShape(14.dp))
+                            .padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = "${idx + 1}. ${dim.title}",
+                            color = titleColor,
+                            fontSize = (14f * uiScale).sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            text = dim.description,
+                            color = subColor,
+                            fontSize = (11.5f * uiScale).sp,
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            listOf(1 to "A. 满意", 2 to "B. 基本满意", 3 to "C. 不满意").forEach { (code, label) ->
+                                val isChosen = selected == code
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(if (isChosen) accent else bgColor)
+                                        .border(1.dp, if (isChosen) accent else borderColor, RoundedCornerShape(10.dp))
+                                        .clickable(enabled = !submitting) {
+                                            ratings[dim.fieldName] = code
+                                        }
+                                        .padding(vertical = 8.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = label,
+                                        color = if (isChosen) Color.White else titleColor,
+                                        fontSize = (12f * uiScale).sp,
+                                        fontWeight = if (isChosen) FontWeight.SemiBold else FontWeight.Normal,
+                                    )
+                                }
+                            }
+                        }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(bgColor)
+                                .border(
+                                    width = 1.dp,
+                                    color = if (selected == 3 && suggestion.isBlank()) Color(0xFFF59E0B) else borderColor,
+                                    shape = RoundedCornerShape(10.dp),
+                                )
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                        ) {
+                            if (suggestion.isEmpty()) {
+                                Text(
+                                    text = if (selected == 3) "请说明不满意原因（必填）" else "教学建议（选填）",
+                                    color = subColor,
+                                    fontSize = (12f * uiScale).sp,
+                                )
+                            }
+                            BasicTextField(
+                                value = suggestion,
+                                onValueChange = { suggestions[dim.suggestionField] = it },
+                                enabled = !submitting,
+                                textStyle = TextStyle(color = titleColor, fontSize = (12.5f * uiScale).sp),
+                                cursorBrush = SolidColor(accent),
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
+                }
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(if (submitting) accent.copy(alpha = 0.5f) else accent)
+                        .clickable(enabled = !submitting) {
+                            val missingReason = spec.dimensions.firstOrNull { dim ->
+                                (ratings[dim.fieldName] ?: 1) == 3 &&
+                                    suggestions[dim.suggestionField].orEmpty().isBlank()
+                            }
+                            if (missingReason != null) {
+                                errorMsg = "「${missingReason.title}」选择了不满意，请先说明理由"
+                                return@clickable
+                            }
+                            submitting = true
+                            errorMsg = null
+                            scope.launch {
+                                val result = withContext(Dispatchers.IO) {
+                                    runCatching {
+                                        val body = EvaluationHtmlParser.buildSubmitBody(
+                                            form = spec,
+                                            ratings = ratings.toMap(),
+                                            suggestions = suggestions.toMap(),
+                                        )
+                                        val resp = RecipeFetcher.postForm(
+                                            address = spec.actionUrl,
+                                            cookies = cookiePairs,
+                                            encodedFormBody = body,
+                                            referer = formUrl,
+                                        )
+                                        EvaluationHtmlParser.interpretSubmitResponse(
+                                            statusCode = resp.statusCode,
+                                            location = resp.location,
+                                            html = resp.body,
+                                        )
+                                    }
+                                }
+                                submitting = false
+                                result.onSuccess { outcome ->
+                                    when (outcome) {
+                                        is EvaluationSubmitOutcome.Success -> {
+                                            showTextToast(context, outcome.message, uiScale = uiScale)
+                                            val currentTarget = targetItem
+                                            if (currentTarget != null && currentTarget.courseName.isNotBlank()) {
+                                                pendingReviewSync = EvaluationHtmlParser.toCourseReviewPayload(
+                                                    item = currentTarget,
+                                                    dimensions = spec.dimensions,
+                                                    ratings = ratings.toMap(),
+                                                    suggestions = suggestions.toMap(),
+                                                )
+                                            } else {
+                                                onSubmitted()
+                                            }
+                                        }
+                                        is EvaluationSubmitOutcome.Error -> {
+                                            errorMsg = outcome.message
+                                        }
+                                    }
+                                }.onFailure { e ->
+                                    errorMsg = "提交失败：${e.message ?: "网络异常"}"
+                                }
+                            }
+                        }
+                        .padding(vertical = 13.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = if (submitting) "正在提交…" else "提交评教",
+                        color = Color.White,
+                        fontSize = (14.5f * uiScale).sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
         }
+    }
+
+    pendingReviewSync?.let { payload ->
+        AlertDialog(
+            onDismissRequest = {
+                if (!syncingReview) {
+                    pendingReviewSync = null
+                    onSubmitted()
+                }
+            },
+            title = { Text("是否同步发到课程评价贴") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = buildString {
+                            append("课程：${payload.courseName}")
+                            if (payload.teacherName.isNotBlank()) append("\n教师：${payload.teacherName}")
+                            append("\n综合评分：${payload.rating}/5")
+                            append("\n\n${payload.body}")
+                        },
+                        fontSize = (13f * uiScale).sp,
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(enabled = !syncingReview) { syncAnonymous = !syncAnonymous },
+                    ) {
+                        Checkbox(
+                            checked = syncAnonymous,
+                            onCheckedChange = { if (!syncingReview) syncAnonymous = it },
+                        )
+                        Text("匿名发布", fontSize = (13f * uiScale).sp)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !syncingReview,
+                    onClick = {
+                        syncingReview = true
+                        scope.launch {
+                            val res = withContext(Dispatchers.IO) {
+                                CourseReviewRepository(context).add(
+                                    teacherName = payload.teacherName,
+                                    courseName = payload.courseName,
+                                    rating = payload.rating,
+                                    body = payload.body,
+                                    anonymous = syncAnonymous,
+                                )
+                            }
+                            syncingReview = false
+                            res.onSuccess {
+                                showTextToast(context, "已同步发布到课程评价贴", uiScale = uiScale)
+                                pendingReviewSync = null
+                                onSubmitted()
+                            }.onFailure { e ->
+                                showTextToast(context, e.message ?: "同步发布失败", uiScale = uiScale)
+                            }
+                        }
+                    },
+                ) {
+                    Text(if (syncingReview) "发布中…" else "同步发布")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    enabled = !syncingReview,
+                    onClick = {
+                        pendingReviewSync = null
+                        onSubmitted()
+                    },
+                ) {
+                    Text("暂不同步")
+                }
+            },
+        )
     }
 }
 

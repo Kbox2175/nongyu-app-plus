@@ -73,6 +73,12 @@ sealed interface Page {
         data object CourseSelection : AcademicSub { override val childPath = "course_selection" }
         data object Courses : AcademicSub { override val childPath = "courses" }
         data object Evaluation : AcademicSub { override val childPath = "evaluation" }
+
+        /** 评教表单子页（支持深链 `nongyu://page/academic:evaluation:form:<bh>`）。 */
+        data class EvaluationForm(val bh: String? = null) : AcademicSub {
+            override val childPath: String
+                get() = if (bh.isNullOrBlank()) "evaluation:form" else "evaluation:form:$bh"
+        }
     }
 
     /**

@@ -91,6 +91,11 @@ object AppPageId {
     const val ACADEMIC_COURSE_SELECTION = "academic:course_selection"
     const val ACADEMIC_COURSES = "academic:courses"
     const val ACADEMIC_EVALUATION = "academic:evaluation"
+    const val ACADEMIC_EVALUATION_FORM = "academic:evaluation:form"
+
+    /** 拼出某门课程的评教表单子页 path：`academic:evaluation:form:<bh>`。 */
+    fun academicEvaluationForm(bh: String?): String =
+        if (bh.isNullOrBlank()) ACADEMIC_EVALUATION_FORM else "$ACADEMIC_EVALUATION_FORM:$bh"
 
     /** 二课活动根页面（独立页面根，列表页）：`second_class`。 */
     const val SECOND_CLASS = "second_class"

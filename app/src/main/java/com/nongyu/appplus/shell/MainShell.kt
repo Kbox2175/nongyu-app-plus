@@ -667,6 +667,16 @@ fun MainShell() {
                         onDismiss = { PageNavigator.goBack() },
                         onOpenPage = { pageId -> PageNavigator.navigateTo(pageId) },
                     )
+                    is Page.AcademicSub.EvaluationForm -> {
+                        val evalFormPage = academicPage as Page.AcademicSub.EvaluationForm
+                        com.nongyu.appplus.academic.ui.AcademicEvaluationFormScreen(
+                            bh = evalFormPage.bh,
+                            visible = true,
+                            isNight = effectiveNight,
+                            uiScale = uiScale,
+                            onDismiss = { PageNavigator.goBack() },
+                        )
+                    }
                     else -> Unit
                 }
             },

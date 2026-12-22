@@ -26,6 +26,7 @@ object PageCodec {
                 Page.LearningPlatform, Page.Island,
                 Page.Academic, Page.AcademicSub.CourseSelection,
                 Page.AcademicSub.Courses, Page.AcademicSub.Evaluation,
+                Page.AcademicSub.EvaluationForm(),
             ),
         )
         addAll(
@@ -126,6 +127,15 @@ object PageCodec {
         if (path.startsWith("guide:")) {
             val key = path.removePrefix("guide:").trim()
             if (key.isNotEmpty()) return Page.GuideOverlay(key)
+        }
+
+        // 学务工作台动态子页：academic:evaluation:form / academic:evaluation:form:<bh>
+        if (path == "${Page.Academic.path}:evaluation:form") {
+            return Page.AcademicSub.EvaluationForm(null)
+        }
+        if (path.startsWith("${Page.Academic.path}:evaluation:form:")) {
+            val bh = path.removePrefix("${Page.Academic.path}:evaluation:form:").takeIf { it.isNotBlank() }
+            return Page.AcademicSub.EvaluationForm(bh)
         }
 
         // 二课活动根页面：second_class / 子功能页 / second_class:detail:<actId>

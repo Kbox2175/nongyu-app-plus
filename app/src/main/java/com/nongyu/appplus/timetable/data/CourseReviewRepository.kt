@@ -84,11 +84,12 @@ class CourseReviewRepository(
         courseName: String,
         rating: Int,
         body: String,
+        anonymous: Boolean = false,
     ): Result<Unit> = runCatching {
         require(body.isNotBlank()) { "评价内容不能为空" }
         val detail = buildJsonObject {
             put("courseName", courseName)
-            put("teacherName", teacherName)
+            if (teacherName.isNotBlank()) put("teacherName", teacherName)
             // 没打分就不带 rating：后端规则须为选填（本次一并改）
             if (rating in 1..5) put("rating", rating)
         }
@@ -96,6 +97,7 @@ class CourseReviewRepository(
             board = BOARD_COURSE_REVIEW,
             title = "课程评价：$courseName",
             body = body.trim(),
+            anonymous = anonymous,
             detail = detail,
         )
         val resp = NetHolder.posts(context).create(req)

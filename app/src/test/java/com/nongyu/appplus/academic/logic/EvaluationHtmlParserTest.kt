@@ -98,4 +98,23 @@ class EvaluationHtmlParserTest {
         )
         assertEquals(EvaluationSubmitOutcome.Success("评价成功！"), alertOk)
     }
+
+    @Test
+    fun toCourseReviewPayload_mapsRatingsAndSuggestions() {
+        val dims = listOf(
+            EvaluationDimension("pj1", "jy1", "授课内容", ""),
+            EvaluationDimension("pj2", "jy2", "授课方法", ""),
+        )
+        val payload = EvaluationHtmlParser.toCourseReviewPayload(
+            item = sampleItem,
+            dimensions = dims,
+            ratings = mapOf("pj1" to 1, "pj2" to 2),
+            suggestions = mapOf("jy2" to "节奏不错"),
+        )
+        assertEquals("大学物理实验A", payload.courseName)
+        assertEquals("张义", payload.teacherName)
+        assertEquals(4, payload.rating)
+        assertTrue(payload.body.contains("授课内容：满意"))
+        assertTrue(payload.body.contains("授课方法建议：节奏不错"))
+    }
 }

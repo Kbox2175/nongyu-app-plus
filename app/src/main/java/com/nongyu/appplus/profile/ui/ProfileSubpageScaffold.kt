@@ -85,6 +85,8 @@ fun ProfileSubpageScaffold(
      * 其余页面保持默认 true。
      */
     reserveBottomBarInset: Boolean = true,
+    /** 顶栏右侧可选操作区（如「一键评优」按钮）。 */
+    headerTrailing: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     AnimatedVisibility(
@@ -168,7 +170,9 @@ fun ProfileSubpageScaffold(
                     color = titleColor,
                     fontSize = (18f * uiScale).sp,
                     fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f),
                 )
+                headerTrailing?.invoke()
             }
             }
 
