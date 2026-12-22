@@ -97,6 +97,36 @@ object AppPageId {
     fun academicEvaluationForm(bh: String?): String =
         if (bh.isNullOrBlank()) ACADEMIC_EVALUATION_FORM else "$ACADEMIC_EVALUATION_FORM:$bh"
 
+    const val ACADEMIC_RETURN_CHECKIN = "academic:return_checkin"
+    const val ACADEMIC_RETURN_CHECKIN_DETAIL = "academic:return_checkin:detail"
+
+    /** 拼出某条回校签到任务的详情页 path：`academic:return_checkin:detail:<uuid>`。 */
+    fun academicReturnCheckinDetail(uuid: String?): String =
+        if (uuid.isNullOrBlank()) ACADEMIC_RETURN_CHECKIN_DETAIL else "$ACADEMIC_RETURN_CHECKIN_DETAIL:$uuid"
+
+    const val ACADEMIC_FILE_QUERY = "academic:file_query"
+    const val ACADEMIC_FILE_QUERY_DETAIL = "academic:file_query:detail"
+
+    /** 拼出某个文件详情页 path：`academic:file_query:detail:<uuid>`。 */
+    fun academicFileQueryDetail(uuid: String?): String =
+        if (uuid.isNullOrBlank()) ACADEMIC_FILE_QUERY_DETAIL else "$ACADEMIC_FILE_QUERY_DETAIL:$uuid"
+
+    const val ACADEMIC_LEAVE = "academic:leave"
+    const val ACADEMIC_LEAVE_APPLY = "academic:leave:apply"
+    const val ACADEMIC_LEAVE_DETAIL = "academic:leave:detail"
+
+    /** 拼出某张假条详情页 path：`academic:leave:detail:<uuid>`。 */
+    fun academicLeaveDetail(uuid: String?): String =
+        if (uuid.isNullOrBlank()) ACADEMIC_LEAVE_DETAIL else "$ACADEMIC_LEAVE_DETAIL:$uuid"
+
+    const val ACADEMIC_DAY_BOARDER = "academic:day_boarder"
+    const val ACADEMIC_DAY_BOARDER_APPLY = "academic:day_boarder:apply"
+    const val ACADEMIC_DAY_BOARDER_DETAIL = "academic:day_boarder:detail"
+
+    /** 拼出某条校外住宿申请详情页 path：`academic:day_boarder:detail:<uuid>`。 */
+    fun academicDayBoarderDetail(uuid: String?): String =
+        if (uuid.isNullOrBlank()) ACADEMIC_DAY_BOARDER_DETAIL else "$ACADEMIC_DAY_BOARDER_DETAIL:$uuid"
+
     /** 二课活动根页面（独立页面根，列表页）：`second_class`。 */
     const val SECOND_CLASS = "second_class"
     const val SECOND_CLASS_MY_ACTIVITIES = "second_class:my_activities"

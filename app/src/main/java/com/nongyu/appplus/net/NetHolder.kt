@@ -273,6 +273,46 @@ object NetHolder {
     }
 
     /**
+     * 学工「回校签到」（后端 `internal/school/xsgz/signin_handler.go`）。需 Bearer。
+     */
+    fun signTask(context: Context): com.nongyu.appplus.net.api.SignTaskApi {
+        val r = retrofitRef ?: synchronized(this) {
+            retrofitRef ?: buildRetrofit(context.applicationContext).also { retrofitRef = it }
+        }
+        return r.create(com.nongyu.appplus.net.api.SignTaskApi::class.java)
+    }
+
+    /**
+     * 学工「文件查询」（只读，后端 `school/xsgz/file-query/`）。需 Bearer。
+     */
+    fun xsgzFileQuery(context: Context): com.nongyu.appplus.net.api.XsgzFileQueryApi {
+        val r = retrofitRef ?: synchronized(this) {
+            retrofitRef ?: buildRetrofit(context.applicationContext).also { retrofitRef = it }
+        }
+        return r.create(com.nongyu.appplus.net.api.XsgzFileQueryApi::class.java)
+    }
+
+    /**
+     * 学工「请假申请」（后端 `school/xsgz/leave/`）。需 Bearer。
+     */
+    fun xsgzLeave(context: Context): com.nongyu.appplus.net.api.XsgzLeaveApi {
+        val r = retrofitRef ?: synchronized(this) {
+            retrofitRef ?: buildRetrofit(context.applicationContext).also { retrofitRef = it }
+        }
+        return r.create(com.nongyu.appplus.net.api.XsgzLeaveApi::class.java)
+    }
+
+    /**
+     * 学工「校外住宿（走读）」（后端 `school/xsgz/day-boarder/`）。需 Bearer。
+     */
+    fun xsgzDayBoarder(context: Context): com.nongyu.appplus.net.api.XsgzDayBoarderApi {
+        val r = retrofitRef ?: synchronized(this) {
+            retrofitRef ?: buildRetrofit(context.applicationContext).also { retrofitRef = it }
+        }
+        return r.create(com.nongyu.appplus.net.api.XsgzDayBoarderApi::class.java)
+    }
+
+    /**
      * 「关于农屿」只读接口（后端 `internal/extras/about/`）。需 Bearer。
      */
     fun about(context: Context): com.nongyu.appplus.net.api.AboutApi {

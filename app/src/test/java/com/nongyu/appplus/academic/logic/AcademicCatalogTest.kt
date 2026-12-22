@@ -9,10 +9,10 @@ import org.junit.Test
 class AcademicCatalogTest {
 
     @Test
-    fun `catalog contains all five academic modules in order`() {
+    fun `catalog contains all academic modules in order`() {
         val ids = AcademicCatalog.entries.map { it.id }
         assertEquals(
-            listOf("course_selection", "courses", "score", "evaluation", "learning_platform"),
+            listOf("course_selection", "courses", "score", "evaluation", "learning_platform", "return_checkin", "file_query", "leave", "day_boarder"),
             ids,
         )
         assertEquals(
@@ -26,6 +26,14 @@ class AcademicCatalogTest {
         assertEquals(
             "learning_platform",
             AcademicCatalog.entries.first { it.id == "learning_platform" }.targetPage,
+        )
+        assertEquals(
+            "academic:return_checkin",
+            AcademicCatalog.entries.first { it.id == "return_checkin" }.targetPage,
+        )
+        assertEquals(
+            "回校签到",
+            AcademicCatalog.entries.first { it.id == "return_checkin" }.title,
         )
     }
 

@@ -79,6 +79,48 @@ sealed interface Page {
             override val childPath: String
                 get() = if (bh.isNullOrBlank()) "evaluation:form" else "evaluation:form:$bh"
         }
+
+        /** 回校签到任务列表子页（深链 `nongyu://page/academic:return_checkin`）。 */
+        data object ReturnCheckin : AcademicSub { override val childPath = "return_checkin" }
+
+        /** 回校签到任务详情/签到页（深链 `nongyu://page/academic:return_checkin:detail:<uuid>`）。 */
+        data class ReturnCheckinDetail(val uuid: String? = null) : AcademicSub {
+            override val childPath: String
+                get() = if (uuid.isNullOrBlank()) "return_checkin:detail" else "return_checkin:detail:$uuid"
+        }
+
+        /** 学工文件查询列表页（深链 `nongyu://page/academic:file_query`）。 */
+        data object FileQuery : AcademicSub { override val childPath = "file_query" }
+
+        /** 学工文件查询详情/预览页（深链 `nongyu://page/academic:file_query:detail:<uuid>`）。 */
+        data class FileQueryDetail(val uuid: String? = null) : AcademicSub {
+            override val childPath: String
+                get() = if (uuid.isNullOrBlank()) "file_query:detail" else "file_query:detail:$uuid"
+        }
+
+        /** 学工请假列表页（深链 `nongyu://page/academic:leave`）。 */
+        data object Leave : AcademicSub { override val childPath = "leave" }
+
+        /** 学工请假申请表单页（深链 `nongyu://page/academic:leave:apply`）。 */
+        data object LeaveApply : AcademicSub { override val childPath = "leave:apply" }
+
+        /** 学工假条详情/销假撤假页（深链 `nongyu://page/academic:leave:detail:<uuid>`）。 */
+        data class LeaveDetail(val uuid: String? = null) : AcademicSub {
+            override val childPath: String
+                get() = if (uuid.isNullOrBlank()) "leave:detail" else "leave:detail:$uuid"
+        }
+
+        /** 学工校外住宿（走读）列表与批次页（深链 `nongyu://page/academic:day_boarder`）。 */
+        data object DayBoarder : AcademicSub { override val childPath = "day_boarder" }
+
+        /** 学工校外住宿（走读）申请页（深链 `nongyu://page/academic:day_boarder:apply`）。 */
+        data object DayBoarderApply : AcademicSub { override val childPath = "day_boarder:apply" }
+
+        /** 学工校外住宿（走读）详情页（深链 `nongyu://page/academic:day_boarder:detail:<uuid>`）。 */
+        data class DayBoarderDetail(val uuid: String? = null) : AcademicSub {
+            override val childPath: String
+                get() = if (uuid.isNullOrBlank()) "day_boarder:detail" else "day_boarder:detail:$uuid"
+        }
     }
 
     /**

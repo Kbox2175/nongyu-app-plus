@@ -27,6 +27,10 @@ object PageCodec {
                 Page.Academic, Page.AcademicSub.CourseSelection,
                 Page.AcademicSub.Courses, Page.AcademicSub.Evaluation,
                 Page.AcademicSub.EvaluationForm(),
+                Page.AcademicSub.ReturnCheckin, Page.AcademicSub.ReturnCheckinDetail(),
+                Page.AcademicSub.FileQuery, Page.AcademicSub.FileQueryDetail(),
+                Page.AcademicSub.Leave, Page.AcademicSub.LeaveApply, Page.AcademicSub.LeaveDetail(),
+                Page.AcademicSub.DayBoarder, Page.AcademicSub.DayBoarderApply, Page.AcademicSub.DayBoarderDetail(),
             ),
         )
         addAll(
@@ -136,6 +140,42 @@ object PageCodec {
         if (path.startsWith("${Page.Academic.path}:evaluation:form:")) {
             val bh = path.removePrefix("${Page.Academic.path}:evaluation:form:").takeIf { it.isNotBlank() }
             return Page.AcademicSub.EvaluationForm(bh)
+        }
+
+        // 学务工作台动态子页：academic:return_checkin:detail / academic:return_checkin:detail:<uuid>
+        if (path == "${Page.Academic.path}:return_checkin:detail") {
+            return Page.AcademicSub.ReturnCheckinDetail(null)
+        }
+        if (path.startsWith("${Page.Academic.path}:return_checkin:detail:")) {
+            val uuid = path.removePrefix("${Page.Academic.path}:return_checkin:detail:").takeIf { it.isNotBlank() }
+            return Page.AcademicSub.ReturnCheckinDetail(uuid)
+        }
+
+        // 学务工作台动态子页：academic:file_query:detail / academic:file_query:detail:<uuid>
+        if (path == "${Page.Academic.path}:file_query:detail") {
+            return Page.AcademicSub.FileQueryDetail(null)
+        }
+        if (path.startsWith("${Page.Academic.path}:file_query:detail:")) {
+            val uuid = path.removePrefix("${Page.Academic.path}:file_query:detail:").takeIf { it.isNotBlank() }
+            return Page.AcademicSub.FileQueryDetail(uuid)
+        }
+
+        // 学务工作台动态子页：academic:leave:detail / academic:leave:detail:<uuid>
+        if (path == "${Page.Academic.path}:leave:detail") {
+            return Page.AcademicSub.LeaveDetail(null)
+        }
+        if (path.startsWith("${Page.Academic.path}:leave:detail:")) {
+            val uuid = path.removePrefix("${Page.Academic.path}:leave:detail:").takeIf { it.isNotBlank() }
+            return Page.AcademicSub.LeaveDetail(uuid)
+        }
+
+        // 学务工作台动态子页：academic:day_boarder:detail / academic:day_boarder:detail:<uuid>
+        if (path == "${Page.Academic.path}:day_boarder:detail") {
+            return Page.AcademicSub.DayBoarderDetail(null)
+        }
+        if (path.startsWith("${Page.Academic.path}:day_boarder:detail:")) {
+            val uuid = path.removePrefix("${Page.Academic.path}:day_boarder:detail:").takeIf { it.isNotBlank() }
+            return Page.AcademicSub.DayBoarderDetail(uuid)
         }
 
         // 二课活动根页面：second_class / 子功能页 / second_class:detail:<actId>

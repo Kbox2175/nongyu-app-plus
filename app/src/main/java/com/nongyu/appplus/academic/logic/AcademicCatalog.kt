@@ -50,6 +50,38 @@ object AcademicCatalog {
             targetPage = "learning_platform",
             status = AcademicServiceStatus.READY,
         ),
+        AcademicServiceItem(
+            id = "return_checkin",
+            title = "回校签到",
+            subtitle = "返校签到与签退任务",
+            badge = "签",
+            targetPage = "academic:return_checkin",
+            status = AcademicServiceStatus.READY,
+        ),
+        AcademicServiceItem(
+            id = "file_query",
+            title = "文件查询",
+            subtitle = "学工文件与PDF预览",
+            badge = "文",
+            targetPage = "academic:file_query",
+            status = AcademicServiceStatus.READY,
+        ),
+        AcademicServiceItem(
+            id = "leave",
+            title = "请假申请",
+            subtitle = "请假查询、申请与销假",
+            badge = "假",
+            targetPage = "academic:leave",
+            status = AcademicServiceStatus.READY,
+        ),
+        AcademicServiceItem(
+            id = "day_boarder",
+            title = "校外住宿",
+            subtitle = "走读申请与安全承诺书",
+            badge = "宿",
+            targetPage = "academic:day_boarder",
+            status = AcademicServiceStatus.READY,
+        ),
     )
 }
 

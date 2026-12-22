@@ -269,6 +269,10 @@ fun AcademicHomeScreen(
                         "courses" -> accent
                         "score" -> Color(0xFF0EA5E9)
                         "evaluation" -> Color(0xFFF59E0B)
+                        "return_checkin" -> Color(0xFF10B981)
+                        "file_query" -> Color(0xFF6366F1)
+                        "leave" -> Color(0xFFEC4899)
+                        "day_boarder" -> Color(0xFF06B6D4)
                         else -> Color(0xFF14B8A6)
                     }
                     Row(

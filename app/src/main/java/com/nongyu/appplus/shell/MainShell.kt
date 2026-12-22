@@ -677,6 +677,87 @@ fun MainShell() {
                             onDismiss = { PageNavigator.goBack() },
                         )
                     }
+                    is Page.AcademicSub.ReturnCheckin -> com.nongyu.appplus.school.ui.ReturnCheckinListScreen(
+                        visible = true,
+                        isNight = effectiveNight,
+                        uiScale = uiScale,
+                        onDismiss = { PageNavigator.goBack() },
+                        onOpenPage = { pageId -> PageNavigator.navigateTo(pageId) },
+                    )
+                    is Page.AcademicSub.ReturnCheckinDetail -> {
+                        val checkinDetailPage = academicPage as Page.AcademicSub.ReturnCheckinDetail
+                        com.nongyu.appplus.school.ui.ReturnCheckinDetailScreen(
+                            uuid = checkinDetailPage.uuid,
+                            visible = true,
+                            isNight = effectiveNight,
+                            uiScale = uiScale,
+                            onDismiss = { PageNavigator.goBack() },
+                        )
+                    }
+                    is Page.AcademicSub.FileQuery -> com.nongyu.appplus.school.ui.FileQueryListScreen(
+                        visible = true,
+                        isNight = effectiveNight,
+                        uiScale = uiScale,
+                        onDismiss = { PageNavigator.goBack() },
+                        onOpenPage = { pageId -> PageNavigator.navigateTo(pageId) },
+                    )
+                    is Page.AcademicSub.FileQueryDetail -> {
+                        val fileDetailPage = academicPage as Page.AcademicSub.FileQueryDetail
+                        com.nongyu.appplus.school.ui.FileQueryDetailScreen(
+                            uuid = fileDetailPage.uuid,
+                            visible = true,
+                            isNight = effectiveNight,
+                            uiScale = uiScale,
+                            onDismiss = { PageNavigator.goBack() },
+                            onOpenPage = { pageId -> PageNavigator.navigateTo(pageId) },
+                        )
+                    }
+                    is Page.AcademicSub.Leave -> com.nongyu.appplus.school.ui.LeaveListScreen(
+                        visible = true,
+                        isNight = effectiveNight,
+                        uiScale = uiScale,
+                        onDismiss = { PageNavigator.goBack() },
+                        onOpenPage = { pageId -> PageNavigator.navigateTo(pageId) },
+                    )
+                    is Page.AcademicSub.LeaveApply -> com.nongyu.appplus.school.ui.LeaveApplyScreen(
+                        visible = true,
+                        isNight = effectiveNight,
+                        uiScale = uiScale,
+                        onDismiss = { PageNavigator.goBack() },
+                    )
+                    is Page.AcademicSub.LeaveDetail -> {
+                        val leaveDetailPage = academicPage as Page.AcademicSub.LeaveDetail
+                        com.nongyu.appplus.school.ui.LeaveDetailScreen(
+                            uuid = leaveDetailPage.uuid,
+                            visible = true,
+                            isNight = effectiveNight,
+                            uiScale = uiScale,
+                            onDismiss = { PageNavigator.goBack() },
+                        )
+                    }
+                    is Page.AcademicSub.DayBoarder -> com.nongyu.appplus.school.ui.DayBoarderListScreen(
+                        visible = true,
+                        isNight = effectiveNight,
+                        uiScale = uiScale,
+                        onDismiss = { PageNavigator.goBack() },
+                        onOpenPage = { pageId -> PageNavigator.navigateTo(pageId) },
+                    )
+                    is Page.AcademicSub.DayBoarderApply -> com.nongyu.appplus.school.ui.DayBoarderApplyScreen(
+                        visible = true,
+                        isNight = effectiveNight,
+                        uiScale = uiScale,
+                        onDismiss = { PageNavigator.goBack() },
+                    )
+                    is Page.AcademicSub.DayBoarderDetail -> {
+                        val dbDetailPage = academicPage as Page.AcademicSub.DayBoarderDetail
+                        com.nongyu.appplus.school.ui.DayBoarderDetailScreen(
+                            uuid = dbDetailPage.uuid,
+                            visible = true,
+                            isNight = effectiveNight,
+                            uiScale = uiScale,
+                            onDismiss = { PageNavigator.goBack() },
+                        )
+                    }
                     else -> Unit
                 }
             },
